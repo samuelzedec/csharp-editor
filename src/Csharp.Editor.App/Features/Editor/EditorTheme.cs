@@ -51,6 +51,10 @@ internal sealed class EditorTheme : IRegistryOptions
         ExtraGrammars.TryGetValue(extension, out var extra) ? extra.Scope
         : _grammars.GetLanguageByExtension(extension) is { } language ? _grammars.GetScopeByLanguageId(language.Id) : null;
 
+    /// <summary>Gramática pelo id de linguagem (<c>csharp</c>, <c>json</c>…) ou, se não houver, pela extensão.</summary>
+    public string? ScopeForLanguage(string languageId) =>
+        _grammars.GetScopeByLanguageId(languageId) is { Length: > 0 } scope ? scope : ScopeForExtension("." + languageId);
+
     /// <summary>
     /// Gramática pelo nome do arquivo: extensão primeiro; depois nomes conhecidos sem extensão
     /// (<c>Dockerfile</c>, <c>Makefile</c>), que o TextMateSharp não mapeia sozinho.

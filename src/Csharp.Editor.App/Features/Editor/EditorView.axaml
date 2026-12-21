@@ -4,6 +4,7 @@
              xmlns:editor="using:Csharp.Editor.App.Features.Editor"
              xmlns:explorer="using:Csharp.Editor.App.Features.Explorer"
              xmlns:commands="using:Csharp.Editor.App.Features.Commands"
+             xmlns:markdown="using:Csharp.Editor.App.Features.Markdown"
              xmlns:ae="https://github.com/avaloniaui/avaloniaedit"
              x:Class="Csharp.Editor.App.Features.Editor.EditorView"
              x:DataType="editor:EditorWorkspaceViewModel"
@@ -43,15 +44,42 @@
                Text="{Binding Notice}"
                IsVisible="{Binding Notice, Converter={x:Static ObjectConverters.IsNotNull}}" />
     <Panel>
-      <ae:TextEditor Name="Editor"
-                     Classes="CodeEditor"
-                     commands:CommandScope.Context="editorFocus"
-                     IsVisible="{Binding HasTabs}"
-                     ShowLineNumbers="True"
-                     FontFamily="{StaticResource Font.Code}"
-                     FontSize="13"
-                     HorizontalScrollBarVisibility="Auto"
-                     VerticalScrollBarVisibility="Auto" />
+      <Grid Name="EditorHost" ColumnDefinitions="*,0,0" IsVisible="{Binding HasTabs}">
+        <ae:TextEditor Name="Editor"
+                       Grid.Column="0"
+                       Classes="CodeEditor"
+                       commands:CommandScope.Context="editorFocus"
+                       ShowLineNumbers="True"
+                       FontFamily="{StaticResource Font.Code}"
+                       FontSize="13"
+                       HorizontalScrollBarVisibility="Auto"
+                       VerticalScrollBarVisibility="Auto" />
+        <GridSplitter Name="PreviewSplitter" Grid.Column="1" Classes="Splitter" ResizeDirection="Columns" IsVisible="False" />
+        <markdown:MarkdownView Name="Preview" Grid.Column="2" IsVisible="False" />
+      </Grid>
+      <StackPanel Classes="MarkdownModes" IsVisible="{Binding ActiveTab.Markdown, Converter={x:Static ObjectConverters.IsNotNull}, FallbackValue=False}">
+        <Button Name="ModeEditor"
+                Classes="MarkdownMode"
+                ToolTip.Tip="Editor"
+                Command="{Binding SetMarkdownMode}"
+                CommandParameter="{x:Static markdown:MarkdownMode.Editor}">
+          <PathIcon Data="M2,3h12v1.5H2z M2,6.5h8v1.5H2z M2,10h12v1.5H2z" />
+        </Button>
+        <Button Name="ModeSplit"
+                Classes="MarkdownMode"
+                ToolTip.Tip="Dividido"
+                Command="{Binding SetMarkdownMode}"
+                CommandParameter="{x:Static markdown:MarkdownMode.Split}">
+          <PathIcon Data="M1,2h14v12H1z M2.5,3.5v9h4.75v-9z M8.75,3.5v9h4.75v-9z" />
+        </Button>
+        <Button Name="ModePreview"
+                Classes="MarkdownMode"
+                ToolTip.Tip="Pré-visualização"
+                Command="{Binding SetMarkdownMode}"
+                CommandParameter="{x:Static markdown:MarkdownMode.Preview}">
+          <PathIcon Data="M8,3C4.5,3 1.7,5.4 0.5,8C1.7,10.6 4.5,13 8,13C11.5,13 14.3,10.6 15.5,8C14.3,5.4 11.5,3 8,3z M8,4.5C10.6,4.5 12.8,6.1 13.9,8C12.8,9.9 10.6,11.5 8,11.5C5.4,11.5 3.2,9.9 2.1,8C3.2,6.1 5.4,4.5 8,4.5z M8,5.5A2.5,2.5 0 1 0 8,10.5A2.5,2.5 0 1 0 8,5.5z" />
+        </Button>
+      </StackPanel>
       <TextBlock Classes="EmptyHint" Text="Abra um arquivo no explorer" IsVisible="{Binding !HasTabs}" />
     </Panel>
   </DockPanel>

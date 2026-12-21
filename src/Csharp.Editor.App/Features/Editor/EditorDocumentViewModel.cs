@@ -72,6 +72,9 @@ internal sealed partial class EditorDocumentViewModel : ObservableObject
     [ObservableProperty]
     public partial Indentation Indentation { get; set; } = Indentation.FromSettings(Settings.UserSettings.Default);
 
+    /// <summary>Pré-visualização, só em abas Markdown (ligada pelo workspace ao abrir).</summary>
+    public Markdown.MarkdownPreviewViewModel? Markdown { get; set; }
+
     /// <summary>Lote de mudanças pronto com a nova versão.</summary>
     public event Action<EditorDocumentViewModel, int, IReadOnlyList<TextChange>>? ChangesReady;
 

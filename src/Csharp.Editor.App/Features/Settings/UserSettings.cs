@@ -1,6 +1,7 @@
 using System.Text.Json.Serialization;
 
 using Csharp.Editor.App.Features.Explorer;
+using Csharp.Editor.App.Features.Markdown;
 
 namespace Csharp.Editor.App.Features.Settings;
 
@@ -42,6 +43,9 @@ internal sealed record UserSettings
     public FolderClickMode FolderClickMode { get; init; } = FolderClickMode.SingleClick;
     public StartupBehavior OnStartup { get; init; } = StartupBehavior.WelcomeScreen;
 
+    /// <summary>Último modo escolhido numa aba Markdown; vale para as próximas que abrirem.</summary>
+    public MarkdownMode MarkdownMode { get; init; } = MarkdownMode.Split;
+
     /// <summary>Corrige valores fora da faixa (arquivo editado à mão) em vez de rejeitar o arquivo.</summary>
     public UserSettings Normalize() => this with
     {
@@ -52,6 +56,7 @@ internal sealed record UserSettings
         Whitespace = Enum.IsDefined(Whitespace) ? Whitespace : WhitespaceMode.Always,
         FolderClickMode = Enum.IsDefined(FolderClickMode) ? FolderClickMode : FolderClickMode.SingleClick,
         OnStartup = Enum.IsDefined(OnStartup) ? OnStartup : StartupBehavior.WelcomeScreen,
+        MarkdownMode = Enum.IsDefined(MarkdownMode) ? MarkdownMode : MarkdownMode.Split,
     };
 }
 

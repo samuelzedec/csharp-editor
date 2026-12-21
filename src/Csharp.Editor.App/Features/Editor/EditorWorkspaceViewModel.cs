@@ -37,6 +37,7 @@ internal sealed partial class EditorWorkspaceViewModel : ObservableObject
     private readonly IDialogService? dialogs;
     private readonly ILogger _logger;
     private readonly LanguageFeatures? _language;
+    private readonly SettingsService? _settingsService;
     private readonly Dictionary<DocumentUri, IReadOnlyList<Csharp.Editor.Core.Diagnostics.EditorDiagnostic>> _diagnostics = [];
 
     public EditorWorkspaceViewModel(
@@ -52,6 +53,7 @@ internal sealed partial class EditorWorkspaceViewModel : ObservableObject
         this.sync = sync;
         this.dialogs = dialogs;
         _logger = logger ?? NullLogger<EditorWorkspaceViewModel>.Instance;
+        _settingsService = settings;
         Settings = settings?.Current ?? UserSettings.Default;
         if (settings is not null)
             settings.Changed += updated => _ = ApplySettingsAsync(updated);
@@ -181,6 +183,7 @@ internal sealed partial class EditorWorkspaceViewModel : ObservableObject
                 document = new EditorDocumentViewModel(path, content.Value.Text, content.Value.Encoding) { Indentation = indentation };
                 document.Diagnostics = _diagnostics.GetValueOrDefault(document.Uri) ?? [];
                 document.ChangesReady += OnChangesReady;
+                AttachMarkdown(document, Settings.MarkdownMode);
                 Tabs.Add(document);
                 if (document.LanguageId is { } languageId)
                     sync.Open(document.Uri, languageId, document.Document.Text);
@@ -334,6 +337,7 @@ internal sealed partial class EditorWorkspaceViewModel : ObservableObject
         var index = Tabs.IndexOf(document);
         Tabs.Remove(document);
         document.ChangesReady -= OnChangesReady;
+        DetachMarkdown(document);
         if (document.LanguageId is not null)
             sync.Close(document.Uri);
 
@@ -368,6 +372,7 @@ internal sealed partial class EditorWorkspaceViewModel : ObservableObject
         foreach (var document in Tabs.ToList())
         {
             document.ChangesReady -= OnChangesReady;
+            DetachMarkdown(document);
             if (document.LanguageId is not null)
                 sync.Close(document.Uri);
         }
@@ -402,6 +407,8 @@ internal sealed partial class EditorWorkspaceViewModel : ObservableObject
 
         moved.Diagnostics = _diagnostics.GetValueOrDefault(moved.Uri) ?? [];
         moved.ChangesReady += OnChangesReady;
+        DetachMarkdown(document);
+        AttachMarkdown(moved, document.Markdown?.Mode ?? Settings.MarkdownMode);
         Tabs[index] = moved;
         if (moved.LanguageId is { } languageId)
             sync.Open(moved.Uri, languageId, moved.Document.Text);
@@ -421,11 +428,45 @@ internal sealed partial class EditorWorkspaceViewModel : ObservableObject
 
         Tabs.RemoveAt(index);
         document.ChangesReady -= OnChangesReady;
+        DetachMarkdown(document);
         if (document.LanguageId is not null)
             sync.Close(document.Uri);
 
         if (ActiveTab == document)
             ActiveTab = Tabs.Count == 0 ? null : Tabs[Math.Min(index, Tabs.Count - 1)];
+    }
+
+    /// <summary>Comando dos botões de modo da aba Markdown (parâmetro <see cref="Markdown.MarkdownMode"/>).</summary>
+    public System.Windows.Input.ICommand? SetMarkdownMode { get; set; }
+
+    /// <summary>Muda o modo da aba Markdown ativa e lembra a escolha para as próximas abas.</summary>
+    public void ChangeMarkdownMode(Markdown.MarkdownMode mode)
+    {
+        if (ActiveTab?.Markdown is not { } preview)
+            return;
+
+        preview.Mode = mode;
+        if (_settingsService is not null)
+            _ = _settingsService.UpdateAsync(current => current with { MarkdownMode = mode }, CancellationToken.None);
+    }
+
+    /// <summary><c>markdown.togglePreview</c>: Editor → Dividido → Pré-visualização → Editor.</summary>
+    public void CycleMarkdownMode()
+    {
+        if (ActiveTab?.Markdown is { } preview)
+            ChangeMarkdownMode(preview.Next());
+    }
+
+    private static void AttachMarkdown(EditorDocumentViewModel document, Markdown.MarkdownMode mode)
+    {
+        if (Markdown.MarkdownPreviewViewModel.Supports(document.Extension))
+            document.Markdown = new Markdown.MarkdownPreviewViewModel(document, mode);
+    }
+
+    private static void DetachMarkdown(EditorDocumentViewModel document)
+    {
+        document.Markdown?.Detach();
+        document.Markdown = null;
     }
 
     private void OnChangesReady(EditorDocumentViewModel document, int version, IReadOnlyList<TextChange> changes)

@@ -87,6 +87,7 @@ internal sealed partial class MainWindowViewModel : ObservableObject
         Welcome.RemoveRecent = _commands.Command(CommandIds.WelcomeRemoveRecent);
         Explorer.OpenInTerminal = _commands.Command(CommandIds.TerminalOpenExternal);
         Editor.CloseTab = _commands.Command(CommandIds.EditorCloseTab);
+        Editor.SetMarkdownMode = _commands.Command(CommandIds.MarkdownSetMode);
         Editor.GoToDefinition = _commands.Command(CommandIds.EditorGoToDefinition);
 
         Explorer.FileActivated += path => _ = OpenFileAsync(path, position: null);
@@ -409,6 +410,26 @@ internal sealed partial class MainWindowViewModel : ObservableObject
             "Restaurar pacotes",
             _ => RestoreAsync(),
             _ => _restore is not null && IsSolutionOpen && !_restoring);
+        _commands.Register(
+            CommandIds.MarkdownTogglePreview,
+            "Alternar pré-visualização do Markdown",
+            _ =>
+            {
+                Editor.CycleMarkdownMode();
+                return Task.CompletedTask;
+            },
+            _ => Editor.ActiveTab?.Markdown is not null);
+        _commands.Register(
+            CommandIds.MarkdownSetMode,
+            "Modo da aba Markdown",
+            parameter =>
+            {
+                if (parameter is Markdown.MarkdownMode mode)
+                    Editor.ChangeMarkdownMode(mode);
+
+                return Task.CompletedTask;
+            },
+            parameter => parameter is Markdown.MarkdownMode && Editor.ActiveTab?.Markdown is not null);
         _commands.Register(
             CommandIds.CodeQuickActions,
             "Ações rápidas",

@@ -60,6 +60,7 @@ internal sealed partial class EditorView : UserControl
             _ = _quickActions?.RequestAsync();
         };
         Editor.TextArea.TextView.ScrollOffsetChanged += (_, _) => _quickActionsMenu?.Close();
+        InitializeMarkdown();
         DataContextChanged += (_, _) => Attach(DataContext as EditorWorkspaceViewModel);
     }
 
@@ -387,6 +388,7 @@ internal sealed partial class EditorView : UserControl
             }
 
             ShowDiagnostics();
+            ShowMarkdown(document);
         }
 
         if (document is null)

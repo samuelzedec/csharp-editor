@@ -32,6 +32,7 @@ internal static class MainMenu
     public static readonly IReadOnlyDictionary<string, string> ReachableElsewhere = new Dictionary<string, string>(StringComparer.Ordinal)
     {
         [CommandIds.WelcomeRemoveRecent] = "botão de remover em cada recente da tela inicial",
+        [CommandIds.MarkdownSetMode] = "botões Editor, Dividido e Pré-visualização no canto da aba Markdown",
     };
 
     public static IReadOnlyList<MenuGroup> Build(bool isMacOS)
@@ -90,6 +91,7 @@ internal static class MainMenu
                 Item(CommandIds.ViewToggleTerminal),
                 separator,
                 Item(CommandIds.ViewToggleWhitespace),
+                Item(CommandIds.MarkdownTogglePreview),
                 Item(CommandIds.ExplorerToggleView),
                 Item(CommandIds.ExplorerRevealActiveFile),
             ]),

@@ -28,6 +28,8 @@ internal static class CommandIds
     public const string CodeQuickActions = "code.quickActions";
     public const string CodeRename = "code.rename";
     public const string ToolsRestore = "tools.restore";
+    public const string MarkdownTogglePreview = "markdown.togglePreview";
+    public const string MarkdownSetMode = "markdown.setMode";
     public const string RenameConfirm = "rename.confirm";
     public const string RenameCancel = "rename.cancel";
     public const string CodeFormatSelection = "code.formatSelection";
