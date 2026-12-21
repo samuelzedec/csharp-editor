@@ -65,6 +65,9 @@ internal sealed partial class MainWindowViewModel : ObservableObject
         toolWindows.PropertyChanged += (_, e) =>
         {
             SyncSideBar();
+            if (e.PropertyName == nameof(Layout.ToolWindowsViewModel.IsTerminalVisible))
+                _commands?.RefreshAvailability();
+
             if (e.PropertyName == nameof(Layout.ToolWindowsViewModel.IsTerminalVisible) && toolWindows.IsTerminalVisible)
                 Terminal.Show();
         };
@@ -104,6 +107,13 @@ internal sealed partial class MainWindowViewModel : ObservableObject
         Terminal.NewCommand = _commands.Command(CommandIds.TerminalNew);
         Terminal.SplitCommand = _commands.Command(CommandIds.TerminalSplit);
         Terminal.Emptied += () => ToolWindows.IsTerminalVisible = false;
+
+        // Dividir, fechar, copiar e renomear dependem da aba e do terminal ativos.
+        Terminal.PropertyChanged += (_, e) =>
+        {
+            if (e.PropertyName is nameof(TerminalPanelViewModel.ActiveTab) or nameof(TerminalPanelViewModel.Active) or nameof(TerminalPanelViewModel.CanSplit))
+                _commands.RefreshAvailability();
+        };
 
         Explorer.FileActivated += path => _ = OpenFileAsync(path, position: null);
         Problems.NavigateRequested += (uri, position) =>
