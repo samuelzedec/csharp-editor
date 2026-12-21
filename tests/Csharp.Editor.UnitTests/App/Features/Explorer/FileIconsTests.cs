@@ -6,9 +6,10 @@ public sealed class FileIconsTests
 {
     [Theory(DisplayName = "Deve escolher o ícone do tema Symbols pelo nome ou pela extensão")]
     [InlineData("Program.cs", "csharp")]
-    [InlineData("App.CSPROJ", "visual-studio")]
+    [InlineData("App.CSPROJ", "net-csproj")]
     [InlineData("Csharp.Editor.slnx", "visual-studio")]
     [InlineData("Directory.Build.props", "net-msbuild")]
+    [InlineData("Sample.Domain.csproj", "net-csproj")]
     [InlineData("global.json", "net-sdk")]
     [InlineData("appsettings.Development.json", "gear")]
     [InlineData("Directory.Packages.props", "net-package")]
