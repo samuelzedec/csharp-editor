@@ -50,6 +50,7 @@ internal static class DependencyInjection
             services.AddSingleton<SettingsService>();
             services.AddSingleton<EditorWorkspaceViewModel>();
             services.AddSingleton<WorkspaceEditApplier>();
+            services.AddSingleton<QuickActionsViewModel>();
             services.AddSingleton<SettingsViewModel>();
             services.AddSingleton<IExplorerStateStore, ExplorerStateStore>();
             services.AddSingleton<ExplorerViewModel>();

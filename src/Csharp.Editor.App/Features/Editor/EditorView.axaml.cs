@@ -24,6 +24,9 @@ internal sealed partial class EditorView : UserControl
     private AvaloniaEdit.CodeCompletion.CompletionWindow? _completionWindow;
     private EditorWorkspaceViewModel? _viewModel;
     private EditorDocumentViewModel? _shownDocument;
+    private readonly LightbulbMargin _lightbulb = new();
+    private ContextMenu? _quickActionsMenu;
+    private QuickActionsViewModel? _quickActions;
 
     public EditorView()
     {
@@ -48,6 +51,13 @@ internal sealed partial class EditorView : UserControl
         ApplyThemeColors();
         InstallIndentBackspace();
         Editor.TextArea.Caret.PositionChanged += (_, _) => PushCaret();
+        Editor.TextArea.LeftMargins.Add(_lightbulb);
+        _lightbulb.Clicked += () =>
+        {
+            Editor.Focus();
+            _ = _quickActions?.RequestAsync();
+        };
+        Editor.TextArea.TextView.ScrollOffsetChanged += (_, _) => _quickActionsMenu?.Close();
         DataContextChanged += (_, _) => Attach(DataContext as EditorWorkspaceViewModel);
     }
 
@@ -306,6 +316,13 @@ internal sealed partial class EditorView : UserControl
             _viewModel.CompletionRequested -= OnCompletionRequested;
         }
 
+        if (_quickActions is not null)
+        {
+            _quickActions.PropertyChanged -= OnQuickActionsPropertyChanged;
+            _quickActions.MenuRequested -= ShowQuickActions;
+            _quickActions = null;
+        }
+
         _viewModel = viewModel;
         if (viewModel is null)
             return;
@@ -313,6 +330,14 @@ internal sealed partial class EditorView : UserControl
         viewModel.PropertyChanged += OnViewModelPropertyChanged;
         viewModel.NavigationRequested += OnNavigationRequested;
         viewModel.CompletionRequested += OnCompletionRequested;
+        if (viewModel.QuickActions is { } quickActions)
+        {
+            _quickActions = quickActions;
+            quickActions.PropertyChanged += OnQuickActionsPropertyChanged;
+            quickActions.MenuRequested += ShowQuickActions;
+            ShowLightbulb();
+        }
+
         ApplySettings(viewModel.Settings);
         ShowDocument(viewModel.ActiveTab);
     }
@@ -364,6 +389,74 @@ internal sealed partial class EditorView : UserControl
         var caret = document.Caret;
         Editor.TextArea.Caret.Position = new AvaloniaEdit.TextViewPosition(caret.Line + 1, caret.Character + 1);
         Dispatcher.UIThread.Post(() => Editor.Focus(), DispatcherPriority.Input);
+    }
+
+    private void OnQuickActionsPropertyChanged(object? sender, System.ComponentModel.PropertyChangedEventArgs e) => ShowLightbulb();
+
+    private void ShowLightbulb()
+    {
+        _lightbulb.Line = _quickActions?.LightbulbLine is { } line ? line + 1 : null;
+        _lightbulb.IsFix = _quickActions?.LightbulbIsFix == true;
+    }
+
+    /// <summary>
+    /// Menu de ações rápidas logo abaixo do cursor: correções, separador, refatorações; grupos viram
+    /// submenu. Fecha se o texto mudar ou a área rolar (a ação seria para outra versão do documento).
+    /// </summary>
+    private void ShowQuickActions(QuickActionsMenu menu)
+    {
+        if (!ReferenceEquals(menu.Document, _shownDocument) || _quickActions is not { } quickActions)
+            return;
+
+        _quickActionsMenu?.Close();
+        var items = BuildItems(menu, menu.Actions, quickActions);
+        var textView = Editor.TextArea.TextView;
+        var caret = Editor.TextArea.Caret.CalculateCaretRectangle().Translate(new Avalonia.Vector(-textView.HorizontalOffset, -textView.VerticalOffset));
+        var contextMenu = new ContextMenu
+        {
+            ItemsSource = items,
+            Placement = PlacementMode.Bottom,
+            PlacementRect = caret,
+            PlacementTarget = textView,
+        };
+
+        void Close(EditorDocumentViewModel _, int __, IReadOnlyList<TextChange> ___) => contextMenu.Close();
+        menu.Document.ChangesReady += Close;
+        contextMenu.Closed += (_, _) =>
+        {
+            menu.Document.ChangesReady -= Close;
+            if (_quickActionsMenu == contextMenu)
+                _quickActionsMenu = null;
+
+            Editor.Focus();
+        };
+        _quickActionsMenu = contextMenu;
+        contextMenu.Open(textView);
+    }
+
+    private static List<Control> BuildItems(QuickActionsMenu menu, IReadOnlyList<Csharp.Editor.Core.Language.CodeActionEntry> actions, QuickActionsViewModel quickActions)
+    {
+        List<Control> items = [];
+        Csharp.Editor.Core.Language.CodeActionCategory? previous = null;
+        foreach (var action in actions)
+        {
+            if (previous is { } category && category != action.Category)
+                items.Add(new Separator());
+
+            previous = action.Category;
+            var item = new MenuItem { Header = action.Title, IsEnabled = action.IsEnabled || action.IsGroup };
+            if (action.DisabledReason is { } reason)
+                ToolTip.SetTip(item, reason);
+
+            if (action.IsGroup)
+                item.ItemsSource = BuildItems(menu, action.Children!, quickActions);
+            else
+                item.Click += (_, _) => _ = quickActions.ApplyAsync(menu, action);
+
+            items.Add(item);
+        }
+
+        return items;
     }
 
     private void OnCompletionRequested() => _ = ShowCompletionAsync(trigger: null);

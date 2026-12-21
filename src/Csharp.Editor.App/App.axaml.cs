@@ -25,6 +25,8 @@ internal sealed partial class App : Application
             _services.GetRequiredService<AvaloniaFocusedText>().Owner = window;
             _services.GetRequiredService<Csharp.Editor.Protocol.Lsp.Editing.WorkspaceEditFeature>().Handler =
                 _services.GetRequiredService<Features.Editor.WorkspaceEditApplier>().ApplyAsync;
+            _services.GetRequiredService<Features.Editor.EditorWorkspaceViewModel>().QuickActions =
+                _services.GetRequiredService<Features.Editor.QuickActionsViewModel>();
             desktop.MainWindow = window;
             desktop.Exit += (_, _) => _services.Dispose();
 

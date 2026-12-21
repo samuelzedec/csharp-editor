@@ -57,6 +57,9 @@ internal sealed partial class EditorWorkspaceViewModel : ObservableObject
             settings.Changed += updated => _ = ApplySettingsAsync(updated);
     }
 
+    /// <summary>Ações rápidas e lâmpada; ligado na composição (depende do aplicador, que depende deste workspace).</summary>
+    public QuickActionsViewModel? QuickActions { get; set; }
+
     /// <summary>Configurações atuais do editor; a view reage a mudanças nesta propriedade.</summary>
     [ObservableProperty]
     public partial UserSettings Settings { get; private set; }

@@ -372,6 +372,11 @@ internal sealed partial class MainWindowViewModel : ObservableObject
             },
             _ => Editor.ActiveTab is { } tab && CommentSyntax.ForExtension(tab.Extension) is not null);
         _commands.Register(
+            CommandIds.CodeQuickActions,
+            "Ações rápidas",
+            _ => Editor.QuickActions?.RequestAsync() ?? Task.CompletedTask,
+            _ => Editor.ActiveTab?.LanguageId is not null && Editor.QuickActions is not null);
+        _commands.Register(
             CommandIds.CodeFormatDocument,
             "Formatar documento",
             _ => FormatAsync(selectionOnly: false),
