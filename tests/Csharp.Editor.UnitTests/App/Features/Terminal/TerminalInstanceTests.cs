@@ -9,14 +9,14 @@ using Microsoft.Extensions.Logging.Abstractions;
 
 namespace Csharp.Editor.UnitTests.App.Features.Terminal;
 
-/// <summary>Painel do terminal integrado (Fase 1C, E3), com sessões falsas no lugar do PTY.</summary>
-public sealed class TerminalPanelTests : IAsyncDisposable
+/// <summary>Um terminal do painel (Fase 1C, E3), com sessões falsas no lugar do PTY.</summary>
+public sealed class TerminalInstanceTests : IAsyncDisposable
 {
     private readonly ShellHarness _shell = new();
     private readonly FakeTerminalLauncher _launcher = new();
 
-    private TerminalPanelViewModel CreatePanel(string? directory = null) =>
-        new(_launcher, new ImmediateDispatcher(), NullLogger<TerminalPanelViewModel>.Instance) { WorkingDirectory = directory ?? _shell.Root };
+    private TerminalInstanceViewModel CreatePanel(string? directory = null) =>
+        new(_launcher, new ImmediateDispatcher(), NullLogger.Instance) { WorkingDirectory = directory ?? _shell.Root };
 
     [Fact(DisplayName = "Deve abrir o shell só depois que a view informar o tamanho, já com esse tamanho e na raiz da solução")]
     [Trait("Category", "Success")]
@@ -189,8 +189,8 @@ public sealed class TerminalPanelTests : IAsyncDisposable
 
         // Act
         await _shell.Commands.ExecuteAsync(CommandIds.ViewToggleTerminal);
-        viewModel.Terminal.ViewportChanged(90, 25);
-        await viewModel.Terminal.Starting;
+        viewModel.Terminal.Active!.ViewportChanged(90, 25);
+        await viewModel.Terminal.Active!.Starting;
         var opened = (viewModel.ToolWindows.IsTerminalVisible, viewModel.ToolWindows.IsProblemsVisible);
         var active = viewModel.SideBarBottom.Single(item => item.CommandId == CommandIds.ViewToggleTerminal).IsActive;
         await viewModel.CloseSolutionAsync();
@@ -213,13 +213,13 @@ public sealed class TerminalPanelTests : IAsyncDisposable
         viewModel.InitialPath = _shell.Solution;
         await viewModel.InitializeAsync();
         await _shell.Commands.ExecuteAsync(CommandIds.ViewToggleTerminal);
-        viewModel.Terminal.ViewportChanged(40, 5);
-        await viewModel.Terminal.Starting;
+        viewModel.Terminal.Active!.ViewportChanged(40, 5);
+        await viewModel.Terminal.Active!.Starting;
         _shell.Terminals.Started[0].Output("dotnet build");
 
         // Act
         var withoutSelection = _shell.Commands.CanExecute(CommandIds.TerminalCopy);
-        viewModel.Terminal.Selection = (new TerminalPosition(0, 0), new TerminalPosition(0, 5));
+        viewModel.Terminal.Active!.Selection = (new TerminalPosition(0, 0), new TerminalPosition(0, 5));
         await _shell.Commands.ExecuteAsync(CommandIds.TerminalCopy);
 
         // Assert
@@ -229,7 +229,7 @@ public sealed class TerminalPanelTests : IAsyncDisposable
 
     public async ValueTask DisposeAsync() => await _shell.DisposeAsync();
 
-    private sealed class ImmediateDispatcher : IUiDispatcher
+    internal sealed class ImmediateDispatcher : IUiDispatcher
     {
         public void Post(Action action) => action();
     }
