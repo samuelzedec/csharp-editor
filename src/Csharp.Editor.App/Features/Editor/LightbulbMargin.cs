@@ -38,7 +38,7 @@ internal sealed class LightbulbMargin : AbstractMargin
 
     public event Action? Clicked;
 
-    protected override Size MeasureOverride(Size availableSize) => new(Size + 2, 0);
+    protected override Size MeasureOverride(Size availableSize) => new(Size, 0);
 
     protected override void OnTextViewChanged(TextView? oldTextView, TextView? newTextView)
     {

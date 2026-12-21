@@ -72,12 +72,12 @@ internal sealed partial class EditorView : UserControl
         Editor.LineNumbersForeground = CodeTheme.Brush("editorLineNumber.foreground") ?? Editor.LineNumbersForeground;
         Editor.TextArea.SelectionBrush = CodeTheme.Brush("editor.selectionBackground") ?? Editor.TextArea.SelectionBrush;
         Editor.TextArea.CaretBrush = CodeTheme.Brush("editorCursor.foreground") ?? Editor.TextArea.CaretBrush;
-        Editor.TextArea.TextView.Margin = new Avalonia.Thickness(4, 0, 0, 0);
+        Editor.TextArea.TextView.Margin = new Avalonia.Thickness(0);
         Editor.TextArea.TextView.CurrentLineBackground = CodeTheme.Brush("editor.lineHighlightBackground");
         Editor.TextArea.TextView.CurrentLineBorder = new Pen(Brushes.Transparent);
         Editor.Options.HighlightCurrentLine = true;
         if (Editor.TextArea.LeftMargins is [var lineNumbers, ..])
-            lineNumbers.Margin = new Avalonia.Thickness(8, 0, 12, 0);
+            lineNumbers.Margin = new Avalonia.Thickness(8, 0, 4, 0);
 
         var whitespace = CodeTheme.Brush("editorWhitespace.foreground") ?? Brushes.Gray;
         Editor.TextArea.TextView.NonPrintableCharacterBrush = whitespace;
@@ -94,7 +94,7 @@ internal sealed partial class EditorView : UserControl
         options.HighlightCurrentLine = settings.HighlightCurrentLine;
         Editor.ShowLineNumbers = settings.ShowLineNumbers;
         if (settings.ShowLineNumbers && Editor.TextArea.LeftMargins is [var lineNumbers, ..])
-            lineNumbers.Margin = new Avalonia.Thickness(8, 0, 12, 0);
+            lineNumbers.Margin = new Avalonia.Thickness(8, 0, 4, 0);
 
         Editor.WordWrap = settings.WordWrap;
         Editor.FontFamily = new FontFamily(Infrastructure.CodeFonts.Resolve(settings.FontFamily));
