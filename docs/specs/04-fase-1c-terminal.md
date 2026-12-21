@@ -19,7 +19,7 @@ ADRs que valem para esta fase: 0001, 0002, 0008, 0009.
 - **Configurações:** a engrenagem sai da barra lateral e vai para o **canto superior direito** da
   barra de título. Os outros acessos (menu, `Mod+,`, status bar, tela inicial) continuam.
 - **Título da janela:** só o nome da solução ou da pasta aberta (ex.: `Lup`). Sem solução aberta,
-  `Csharp.Editor`.
+  `Workspace`.
 
 ### E2 — Spike de PTY e emulador (decisão antes do código)
 
