@@ -38,6 +38,23 @@ internal sealed class EditorTheme : IRegistryOptions
     public string? ScopeForExtension(string extension) =>
         _grammars.GetLanguageByExtension(extension) is { } language ? _grammars.GetScopeByLanguageId(language.Id) : null;
 
+    /// <summary>
+    /// Gramática pelo nome do arquivo: extensão primeiro; depois nomes conhecidos sem extensão
+    /// (<c>Dockerfile</c>, <c>Makefile</c>), que o TextMateSharp não mapeia sozinho.
+    /// </summary>
+    public string? ScopeForFile(string fileName) =>
+        ScopeForExtension(Path.GetExtension(fileName)) is { } scope
+            ? scope
+            : LanguageIdForFileName(fileName) is { } languageId ? _grammars.GetScopeByLanguageId(languageId) : null;
+
+    internal static string? LanguageIdForFileName(string fileName) => fileName.ToLowerInvariant() switch
+    {
+        "dockerfile" or "containerfile" => "dockerfile",
+        var name when name.StartsWith("dockerfile.", StringComparison.Ordinal) || name.EndsWith(".dockerfile", StringComparison.Ordinal) => "dockerfile",
+        "makefile" or "gnumakefile" => "makefile",
+        _ => null,
+    };
+
     public IRawTheme GetTheme(string scopeName) => _theme;
 
     public IRawGrammar GetGrammar(string scopeName) => _grammars.GetGrammar(scopeName);

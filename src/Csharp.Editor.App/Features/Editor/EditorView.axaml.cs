@@ -359,7 +359,7 @@ internal sealed partial class EditorView : UserControl
             return;
 
         Editor.Document = document.Document;
-        _textMate.SetGrammar(CodeTheme.ScopeForExtension(document.Extension));
+        _textMate.SetGrammar(CodeTheme.ScopeForFile(document.Title));
         var caret = document.Caret;
         Editor.TextArea.Caret.Position = new AvaloniaEdit.TextViewPosition(caret.Line + 1, caret.Character + 1);
         Dispatcher.UIThread.Post(() => Editor.Focus(), DispatcherPriority.Input);
