@@ -41,6 +41,13 @@ internal sealed class SettingsService(JsonFileStore files, AppPaths paths)
         }
     }
 
+    /// <summary>Espera as gravações já pedidas terminarem.</summary>
+    public async Task FlushAsync(CancellationToken cancellationToken)
+    {
+        await _writeLock.WaitAsync(cancellationToken);
+        _writeLock.Release();
+    }
+
     private void Apply(UserSettings settings)
     {
         Current = settings;
