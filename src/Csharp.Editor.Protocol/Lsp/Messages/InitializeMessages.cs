@@ -63,6 +63,7 @@ public sealed class ClientCapabilities
 public sealed class WorkspaceClientCapabilities
 {
     public bool? ApplyEdit { get; init; }
+    public WorkspaceEditCapabilities? WorkspaceEdit { get; init; }
     public bool? Configuration { get; init; }
     public bool? WorkspaceFolders { get; init; }
     public DidChangeConfigurationCapabilities? DidChangeConfiguration { get; init; }

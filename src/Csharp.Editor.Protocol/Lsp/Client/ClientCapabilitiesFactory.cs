@@ -14,7 +14,13 @@ public static class ClientCapabilitiesFactory
         Window = new WindowClientCapabilities { WorkDoneProgress = true },
         Workspace = new WorkspaceClientCapabilities
         {
-            ApplyEdit = false,
+            ApplyEdit = true,
+            WorkspaceEdit = new WorkspaceEditCapabilities
+            {
+                DocumentChanges = true,
+                ResourceOperations = ["create", "rename", "delete"],
+                FailureHandling = "abort",
+            },
             Configuration = true,
             WorkspaceFolders = true,
             DidChangeConfiguration = new DidChangeConfigurationCapabilities { DynamicRegistration = false },
