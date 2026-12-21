@@ -21,6 +21,10 @@ public static class DependencyInjection
             services.AddSingleton<LanguageFeatures>();
             services.AddSingleton<ILanguageServerFeature>(provider => provider.GetRequiredService<LanguageFeatures>());
             services.AddSingleton<ILanguageServerFeature>(provider => provider.GetRequiredService<DiagnosticsFeature>());
+            services.AddSingleton<Lsp.Files.FileWatchingFeature>();
+            services.AddSingleton<ILanguageServerFeature>(provider => provider.GetRequiredService<Lsp.Files.FileWatchingFeature>());
+            services.AddSingleton<Lsp.Restore.RestoreFeature>();
+            services.AddSingleton<ILanguageServerFeature>(provider => provider.GetRequiredService<Lsp.Restore.RestoreFeature>());
             services.AddSingleton<Lsp.Editing.WorkspaceEditFeature>();
             services.AddSingleton<ILanguageServerFeature>(provider => provider.GetRequiredService<Lsp.Editing.WorkspaceEditFeature>());
             services.AddSingleton<ILanguageServerHost, RoslynLanguageServerHost>();
