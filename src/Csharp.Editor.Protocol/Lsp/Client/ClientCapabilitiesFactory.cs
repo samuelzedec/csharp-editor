@@ -48,6 +48,8 @@ public static class ClientCapabilitiesFactory
             },
             Hover = new HoverCapabilities { DynamicRegistration = false, ContentFormat = ["markdown", "plaintext"] },
             Definition = new DefinitionCapabilities { DynamicRegistration = false, LinkSupport = false },
+            Formatting = new FormattingCapabilities { DynamicRegistration = false },
+            RangeFormatting = new FormattingCapabilities { DynamicRegistration = false },
             PublishDiagnostics = new PublishDiagnosticsCapabilities { RelatedInformation = false, VersionSupport = true },
             Diagnostic = new DiagnosticCapabilities { DynamicRegistration = true, RelatedDocumentSupport = false },
         },

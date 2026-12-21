@@ -23,6 +23,8 @@ public static class LspMethods
     public const string CompletionResolve = "completionItem/resolve";
     public const string Hover = "textDocument/hover";
     public const string Definition = "textDocument/definition";
+    public const string Formatting = "textDocument/formatting";
+    public const string RangeFormatting = "textDocument/rangeFormatting";
 }
 
 /// <summary>
