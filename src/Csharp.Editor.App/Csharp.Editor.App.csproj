@@ -26,6 +26,10 @@
   </ItemGroup>
 
   <ItemGroup>
+    <EmbeddedResource Include="Features/Commands/Keymaps/default.json" LogicalName="Csharp.Editor.App.Keymaps.default.json" />
+  </ItemGroup>
+
+  <ItemGroup>
     <InternalsVisibleTo Include="Csharp.Editor.UnitTests" />
   </ItemGroup>
 

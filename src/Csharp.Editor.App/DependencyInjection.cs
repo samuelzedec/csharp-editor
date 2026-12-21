@@ -1,7 +1,10 @@
+using Csharp.Editor.App.Features.Commands;
 using Csharp.Editor.App.Features.Explorer;
 using Csharp.Editor.App.Features.Problems;
 using Csharp.Editor.App.Features.Shell;
 using Csharp.Editor.App.Features.StatusBar;
+using Csharp.Editor.App.Features.Terminal;
+using Csharp.Editor.App.Features.Welcome;
 using Csharp.Editor.App.Infrastructure;
 using Csharp.Editor.App.Infrastructure.Logging;
 using Csharp.Editor.App.Infrastructure.Persistence;
@@ -31,6 +34,13 @@ internal static class DependencyInjection
             services.AddSingleton<IDialogService>(provider => provider.GetRequiredService<StorageDialogService>());
 
             services.AddSingleton<JsonFileStore>();
+            services.AddSingleton<CommandRegistry>();
+            services.AddSingleton<KeymapProvider>();
+            services.AddSingleton<KeyboardRouter>();
+            services.AddSingleton<ExternalTerminal>();
+            services.AddSingleton(TimeProvider.System);
+            services.AddSingleton<IRecentSolutionsStore, RecentSolutionsStore>();
+            services.AddSingleton<WelcomeViewModel>();
             services.AddSingleton<IExplorerStateStore, ExplorerStateStore>();
             services.AddSingleton<ExplorerViewModel>();
             services.AddSingleton<ProblemsViewModel>();

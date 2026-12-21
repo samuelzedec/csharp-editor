@@ -50,6 +50,15 @@ internal sealed partial class FileTreeNode : ObservableObject
         _ => null,
     };
 
+    /// <summary>Pasta onde "Abrir no terminal" abre para este nó.</summary>
+    public string? TerminalDirectory => Kind switch
+    {
+        FileTreeNodeKind.Folder => FullPath,
+        FileTreeNodeKind.SolutionFolder => null,
+        _ when Directory.Exists(FullPath) => FullPath,
+        _ => Path.GetDirectoryName(FullPath),
+    };
+
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(Glyph), nameof(Icon))]
     public partial bool IsExpanded { get; set; }

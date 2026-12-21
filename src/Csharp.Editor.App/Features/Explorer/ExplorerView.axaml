@@ -3,7 +3,9 @@
              xmlns:explorer="using:Csharp.Editor.App.Features.Explorer"
              x:Class="Csharp.Editor.App.Features.Explorer.ExplorerView"
              x:DataType="explorer:ExplorerViewModel"
-             x:CompileBindings="True">
+             xmlns:commands="using:Csharp.Editor.App.Features.Commands"
+             x:CompileBindings="True"
+             commands:CommandScope.Context="explorerFocus">
   <DockPanel>
     <Grid DockPanel.Dock="Top" ColumnDefinitions="*,Auto" Classes="ExplorerHeader">
       <TextBlock Grid.Column="0"
@@ -33,6 +35,13 @@
              ItemsSource="{Binding Nodes}"
              SelectedItem="{Binding SelectedNode}"
              ScrollViewer.HorizontalScrollBarVisibility="Disabled">
+      <ListBox.ContextMenu>
+        <ContextMenu>
+          <MenuItem Header="Abrir no terminal"
+                    Command="{Binding OpenInTerminal}"
+                    CommandParameter="{Binding SelectedNode.TerminalDirectory}" />
+        </ContextMenu>
+      </ListBox.ContextMenu>
       <ListBox.ItemsPanel>
         <ItemsPanelTemplate>
           <VirtualizingStackPanel />

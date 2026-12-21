@@ -2,6 +2,8 @@ using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Input;
 
+using Csharp.Editor.App.Features.Commands;
+
 namespace Csharp.Editor.App.Features.Shell;
 
 internal sealed partial class MainWindow : Window
@@ -16,9 +18,11 @@ internal sealed partial class MainWindow : Window
             TitleBar.Padding = new Thickness(78, 0, 12, 0);
     }
 
-    public MainWindow(MainWindowViewModel viewModel) : this()
+    public MainWindow(MainWindowViewModel viewModel, KeyboardRouter keyboard) : this()
     {
         DataContext = viewModel;
+        keyboard.Attach(this);
+        Opened += async (_, _) => await viewModel.InitializeAsync();
     }
 
     private void OnTitleBarPointerPressed(object? sender, PointerPressedEventArgs e)

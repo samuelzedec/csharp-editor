@@ -1,0 +1,17 @@
+{
+  "$comment": "Keymap padrão estilo Rider. Mod = Cmd no macOS e Ctrl nos demais. 'when' restringe ao contexto de foco (editorFocus, explorerFocus, welcome); sem 'when' vale em qualquer lugar.",
+  "bindings": [
+    { "key": "Mod+O", "command": "solution.open" },
+    { "key": "Mod+Shift+O", "command": "solution.openFolder" },
+    { "key": "Mod+,", "command": "settings.open" },
+    { "key": "Mod+Alt+T", "command": "terminal.openExternal" },
+    { "key": "Alt+F1", "command": "explorer.revealActiveFile" },
+    { "key": "Alt+Shift+L", "command": "explorer.revealActiveFile" },
+    { "key": "Enter", "command": "explorer.activate", "when": "explorerFocus" },
+    { "key": "Enter", "command": "welcome.openSelected", "when": "welcome" },
+    { "key": "F12", "command": "editor.goToDefinition", "when": "editorFocus" },
+    { "key": "Mod+B", "command": "editor.goToDefinition", "when": "editorFocus" },
+    { "key": "Ctrl+Space", "command": "editor.triggerCompletion", "when": "editorFocus" },
+    { "key": "Mod+W", "command": "editor.closeTab" }
+  ]
+}

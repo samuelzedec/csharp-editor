@@ -34,6 +34,9 @@ internal sealed partial class ExplorerViewModel : ObservableObject, IDisposable
 
     public ObservableCollection<FileTreeNode> Nodes { get; } = [];
 
+    /// <summary>Ação de contexto "Abrir no terminal" (comando <c>terminal.openExternal</c>), ligada pelo shell.</summary>
+    public System.Windows.Input.ICommand? OpenInTerminal { get; set; }
+
     public IReadOnlyList<ExplorerModeOption> ModeOptions => ExplorerModeOption.All;
 
     [ObservableProperty]

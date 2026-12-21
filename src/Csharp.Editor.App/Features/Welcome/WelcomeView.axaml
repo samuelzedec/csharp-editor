@@ -1,0 +1,63 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:welcome="using:Csharp.Editor.App.Features.Welcome"
+             xmlns:commands="using:Csharp.Editor.App.Features.Commands"
+             x:Class="Csharp.Editor.App.Features.Welcome.WelcomeView"
+             x:DataType="welcome:WelcomeViewModel"
+             x:CompileBindings="True"
+             commands:CommandScope.Context="welcome">
+  <Grid ColumnDefinitions="300,*" Classes="Welcome">
+    <StackPanel Grid.Column="0" Classes="WelcomeSide" Spacing="10">
+      <TextBlock Classes="WelcomeTitle" Text="Csharp.Editor" />
+      <TextBlock Classes="Muted" Text="IDE leve para .NET" />
+      <StackPanel Spacing="6" Margin="0,18,0,0">
+        <Button Classes="Primary WelcomeAction" Content="Abrir solução…" Command="{Binding OpenSolution}" />
+        <Button Classes="WelcomeAction" Content="Abrir pasta…" Command="{Binding OpenFolder}" />
+        <Button Classes="WelcomeAction" Content="Abrir terminal" Command="{Binding OpenTerminal}" />
+      </StackPanel>
+      <TextBlock Classes="ErrorText"
+                 Text="{Binding Notification}"
+                 TextWrapping="Wrap"
+                 IsVisible="{Binding Notification, Converter={x:Static ObjectConverters.IsNotNull}}" />
+    </StackPanel>
+
+    <DockPanel Grid.Column="1" Classes="WelcomeMain">
+      <TextBox DockPanel.Dock="Top"
+               Name="Search"
+               Classes="WelcomeSearch"
+               PlaceholderText="Buscar soluções recentes"
+               Text="{Binding SearchText}" />
+      <TextBlock DockPanel.Dock="Top"
+                 Classes="Muted WelcomeEmpty"
+                 Text="Nenhuma solução recente. Abra uma solução ou pasta para começar."
+                 IsVisible="{Binding !HasRecents}" />
+      <ListBox Name="RecentList"
+               Classes="RecentList"
+               ItemsSource="{Binding Items}"
+               SelectedItem="{Binding SelectedItem}">
+        <ListBox.ItemTemplate>
+          <DataTemplate x:DataType="welcome:RecentItemViewModel">
+            <Grid ColumnDefinitions="*,Auto,Auto" Opacity="{Binding Opacity}" Background="Transparent">
+              <StackPanel Grid.Column="0" Spacing="2">
+                <TextBlock Classes="RecentName" Text="{Binding Name}" />
+                <TextBlock Classes="Muted RecentPath" Text="{Binding DisplayPath}" TextTrimming="PathSegmentEllipsis" />
+              </StackPanel>
+              <TextBlock Grid.Column="1" Classes="Muted RecentDate" Text="{Binding LastOpenedText}" VerticalAlignment="Center" />
+              <StackPanel Grid.Column="2" Orientation="Horizontal" Spacing="4" Classes="RecentActions">
+                <Button Classes="RecentAction"
+                        Content="Abrir no terminal"
+                        IsEnabled="{Binding Exists}"
+                        Command="{Binding $parent[ListBox].((welcome:WelcomeViewModel)DataContext).OpenTerminal}"
+                        CommandParameter="{Binding Directory}" />
+                <Button Classes="RecentAction"
+                        Content="Remover"
+                        Command="{Binding $parent[ListBox].((welcome:WelcomeViewModel)DataContext).RemoveRecent}"
+                        CommandParameter="{Binding}" />
+              </StackPanel>
+            </Grid>
+          </DataTemplate>
+        </ListBox.ItemTemplate>
+      </ListBox>
+    </DockPanel>
+  </Grid>
+</UserControl>

@@ -26,7 +26,7 @@ internal sealed partial class App : Application
             desktop.Exit += (_, _) => _services.Dispose();
 
             if (desktop.Args is [var path, ..])
-                window.Opened += async (_, _) => await _services.GetRequiredService<MainWindowViewModel>().OpenAsync(path);
+                _services.GetRequiredService<MainWindowViewModel>().InitialPath = path;
         }
 
         base.OnFrameworkInitializationCompleted();
