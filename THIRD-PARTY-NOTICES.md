@@ -73,3 +73,17 @@ SOFTWARE.
 - Licença: Mozilla Public License 2.0 (MPL-2.0). Os dois arquivos continuam sob a MPL-2.0; o código-fonte
   deles está disponível no repositório de origem acima. Texto da licença:
   https://www.mozilla.org/MPL/2.0/
+
+## JetBrains Mono (fonte de código)
+
+Os arquivos `JetBrainsMono-Regular.ttf`, `-Bold.ttf`, `-Italic.ttf` e `-BoldItalic.ttf` em
+`src/Csharp.Editor.App/Assets/Fonts/JetBrainsMono/` são da versão 2.304 da
+[JetBrains Mono](https://github.com/JetBrains/JetBrainsMono), copiados sem alteração do pacote
+`JetBrainsMono-2.304.zip` da release oficial. A fonte é distribuída sob a SIL Open Font License 1.1;
+o texto completo está em `Assets/Fonts/JetBrainsMono/OFL.txt`.
+
+```
+Copyright 2020 The JetBrains Mono Project Authors (https://github.com/JetBrains/JetBrainsMono)
+
+This Font Software is licensed under the SIL Open Font License, Version 1.1.
+```
