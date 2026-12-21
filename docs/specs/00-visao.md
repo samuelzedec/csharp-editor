@@ -32,7 +32,11 @@ próximas são escritas quando chegarmos nelas, com o que aprendemos.
 | Fase | Objetivo | Gate de saída |
 | --- | --- | --- |
 | 0 — Spike | Avalonia + roslyn-language-server: abrir solução, realce, diagnostics, completion, hover, definição | As metas de startup e latência são atingíveis? |
-| 1 — MVP de editor | Navegação, rename, code actions, build/run, terminal com conexões SSH salvas, git, debug básico (netcoredbg), decompilação em go-to-definition, atalhos com presets e importação de keymap, configurações | O autor usa a IDE no dia a dia? |
+| 1A — Polimento | Menu, barra lateral, fechar solução, erros no explorer, formatar, `Alt+Enter`, rename | Editar e navegar sem sair da IDE |
+| 1B — Testes | Painel de testes e execução pela margem, estilo Rider (xUnit, NUnit, MSTest; MTP e VSTest) | Rodar e depurar falhas sem terminal |
+| 1C — Terminal | Terminal integrado na barra lateral, conexões SSH salvas | Não precisar do terminal externo |
+| 1D — Atalhos | Presets e importação de keymap (Rider, VS Code, Visual Studio), editor de atalhos, command palette | Quem vem de outra IDE se sente em casa |
+| 1E — Executar e depurar | Build/run, debugger (netcoredbg), decompilação em go-to-definition, git básico | O autor usa a IDE no dia a dia? |
 | 2 — Engine próprio | Backend próprio com índice persistente, find usages rápido, análise da solução, gerenciador NuGet com CPM | Find usages mais rápido que o do servidor oficial |
 | 3 — Diferencial | Inspeções de arquitetura, DI, EF Core e mensageria; valores inline no debug; IL ↔ C#; Assembly Explorer | Usuários beta trocariam de IDE por isso? |
 | 4 — Plataforma | API de plugins out-of-process; IA usando o índice semântico como contexto | Produto aberto a extensões de terceiros |

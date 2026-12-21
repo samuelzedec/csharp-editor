@@ -3,10 +3,11 @@
 Funcionalidades já desejadas para fases futuras. Não implementar antes da fase indicada; cada uma
 vira spec detalhada quando a fase chegar.
 
-## Terminal integrado — Fase 1
+## Terminal integrado — Fase 1C
 
 A Fase 0 só abre o terminal externo do sistema na pasta certa. Na Fase 1:
 
+- Aberto pelo botão Terminal da barra lateral (`Alt+F12`, como no Rider), no painel inferior.
 - Abas e divisões, shell padrão do sistema, diretório inicial na raiz da solução.
 - Caminhos de arquivo e erros de build (`Arquivo.cs(12,5)`) clicáveis, abrindo no editor.
 - PTY nativo: `forkpty` no macOS/Linux, ConPTY no Windows. Avaliar bibliotecas MIT existentes antes
@@ -14,7 +15,7 @@ A Fase 0 só abre o terminal externo do sistema na pasta certa. Na Fase 1:
 - Emulação VT/xterm: avaliar bibliotecas MIT (ex.: XtermSharp) versus parser próprio; renderização
   no mesmo estilo e fonte do editor.
 
-## Conexões SSH salvas — Fase 1/2
+## Conexões SSH salvas — Fase 1C
 
 - Perfis com nome, host, porta, usuário, caminho da chave, pasta inicial e cor/etiqueta.
 - Importar hosts do `~/.ssh/config`.
@@ -24,13 +25,33 @@ A Fase 0 só abre o terminal externo do sistema na pasta certa. Na Fase 1:
   (Keychain no macOS, Credential Manager no Windows, libsecret no Linux).
 - Futuro: abrir solução remota (ver arquivos e editar via SSH) — avaliar só depois do terminal estável.
 
-## Atalhos e keymaps — Fase 1
+## Atalhos e keymaps — Fase 1D
 
 - Editor de atalhos: busca por comando e por tecla pressionada, detecção e resolução de conflitos.
 - Presets: Rider/ReSharper (padrão), Visual Studio, VS Code.
 - Importar keymap de outra IDE (ADR-0009): VS Code `keybindings.json`, Rider/IntelliJ `.xml`,
   Visual Studio `.vssettings`, com relatório do que não foi mapeado.
 - Command palette (`Mod+Shift+P`) e "Search Everywhere" com duplo `Shift`, como no Rider.
+
+## Testes estilo Rider — Fase 1B
+
+- Ícones de executar na margem do editor em classes e métodos de teste, mostrando o resultado da
+  última execução (passou, falhou, não executado), com menu Executar / Depurar.
+- Painel **Testes** na barra lateral: árvore projeto → namespace → classe → teste, casos de `Theory`
+  como filhos, busca, filtros (falhou, passou, ignorado) e por trait (ex.: `Category=Success`),
+  duração, saída padrão, mensagem e stack trace com linhas clicáveis.
+- Ações: executar tudo, executar selecionados, executar falhados, executar o teste do cursor,
+  cancelar, repetir última execução. Depurar teste depende do debugger (1E).
+- Frameworks: xUnit v2/v3, NUnit, MSTest, em duas plataformas de execução:
+  - **Microsoft.Testing.Platform** (o padrão do autor): integrar pelo modo servidor para IDEs da
+    plataforma (JSON-RPC), em vez de interpretar a saída de texto. Confirmar o protocolo na
+    documentação e no código da extensão C# antes de implementar.
+  - **VSTest**: `Microsoft.TestPlatform.TranslationLayer` (vstest.console em modo de design), como
+    Visual Studio e Rider.
+  - Fallback: `dotnet test` com relatório TRX.
+- Descoberta vem do runner, não de regex. Antes do primeiro build, a margem usa os símbolos do
+  Roslyn (atributos `[Fact]`, `[Theory]`, `[Test]`, `[TestMethod]`) como pista, corrigida pelo runner.
+- Nome exibido respeita `DisplayName`.
 
 ## Configurações — Fase 1
 
