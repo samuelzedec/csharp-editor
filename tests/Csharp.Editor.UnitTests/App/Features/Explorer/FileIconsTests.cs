@@ -8,11 +8,18 @@ public sealed class FileIconsTests
     [InlineData("Program.cs", "csharp")]
     [InlineData("App.CSPROJ", "visual-studio")]
     [InlineData("Csharp.Editor.slnx", "visual-studio")]
-    [InlineData("Directory.Build.props", "xml")]
-    [InlineData("global.json", "brackets-yellow")]
+    [InlineData("Directory.Build.props", "net-msbuild")]
+    [InlineData("global.json", "net-sdk")]
+    [InlineData("appsettings.Development.json", "gear")]
+    [InlineData("Directory.Packages.props", "net-package")]
+    [InlineData("Sample.Domain.nupkg", "net-package")]
+    [InlineData("MainWindow.axaml", "code-purple")]
+    [InlineData("types.d.ts", "ts-types")]
+    [InlineData("package.json", "node")]
     [InlineData(".gitignore", "git")]
     [InlineData(".editorconfig", "editorconfig")]
-    [InlineData("README.md", "markdown")]
+    [InlineData("README.md", "readme")]
+    [InlineData("notes.md", "markdown")]
     [Trait("Category", "Success")]
     public void For_KnownFile_ShouldMapToSymbolsIcon(string name, string expected)
     {
@@ -30,7 +37,22 @@ public sealed class FileIconsTests
     public void For_Directory_ShouldReflectExpansion(bool expanded, string expected)
     {
         // Act
-        var icon = FileIcons.For(new Faker().Lorem.Word(), isDirectory: true, expanded);
+        var icon = FileIcons.For($"zz{new Faker().Random.AlphaNumeric(10)}", isDirectory: true, expanded);
+
+        // Assert
+        icon.ShouldBe(expected);
+    }
+
+    [Theory(DisplayName = "Deve usar o ícone da pasta pelo nome")]
+    [InlineData("src", "folder-orange-code")]
+    [InlineData("tests", "folder-red-code")]
+    [InlineData("samples", "folder-yellow-code")]
+    [InlineData("Properties", "folder-config")]
+    [Trait("Category", "Success")]
+    public void For_KnownFolder_ShouldMapByName(string name, string expected)
+    {
+        // Act
+        var icon = FileIcons.For(name, isDirectory: true, isExpanded: true);
 
         // Assert
         icon.ShouldBe(expected);
@@ -41,7 +63,7 @@ public sealed class FileIconsTests
     public void For_UnknownExtension_ShouldUseDefault()
     {
         // Act
-        var icon = FileIcons.For($"{new Faker().Lorem.Word()}.qwerty", isDirectory: false, isExpanded: false);
+        var icon = FileIcons.For($"zz{new Faker().Random.AlphaNumeric(10)}.qwerty", isDirectory: false, isExpanded: false);
 
         // Assert
         icon.ShouldBe(FileIcons.Default);
