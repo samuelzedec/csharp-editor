@@ -26,6 +26,9 @@ internal static class CommandIds
     public const string EditorToggleComment = "editor.toggleComment";
     public const string CodeFormatDocument = "code.formatDocument";
     public const string CodeQuickActions = "code.quickActions";
+    public const string CodeRename = "code.rename";
+    public const string RenameConfirm = "rename.confirm";
+    public const string RenameCancel = "rename.cancel";
     public const string CodeFormatSelection = "code.formatSelection";
     public const string EditUndo = "edit.undo";
     public const string EditRedo = "edit.redo";
@@ -42,6 +45,7 @@ internal static class CommandIds
 internal static class CommandContexts
 {
     public const string Editor = "editorFocus";
+    public const string Rename = "renameFocus";
     public const string Explorer = "explorerFocus";
     public const string Welcome = "welcome";
 }

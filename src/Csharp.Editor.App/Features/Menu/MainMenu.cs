@@ -78,6 +78,7 @@ internal static class MainMenu
                 Item(CommandIds.EditorTriggerCompletion),
                 Item(CommandIds.EditorGoToDefinition),
                 Item(CommandIds.CodeQuickActions),
+                Item(CommandIds.CodeRename),
                 separator,
                 Item(CommandIds.CodeFormatDocument),
                 Item(CommandIds.CodeFormatSelection),

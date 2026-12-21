@@ -24,6 +24,9 @@
     { "key": "Mod+/", "command": "editor.toggleComment", "when": "editorFocus" },
     { "key": "Mod+Alt+L", "command": "code.formatDocument", "when": "editorFocus" },
     { "key": "Alt+Enter", "command": "code.quickActions", "when": "editorFocus" },
+    { "key": "Shift+F6", "command": "code.rename", "when": "editorFocus" },
+    { "key": "Enter", "command": "rename.confirm", "when": "renameFocus" },
+    { "key": "Escape", "command": "rename.cancel", "when": "renameFocus" },
     { "key": "Mod+1", "command": "view.toggleExplorer" },
     { "key": "Mod+6", "command": "view.toggleProblems" },
     { "key": "Alt+F12", "command": "view.toggleTerminal" }

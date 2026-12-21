@@ -60,6 +60,9 @@ internal sealed partial class EditorWorkspaceViewModel : ObservableObject
     /// <summary>Ações rápidas e lâmpada; ligado na composição (depende do aplicador, que depende deste workspace).</summary>
     public QuickActionsViewModel? QuickActions { get; set; }
 
+    /// <summary>Rename (<c>Shift+F6</c>); ligado na composição, como <see cref="QuickActions"/>.</summary>
+    public RenameViewModel? Rename { get; set; }
+
     /// <summary>Configurações atuais do editor; a view reage a mudanças nesta propriedade.</summary>
     [ObservableProperty]
     public partial UserSettings Settings { get; private set; }

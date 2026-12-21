@@ -377,6 +377,21 @@ internal sealed partial class MainWindowViewModel : ObservableObject
             _ => Editor.QuickActions?.RequestAsync() ?? Task.CompletedTask,
             _ => Editor.ActiveTab?.LanguageId is not null && Editor.QuickActions is not null);
         _commands.Register(
+            CommandIds.CodeRename,
+            "Renomear…",
+            _ => Editor.Rename?.StartAsync() ?? Task.CompletedTask,
+            _ => Editor.ActiveTab?.LanguageId is not null && Editor.Rename is not null);
+        _commands.Register(CommandIds.RenameConfirm, "Confirmar rename", _ => Editor.Rename?.ConfirmAsync() ?? Task.CompletedTask, _ => Editor.Rename?.IsActive == true);
+        _commands.Register(
+            CommandIds.RenameCancel,
+            "Cancelar rename",
+            _ =>
+            {
+                Editor.Rename?.Cancel();
+                return Task.CompletedTask;
+            },
+            _ => Editor.Rename?.IsActive == true);
+        _commands.Register(
             CommandIds.CodeFormatDocument,
             "Formatar documento",
             _ => FormatAsync(selectionOnly: false),

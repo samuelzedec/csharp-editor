@@ -27,6 +27,8 @@ internal sealed partial class EditorView : UserControl
     private readonly LightbulbMargin _lightbulb = new();
     private ContextMenu? _quickActionsMenu;
     private QuickActionsViewModel? _quickActions;
+    private RenameViewModel? _rename;
+    private Avalonia.Controls.Primitives.Popup? _renamePopup;
 
     public EditorView()
     {
@@ -323,6 +325,12 @@ internal sealed partial class EditorView : UserControl
             _quickActions = null;
         }
 
+        if (_rename is not null)
+        {
+            _rename.PropertyChanged -= OnRenamePropertyChanged;
+            _rename = null;
+        }
+
         _viewModel = viewModel;
         if (viewModel is null)
             return;
@@ -336,6 +344,12 @@ internal sealed partial class EditorView : UserControl
             quickActions.PropertyChanged += OnQuickActionsPropertyChanged;
             quickActions.MenuRequested += ShowQuickActions;
             ShowLightbulb();
+        }
+
+        if (viewModel.Rename is { } rename)
+        {
+            _rename = rename;
+            rename.PropertyChanged += OnRenamePropertyChanged;
         }
 
         ApplySettings(viewModel.Settings);
@@ -389,6 +403,90 @@ internal sealed partial class EditorView : UserControl
         var caret = document.Caret;
         Editor.TextArea.Caret.Position = new AvaloniaEdit.TextViewPosition(caret.Line + 1, caret.Character + 1);
         Dispatcher.UIThread.Post(() => Editor.Focus(), DispatcherPriority.Input);
+    }
+
+    private void OnRenamePropertyChanged(object? sender, System.ComponentModel.PropertyChangedEventArgs e)
+    {
+        if (e.PropertyName != nameof(RenameViewModel.Session))
+            return;
+
+        if (_rename?.Session is { } session)
+            ShowRename(session);
+        else
+            CloseRename();
+    }
+
+    /// <summary>
+    /// Caixa de edição sobre o nome (como no Rider). Enter/Esc são os comandos <c>rename.confirm</c> e
+    /// <c>rename.cancel</c> no contexto <c>renameFocus</c>; perder o foco cancela.
+    /// </summary>
+    private void ShowRename(RenameSession session)
+    {
+        CloseRename();
+        if (!ReferenceEquals(session.Document, _shownDocument))
+            return;
+
+        var textView = Editor.TextArea.TextView;
+        var start = session.Target.Range.Start;
+        var end = session.Target.Range.End;
+        Editor.ScrollTo(start.Line + 1, start.Character + 1);
+        textView.EnsureVisualLines();
+        var topLeft = textView.GetVisualPosition(new AvaloniaEdit.TextViewPosition(start.Line + 1, start.Character + 1), AvaloniaEdit.Rendering.VisualYPosition.LineTop);
+        var bottomRight = textView.GetVisualPosition(new AvaloniaEdit.TextViewPosition(end.Line + 1, end.Character + 1), AvaloniaEdit.Rendering.VisualYPosition.LineBottom);
+        var offset = new Avalonia.Vector(-textView.HorizontalOffset, -textView.VerticalOffset);
+        var nameRect = new Avalonia.Rect(topLeft + offset, bottomRight + offset);
+
+        var box = new TextBox
+        {
+            Text = session.NewName,
+            FontFamily = Editor.FontFamily,
+            FontSize = Editor.FontSize,
+            MinWidth = Math.Max(nameRect.Width + 48, 120),
+            MinHeight = 0,
+            Padding = new Avalonia.Thickness(2, 0),
+        };
+        Commands.CommandScope.SetContext(box, Commands.CommandContexts.Rename);
+        box.TextChanged += (_, _) => session.NewName = box.Text ?? string.Empty;
+
+        var popup = new Avalonia.Controls.Primitives.Popup
+        {
+            Child = box,
+            PlacementTarget = textView,
+            Placement = PlacementMode.AnchorAndGravity,
+            PlacementAnchor = Avalonia.Controls.Primitives.PopupPositioning.PopupAnchor.TopLeft,
+            PlacementGravity = Avalonia.Controls.Primitives.PopupPositioning.PopupGravity.BottomRight,
+            PlacementRect = nameRect,
+            HorizontalOffset = -3,
+            IsLightDismissEnabled = true,
+        };
+        popup.Closed += (_, _) =>
+        {
+            if (_renamePopup == popup)
+            {
+                _renamePopup = null;
+                _rename?.Cancel();
+            }
+
+            Editor.Focus();
+        };
+        ((ISetLogicalParent)popup).SetParent(this);
+        _renamePopup = popup;
+        popup.IsOpen = true;
+        Dispatcher.UIThread.Post(() =>
+        {
+            box.Focus();
+            box.SelectAll();
+        }, DispatcherPriority.Input);
+    }
+
+    private void CloseRename()
+    {
+        if (_renamePopup is not { } popup)
+            return;
+
+        _renamePopup = null;
+        popup.IsOpen = false;
+        ((ISetLogicalParent)popup).SetParent(null);
     }
 
     private void OnQuickActionsPropertyChanged(object? sender, System.ComponentModel.PropertyChangedEventArgs e) => ShowLightbulb();

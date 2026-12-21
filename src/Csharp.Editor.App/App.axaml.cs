@@ -27,6 +27,8 @@ internal sealed partial class App : Application
                 _services.GetRequiredService<Features.Editor.WorkspaceEditApplier>().ApplyAsync;
             _services.GetRequiredService<Features.Editor.EditorWorkspaceViewModel>().QuickActions =
                 _services.GetRequiredService<Features.Editor.QuickActionsViewModel>();
+            _services.GetRequiredService<Features.Editor.EditorWorkspaceViewModel>().Rename =
+                _services.GetRequiredService<Features.Editor.RenameViewModel>();
             desktop.MainWindow = window;
             desktop.Exit += (_, _) => _services.Dispose();
 
