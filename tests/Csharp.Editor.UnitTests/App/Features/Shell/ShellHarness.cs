@@ -1,6 +1,7 @@
 using Csharp.Editor.App.Features.Commands;
 using Csharp.Editor.App.Features.Editor;
 using Csharp.Editor.App.Features.Explorer;
+using Csharp.Editor.App.Features.Layout;
 using Csharp.Editor.App.Features.Problems;
 using Csharp.Editor.App.Features.Settings;
 using Csharp.Editor.App.Features.Shell;
@@ -56,6 +57,8 @@ internal sealed class ShellHarness : IAsyncDisposable
 
     public CommandRegistry Commands { get; } = new();
 
+    public InMemoryLayoutStore Layouts { get; } = new();
+
     public KeymapProvider Keymaps { get; } = new(NullLogger<KeymapProvider>.Instance);
 
     public string CreateFile(string name, string text = "class Program { }\n")
@@ -84,7 +87,8 @@ internal sealed class ShellHarness : IAsyncDisposable
             new ExplorerViewModel(new InlineDispatcher()),
             new ProblemsViewModel(),
             new StatusBarViewModel(),
-            NullLogger<MainWindowViewModel>.Instance);
+            NullLogger<MainWindowViewModel>.Instance,
+            new ToolWindowsViewModel(Layouts, TimeSpan.Zero));
     }
 
     public async ValueTask DisposeAsync()
@@ -104,6 +108,19 @@ internal sealed class ShellHarness : IAsyncDisposable
         public Task SaveAsync(RecentSolutionList list, CancellationToken cancellationToken)
         {
             Saved = list;
+            return Task.CompletedTask;
+        }
+    }
+
+    internal sealed class InMemoryLayoutStore : ILayoutStore
+    {
+        public LayoutState Saved { get; set; } = LayoutState.Default;
+
+        public Task<LayoutState> LoadAsync(CancellationToken cancellationToken) => Task.FromResult(Saved);
+
+        public Task SaveAsync(LayoutState state, CancellationToken cancellationToken)
+        {
+            Saved = state;
             return Task.CompletedTask;
         }
     }

@@ -1,0 +1,110 @@
+using Csharp.Editor.App.Features.Commands;
+using Csharp.Editor.App.Features.Layout;
+using Csharp.Editor.App.Infrastructure;
+using Csharp.Editor.App.Infrastructure.Persistence;
+using Csharp.Editor.UnitTests.App.Features.Shell;
+
+using Microsoft.Extensions.Logging.Abstractions;
+
+namespace Csharp.Editor.UnitTests.App.Features.Layout;
+
+public sealed class ToolWindowsTests : IAsyncDisposable
+{
+    private readonly ShellHarness _shell = new();
+
+    [Fact(DisplayName = "Deve abrir e fechar explorer e problemas pelos comandos e refletir na barra lateral")]
+    [Trait("Category", "Success")]
+    public async Task ToggleCommands_ShouldHidePanelsAndUpdateSideBar()
+    {
+        // Arrange
+        var viewModel = _shell.CreateViewModel();
+        viewModel.InitialPath = _shell.Solution;
+        await viewModel.InitializeAsync();
+
+        // Act
+        await _shell.Commands.ExecuteAsync(CommandIds.ViewToggleExplorer);
+        await _shell.Commands.ExecuteAsync(CommandIds.ViewToggleProblems);
+        await _shell.Commands.ExecuteAsync(CommandIds.ViewToggleProblems);
+        await viewModel.ToolWindows.Saving;
+
+        // Assert
+        viewModel.ToolWindows.IsExplorerVisible.ShouldBeFalse();
+        viewModel.ToolWindows.IsProblemsVisible.ShouldBeTrue();
+        viewModel.SideBarTop.Single(item => item.CommandId == CommandIds.ViewToggleExplorer).IsActive.ShouldBeFalse();
+        viewModel.SideBarTop.Single(item => item.CommandId == CommandIds.ViewToggleProblems).IsActive.ShouldBeTrue();
+        _shell.Layouts.Saved.ExplorerVisible.ShouldBeFalse();
+    }
+
+    [Fact(DisplayName = "Deve montar a barra lateral com explorer, problemas, terminal e configurações e o atalho no tooltip")]
+    [Trait("Category", "Success")]
+    public async Task InitializeAsync_ShouldBuildSideBar()
+    {
+        // Arrange
+        var viewModel = _shell.CreateViewModel();
+
+        // Act
+        await viewModel.InitializeAsync();
+
+        // Assert
+        viewModel.SideBarTop.Select(item => item.CommandId).ShouldBe([CommandIds.ViewToggleExplorer, CommandIds.ViewToggleProblems, CommandIds.ViewToggleTerminal]);
+        viewModel.SideBarBottom.Select(item => item.CommandId).ShouldBe([CommandIds.SettingsOpen]);
+        viewModel.SideBarTop[0].ToolTip.ShouldStartWith("Explorer (");
+        viewModel.SideBarTop[1].ToolTip.ShouldEndWith("6)");
+    }
+
+    [Fact(DisplayName = "Deve restaurar o layout salvo ao iniciar, sem regravar")]
+    [Trait("Category", "Success")]
+    public async Task InitializeAsync_SavedLayout_ShouldRestore()
+    {
+        // Arrange
+        var saved = new LayoutState { ExplorerVisible = false, ExplorerWidth = 350, BottomHeight = 320 };
+        _shell.Layouts.Saved = saved;
+        var viewModel = _shell.CreateViewModel();
+
+        // Act
+        await viewModel.InitializeAsync();
+
+        // Assert
+        viewModel.ToolWindows.State.ShouldBe(saved);
+        _shell.Layouts.Saved.ShouldBeSameAs(saved);
+    }
+
+    [Fact(DisplayName = "Deve ignorar tamanho do divisor com o painel fechado e limitar a faixa")]
+    [Trait("Category", "Failed")]
+    public void Resize_OutOfRangeOrHidden_ShouldClampOrIgnore()
+    {
+        // Arrange
+        var layout = new ToolWindowsViewModel(_shell.Layouts, TimeSpan.Zero);
+
+        // Act
+        layout.ResizeExplorer(5000);
+        var clamped = layout.ExplorerWidth;
+        layout.ToggleProblems();
+        layout.ResizeBottom(500);
+
+        // Assert
+        clamped.ShouldBe(LayoutState.MaxExplorerWidth);
+        layout.BottomHeight.ShouldBe(LayoutState.Default.BottomHeight);
+    }
+
+    [Fact(DisplayName = "Deve persistir o layout em layout.json entre execuções e corrigir valores inválidos")]
+    [Trait("Category", "Success")]
+    public async Task LayoutStore_RoundTrip_ShouldPersistAndNormalize()
+    {
+        // Arrange
+        var paths = new AppPaths { UserDataDirectory = Path.Combine(_shell.Root, "layout-data") };
+        var store = new LayoutStore(new JsonFileStore(NullLogger<JsonFileStore>.Instance), paths);
+        var cancellationToken = TestContext.Current.CancellationToken;
+
+        // Act
+        await store.SaveAsync(new LayoutState { ProblemsVisible = false, BottomHeight = 10 }, cancellationToken);
+        var loaded = await new LayoutStore(new JsonFileStore(NullLogger<JsonFileStore>.Instance), paths).LoadAsync(cancellationToken);
+
+        // Assert
+        loaded.ProblemsVisible.ShouldBeFalse();
+        loaded.BottomHeight.ShouldBe(LayoutState.MinBottomHeight);
+        File.Exists(Path.Combine(paths.UserDataDirectory, "layout.json")).ShouldBeTrue();
+    }
+
+    public ValueTask DisposeAsync() => _shell.DisposeAsync();
+}
