@@ -1,0 +1,38 @@
+namespace Csharp.Editor.UnitTests.App.Features.Commands;
+
+public sealed class ShortcutArchitectureTests
+{
+    private static readonly string[] Forbidden = ["KeyDown", "KeyBindings", "HotKey", "KeyGesture", "KeyUp"];
+
+    [Fact(DisplayName = "Nenhum atalho deve ser tratado fora do roteador de teclado (ADR-0009)")]
+    [Trait("Category", "Success")]
+    public void AppSources_ShouldHandleShortcutsOnlyInKeyboardRouter()
+    {
+        // Arrange
+        var appDirectory = Path.Combine(FindRepositoryRoot(), "src", "Csharp.Editor.App");
+        var sources = Directory.EnumerateFiles(appDirectory, "*.*", SearchOption.AllDirectories)
+            .Where(path => path.EndsWith(".cs", StringComparison.Ordinal) || path.EndsWith(".axaml", StringComparison.Ordinal))
+            .Where(path => !path.Contains($"{Path.DirectorySeparatorChar}obj{Path.DirectorySeparatorChar}", StringComparison.Ordinal)
+                && !path.Contains($"{Path.DirectorySeparatorChar}bin{Path.DirectorySeparatorChar}", StringComparison.Ordinal))
+            .Where(path => Path.GetFileName(path) != "KeyboardRouter.cs");
+
+        // Act
+        var offenders = sources
+            .SelectMany(path => Forbidden.Where(term => File.ReadAllText(path).Contains(term, StringComparison.Ordinal)).Select(term => $"{Path.GetRelativePath(appDirectory, path)}: {term}"))
+            .ToList();
+
+        // Assert
+        offenders.ShouldBeEmpty();
+    }
+
+    private static string FindRepositoryRoot()
+    {
+        for (var directory = new DirectoryInfo(AppContext.BaseDirectory); directory is not null; directory = directory.Parent)
+        {
+            if (File.Exists(Path.Combine(directory.FullName, "Csharp.Editor.slnx")))
+                return directory.FullName;
+        }
+
+        throw new InvalidOperationException("Raiz do repositório não encontrada.");
+    }
+}
