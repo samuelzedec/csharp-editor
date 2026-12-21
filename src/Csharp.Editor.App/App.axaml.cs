@@ -31,6 +31,9 @@ internal sealed partial class App : Application
                 _services.GetRequiredService<Features.Editor.QuickActionsViewModel>();
             _services.GetRequiredService<Features.Editor.EditorWorkspaceViewModel>().Rename =
                 _services.GetRequiredService<Features.Editor.RenameViewModel>();
+            var claude = _services.GetRequiredService<Features.Claude.ClaudePanelViewModel>();
+            _services.GetRequiredService<Csharp.Editor.Protocol.Agent.Mcp.ApprovalTool>().Handler = claude.DecideAsync;
+            claude.OpenBrowser = uri => _ = window.Launcher.LaunchUriAsync(uri);
             desktop.MainWindow = window;
             desktop.Exit += (_, _) => _services.Dispose();
 

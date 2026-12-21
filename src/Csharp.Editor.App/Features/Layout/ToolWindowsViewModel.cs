@@ -3,7 +3,7 @@ using CommunityToolkit.Mvvm.ComponentModel;
 namespace Csharp.Editor.App.Features.Layout;
 
 /// <summary>
-/// Painéis de ferramenta (explorer, problemas): aberto/fechado e tamanho. Cada mudança é salva em
+/// Painéis de ferramenta (explorer, problemas, Claude): aberto/fechado e tamanho. Cada mudança é salva em
 /// <c>layout.json</c> com debounce, para arrastar um divisor não gravar a cada pixel.
 /// </summary>
 internal sealed partial class ToolWindowsViewModel(ILayoutStore store, TimeSpan? saveDelay = null) : ObservableObject
@@ -29,6 +29,11 @@ internal sealed partial class ToolWindowsViewModel(ILayoutStore store, TimeSpan?
     public partial bool IsTerminalVisible { get; set; }
 
     public bool IsBottomVisible => IsProblemsVisible || IsTerminalVisible;
+    [ObservableProperty]
+    public partial bool IsClaudeVisible { get; set; } = LayoutState.Default.ClaudeVisible;
+
+    [ObservableProperty]
+    public partial double ClaudeWidth { get; set; } = LayoutState.Default.ClaudeWidth;
 
     /// <summary>Última gravação agendada (os testes aguardam por ela).</summary>
     public Task Saving { get; private set; } = Task.CompletedTask;
@@ -39,6 +44,8 @@ internal sealed partial class ToolWindowsViewModel(ILayoutStore store, TimeSpan?
         ExplorerWidth = ExplorerWidth,
         ProblemsVisible = IsProblemsVisible,
         BottomHeight = BottomHeight,
+        ClaudeVisible = IsClaudeVisible,
+        ClaudeWidth = ClaudeWidth,
     }.Normalize();
 
     public async Task LoadAsync(CancellationToken cancellationToken)
@@ -49,6 +56,7 @@ internal sealed partial class ToolWindowsViewModel(ILayoutStore store, TimeSpan?
         {
             (IsExplorerVisible, ExplorerWidth) = (state.ExplorerVisible, state.ExplorerWidth);
             (IsProblemsVisible, BottomHeight) = (state.ProblemsVisible, state.BottomHeight);
+            (IsClaudeVisible, ClaudeWidth) = (state.ClaudeVisible, state.ClaudeWidth);
         }
         finally
         {
@@ -88,6 +96,12 @@ internal sealed partial class ToolWindowsViewModel(ILayoutStore store, TimeSpan?
     {
         if (IsExplorerVisible && width > 0)
             ExplorerWidth = Math.Clamp(width, LayoutState.MinExplorerWidth, LayoutState.MaxExplorerWidth);
+    }
+
+    public void ResizeClaude(double width)
+    {
+        if (IsClaudeVisible && width > 0)
+            ClaudeWidth = Math.Clamp(width, LayoutState.MinClaudeWidth, LayoutState.MaxClaudeWidth);
     }
 
     public void ResizeBottom(double height)

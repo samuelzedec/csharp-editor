@@ -12,6 +12,8 @@ internal sealed record LayoutState
     public const double MaxExplorerWidth = 900;
     public const double MinBottomHeight = 80;
     public const double MaxBottomHeight = 900;
+    public const double MinClaudeWidth = 320;
+    public const double MaxClaudeWidth = 1000;
 
     public static readonly LayoutState Default = new();
 
@@ -19,12 +21,15 @@ internal sealed record LayoutState
     public double ExplorerWidth { get; init; } = 280;
     public bool ProblemsVisible { get; init; } = true;
     public double BottomHeight { get; init; } = 200;
+    public bool ClaudeVisible { get; init; }
+    public double ClaudeWidth { get; init; } = 420;
 
     /// <summary>Corrige tamanhos fora da faixa (arquivo editado à mão ou tela menor).</summary>
     public LayoutState Normalize() => this with
     {
         ExplorerWidth = Math.Clamp(double.IsFinite(ExplorerWidth) ? ExplorerWidth : Default.ExplorerWidth, MinExplorerWidth, MaxExplorerWidth),
         BottomHeight = Math.Clamp(double.IsFinite(BottomHeight) ? BottomHeight : Default.BottomHeight, MinBottomHeight, MaxBottomHeight),
+        ClaudeWidth = Math.Clamp(double.IsFinite(ClaudeWidth) ? ClaudeWidth : Default.ClaudeWidth, MinClaudeWidth, MaxClaudeWidth),
     };
 }
 

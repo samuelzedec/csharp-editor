@@ -45,7 +45,10 @@ internal sealed partial class EditorDocumentViewModel : ObservableObject
     public string Extension => Path.GetExtension(FilePath).ToLowerInvariant();
 
     /// <summary>Linguagem para o servidor; <c>null</c> quando o arquivo não é sincronizado (só C# nesta fase).</summary>
-    public string? LanguageId => Extension is ".cs" or ".csx" ? "csharp" : null;
+    public string? LanguageId => !IsProvisional && Extension is ".cs" or ".csx" ? "csharp" : null;
+
+    /// <summary>Arquivo que ainda não existe: a aba só mostra a revisão de quem quer criá-lo.</summary>
+    public bool IsProvisional { get; init; }
 
     /// <summary>Versão LSP do documento: 1 ao abrir, +1 a cada lote de mudanças.</summary>
     public int Version { get; private set; } = 1;
@@ -68,6 +71,23 @@ internal sealed partial class EditorDocumentViewModel : ObservableObject
     /// <summary>Arquivo com ao menos um erro: o título da aba ganha sublinhado ondulado (avisos não).</summary>
     public bool HasErrors => Diagnostics.Any(diagnostic => diagnostic.Severity == Csharp.Editor.Core.Diagnostics.DiagnosticSeverity.Error);
 
+    /// <summary>Edição do agente em revisão nesta aba; enquanto existe, o editor a mostra no lugar do texto.</summary>
+    [ObservableProperty]
+    public partial EditReview? Review { get; set; }
+
+    /// <summary>Trecho selecionado no editor (zero-based), ou nulo sem seleção.</summary>
+    [ObservableProperty]
+    public partial TextRange? Selection { get; set; }
+
+    /// <summary>
+    /// Texto novo do disco que não entrou no buffer porque há alterações não salvas: o usuário escolhe.
+    /// </summary>
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(HasDiskConflict))]
+    public partial string? DiskConflict { get; private set; }
+
+    public bool HasDiskConflict => DiskConflict is not null;
+
     /// <summary>Indentação efetiva deste arquivo (usuário ou <c>.editorconfig</c>).</summary>
     [ObservableProperty]
     public partial Indentation Indentation { get; set; } = Indentation.FromSettings(Settings.UserSettings.Default);
@@ -81,9 +101,72 @@ internal sealed partial class EditorDocumentViewModel : ObservableObject
     /// <summary>Texto como está no disco (do abrir ou do último salvar).</summary>
     public string SavedText { get; private set; } = string.Empty;
 
+    /// <summary>
+    /// O arquivo mudou no disco por fora da IDE. Sem alterações pendentes, o buffer acompanha num único
+    /// desfazer; com elas, nada é sobrescrito e a aba avisa.
+    /// </summary>
+    public void ApplyDiskText(string text)
+    {
+        if (text == SavedText)
+            return;
+
+        if (text == Document.Text)
+        {
+            MarkSaved(text);
+            return;
+        }
+
+        if (IsDirty)
+        {
+            DiskConflict = text;
+            return;
+        }
+
+        ReplaceText(text);
+        MarkSaved(text);
+    }
+
+    /// <summary>Resolve o conflito com o disco: usa o texto de lá, ou mantém o do editor para salvar por cima.</summary>
+    public void ResolveDiskConflict(bool useDisk)
+    {
+        if (DiskConflict is not { } text)
+            return;
+
+        DiskConflict = null;
+        if (useDisk)
+        {
+            ReplaceText(text);
+            MarkSaved(text);
+        }
+        else
+        {
+            SavedText = text;
+        }
+    }
+
+    /// <summary>Troca só o trecho do meio que mudou, para o cursor e a rolagem ficarem onde estão.</summary>
+    private void ReplaceText(string text)
+    {
+        var current = Document.Text;
+        var shared = Math.Min(current.Length, text.Length);
+        var prefix = current.AsSpan().CommonPrefixLength(text);
+        if (prefix > 0 && current[prefix - 1] is '\r' or >= '\uD800' and <= '\uDBFF')
+            prefix--;
+
+        var suffix = 0;
+        while (suffix < shared - prefix && current[^(suffix + 1)] == text[^(suffix + 1)])
+            suffix++;
+
+        if (suffix > 0 && current[^suffix] is '\n' or >= '\uDC00' and <= '\uDFFF')
+            suffix--;
+
+        Document.Replace(prefix, current.Length - prefix - suffix, text[prefix..^suffix]);
+    }
+
     /// <param name="savedText">O texto que foi gravado (lido antes da gravação, na UI thread).</param>
     public void MarkSaved(string savedText)
     {
+        DiskConflict = null;
         Document.UndoStack.MarkAsOriginalFile();
         SavedText = savedText;
     }

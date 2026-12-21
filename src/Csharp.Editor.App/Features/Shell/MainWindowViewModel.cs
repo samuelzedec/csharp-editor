@@ -56,13 +56,14 @@ internal sealed partial class MainWindowViewModel : ObservableObject
         ILogger<MainWindowViewModel> logger,
         Layout.ToolWindowsViewModel toolWindows,
         TerminalPanelViewModel terminalPanel,
+        Claude.ClaudePanelViewModel claude,
         IClipboardText? clipboard = null,
         IFocusedText? focusedText = null,
         Csharp.Editor.Protocol.Lsp.Restore.RestoreFeature? restore = null,
         IUrlLauncher? urls = null)
     {
         (_restore, _urls) = (restore, urls);
-        ToolWindows = toolWindows;
+        (ToolWindows, Claude) = (toolWindows, claude);
         (Terminal, _clipboard) = (terminalPanel, clipboard);
         toolWindows.PropertyChanged += (_, e) =>
         {
@@ -92,6 +93,14 @@ internal sealed partial class MainWindowViewModel : ObservableObject
         diagnostics.DiagnosticsChanged += (uri, items) => _ui.Post(() => ApplyDiagnostics(uri, items));
 
         RegisterCommands();
+        RegisterClaudeCommands();
+        claude.AvailabilityChanged += _commands.RefreshAvailability;
+        claude.SendCommand = _commands.Command(CommandIds.ClaudeSend);
+        claude.StopCommand = _commands.Command(CommandIds.ClaudeStop);
+        claude.NewSessionCommand = _commands.Command(CommandIds.ClaudeNewSession);
+        Editor.AcceptReview = _commands.Command(CommandIds.ClaudeAcceptEdit);
+        Editor.RejectReview = _commands.Command(CommandIds.ClaudeRejectEdit);
+        Editor.CommentReview = _commands.Command(CommandIds.ClaudeRequestChange);
         Welcome.OpenSolution = _commands.Command(CommandIds.SolutionOpen);
         Welcome.OpenFolder = _commands.Command(CommandIds.SolutionOpenFolder);
         Welcome.OpenTerminal = _commands.Command(CommandIds.TerminalOpenExternal);
@@ -253,6 +262,8 @@ internal sealed partial class MainWindowViewModel : ObservableObject
 
     public Layout.ToolWindowsViewModel ToolWindows { get; }
 
+    public Claude.ClaudePanelViewModel Claude { get; }
+
     /// <summary>
     /// Restore manual de todos os projetos pelo servidor; os erros <c>NU*</c> voltam ao painel de
     /// Problemas mesmo com <c>project.assets.json</c> já existente.
@@ -391,6 +402,7 @@ internal sealed partial class MainWindowViewModel : ObservableObject
         SideBarBottom.Clear();
         SideBarBottom.Add(Item(CommandIds.ViewToggleProblems, "tool-problems"));
         SideBarBottom.Add(Item(CommandIds.ViewToggleTerminal, "shell"));
+        SideBarBottom.Add(Item(CommandIds.ClaudeToggle, "tool-claude"));
         TitleBarSettings = Item(CommandIds.SettingsOpen, "gear");
         SyncSideBar();
     }
@@ -408,6 +420,7 @@ internal sealed partial class MainWindowViewModel : ObservableObject
                 CommandIds.ViewToggleExplorer => ToolWindows.IsExplorerVisible,
                 CommandIds.ViewToggleProblems => ToolWindows.IsProblemsVisible,
                 CommandIds.ViewToggleTerminal => ToolWindows.IsTerminalVisible,
+                CommandIds.ClaudeToggle => ToolWindows.IsClaudeVisible,
                 _ => false,
             };
         }
@@ -426,6 +439,40 @@ internal sealed partial class MainWindowViewModel : ObservableObject
                 return Task.CompletedTask;
             },
             _ => _focusedText?.CanExecute(action) == true);
+
+    private void RegisterClaudeCommands()
+    {
+        void Register(string id, string title, Func<Task> execute, Func<bool> canExecute) =>
+            _commands.Register(id, title, _ => execute(), _ => canExecute());
+
+        void RegisterReview(string id, string title, Action execute) =>
+            Register(id, title, () =>
+            {
+                execute();
+                return Task.CompletedTask;
+            }, () => Claude.Reviews.Current is not null);
+
+        Register(CommandIds.ClaudeToggle, "Claude", () =>
+        {
+            ToolWindows.IsClaudeVisible = !ToolWindows.IsClaudeVisible;
+            if (ToolWindows.IsClaudeVisible)
+                Claude.RequestFocus();
+
+            return Task.CompletedTask;
+        }, () => IsSolutionOpen);
+        Register(CommandIds.ClaudeAskSelection, "Perguntar ao Claude sobre a seleção", () =>
+        {
+            ToolWindows.IsClaudeVisible = true;
+            Claude.RequestFocus();
+            return Task.CompletedTask;
+        }, () => IsSolutionOpen);
+        Register(CommandIds.ClaudeSend, "Enviar mensagem ao Claude", Claude.SendAsync, () => Claude.IsReady);
+        Register(CommandIds.ClaudeStop, "Parar o Claude", Claude.StopAsync, () => Claude.IsRunning);
+        Register(CommandIds.ClaudeNewSession, "Nova conversa com o Claude", Claude.NewSessionAsync, () => Claude.IsReady);
+        RegisterReview(CommandIds.ClaudeAcceptEdit, "Aceitar edição do Claude", Claude.Reviews.Accept);
+        RegisterReview(CommandIds.ClaudeRejectEdit, "Rejeitar edição do Claude", Claude.Reviews.Reject);
+        RegisterReview(CommandIds.ClaudeRequestChange, "Pedir ajuste na edição do Claude", Claude.Reviews.ToggleComment);
+    }
 
     private void RegisterCommands()
     {
@@ -563,12 +610,12 @@ internal sealed partial class MainWindowViewModel : ObservableObject
             CommandIds.CodeQuickActions,
             "Ações rápidas",
             _ => Editor.QuickActions?.RequestAsync() ?? Task.CompletedTask,
-            _ => Editor.ActiveTab?.LanguageId is not null && Editor.QuickActions is not null);
+            _ => Editor.ActiveTab is { LanguageId: not null, Review: null } && Editor.QuickActions is not null);
         _commands.Register(
             CommandIds.CodeRename,
             "Renomear…",
             _ => Editor.Rename?.StartAsync() ?? Task.CompletedTask,
-            _ => Editor.ActiveTab?.LanguageId is not null && Editor.Rename is not null);
+            _ => Editor.ActiveTab is { LanguageId: not null, Review: null } && Editor.Rename is not null);
         _commands.Register(CommandIds.RenameConfirm, "Confirmar rename", _ => Editor.Rename?.ConfirmAsync() ?? Task.CompletedTask, _ => Editor.Rename?.IsActive == true);
         _commands.Register(
             CommandIds.RenameCancel,
@@ -583,12 +630,12 @@ internal sealed partial class MainWindowViewModel : ObservableObject
             CommandIds.CodeFormatDocument,
             "Formatar documento",
             _ => FormatAsync(selectionOnly: false),
-            _ => Editor.ActiveTab?.LanguageId is not null);
+            _ => Editor.ActiveTab is { LanguageId: not null, Review: null });
         _commands.Register(
             CommandIds.CodeFormatSelection,
             "Formatar seleção",
             _ => FormatAsync(selectionOnly: true),
-            _ => Editor.ActiveTab?.LanguageId is not null);
+            _ => Editor.ActiveTab is { LanguageId: not null, Review: null });
         RegisterTextCommand(CommandIds.EditUndo, "Desfazer", TextEditAction.Undo);
         RegisterTextCommand(CommandIds.EditRedo, "Refazer", TextEditAction.Redo);
         RegisterTextCommand(CommandIds.EditCut, "Recortar", TextEditAction.Cut);
@@ -692,6 +739,7 @@ internal sealed partial class MainWindowViewModel : ObservableObject
         _settingsPanel.RootDirectory = target.RootDirectory;
         Terminal.WorkingDirectory = target.RootDirectory;
         await Welcome.RecordOpenedAsync(Path.GetFullPath(path), target.DisplayName, CancellationToken.None);
+        await Claude.OpenSolutionAsync(target.RootDirectory, target.DisplayName);
         await Explorer.LoadAsync(target);
     }
 
@@ -732,6 +780,7 @@ internal sealed partial class MainWindowViewModel : ObservableObject
         ToolWindows.IsTerminalVisible = false;
         await Terminal.CloseAllAsync();
         Terminal.WorkingDirectory = null;
+        await Claude.CloseSolutionAsync();
         await _host.CloseAsync(CancellationToken.None);
         Explorer.Clear();
         Problems.SetRoot(null);
@@ -752,8 +801,7 @@ internal sealed partial class MainWindowViewModel : ObservableObject
 
     public async Task ShutdownAsync()
     {
-        await Terminal.CloseAllAsync();
-        await _host.DisposeAsync();
+        await Task.WhenAll(Terminal.CloseAllAsync(), Claude.ShutdownAsync(), _host.DisposeAsync().AsTask());
         await _metrics.DisposeAsync();
     }
 }

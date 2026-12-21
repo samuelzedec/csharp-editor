@@ -106,6 +106,18 @@ internal static class MainMenu
                 separator,
                 Item(CommandIds.TerminalClose),
             ]),
+            new MenuGroup("Claude",
+            [
+                Item(CommandIds.ClaudeToggle),
+                Item(CommandIds.ClaudeAskSelection),
+                separator,
+                Item(CommandIds.ClaudeNewSession),
+                Item(CommandIds.ClaudeStop),
+                separator,
+                Item(CommandIds.ClaudeAcceptEdit),
+                Item(CommandIds.ClaudeRejectEdit),
+                Item(CommandIds.ClaudeRequestChange),
+            ]),
             new MenuGroup("Ferramentas", [Item(CommandIds.ToolsRestore), separator, Item(CommandIds.TerminalOpenExternal)]),
         ]);
 

@@ -1,3 +1,4 @@
+using Csharp.Editor.App.Features.Claude;
 using Csharp.Editor.App.Features.Commands;
 using Csharp.Editor.App.Features.Editor;
 using Csharp.Editor.App.Features.Explorer;
@@ -11,6 +12,7 @@ using Csharp.Editor.App.Features.Welcome;
 using Csharp.Editor.App.Infrastructure;
 using Csharp.Editor.App.Infrastructure.Metrics;
 using Csharp.Editor.App.Infrastructure.Persistence;
+using Csharp.Editor.Core.Agent;
 using Csharp.Editor.Core.Common;
 using Csharp.Editor.Core.Workspace;
 using Csharp.Editor.Protocol.Lsp.Diagnostics;
@@ -60,6 +62,10 @@ internal sealed class ShellHarness : IAsyncDisposable
 
     public InMemoryLayoutStore Layouts { get; } = new();
 
+    public IAgentSession Agent { get; } = Substitute.For<IAgentSession>();
+
+    public InMemoryClaudeStore ClaudeStates { get; } = new();
+
     public KeymapProvider Keymaps { get; } = new(NullLogger<KeymapProvider>.Instance);
 
     public FakeTerminalLauncher Terminals { get; } = new();
@@ -97,6 +103,7 @@ internal sealed class ShellHarness : IAsyncDisposable
             NullLogger<MainWindowViewModel>.Instance,
             new ToolWindowsViewModel(Layouts, TimeSpan.Zero),
             new TerminalPanelViewModel(Terminals, new InlineDispatcher(), NullLogger<TerminalPanelViewModel>.Instance),
+            new ClaudePanelViewModel(Agent, editor, new InlineDispatcher(), ClaudeStates),
             Clipboard,
             urls: Urls);
     }
@@ -118,6 +125,19 @@ internal sealed class ShellHarness : IAsyncDisposable
         public Task SaveAsync(RecentSolutionList list, CancellationToken cancellationToken)
         {
             Saved = list;
+            return Task.CompletedTask;
+        }
+    }
+
+    internal sealed class InMemoryClaudeStore : IClaudeStore
+    {
+        public ClaudeSolutionState Saved { get; set; } = ClaudeSolutionState.Empty;
+
+        public Task<ClaudeSolutionState> LoadAsync(string root, CancellationToken cancellationToken) => Task.FromResult(Saved);
+
+        public Task SaveAsync(string root, ClaudeSolutionState state, CancellationToken cancellationToken)
+        {
+            Saved = state;
             return Task.CompletedTask;
         }
     }
@@ -152,7 +172,7 @@ internal sealed class ShellHarness : IAsyncDisposable
         public Task ShowAboutAsync() => Task.CompletedTask;
     }
 
-    private sealed class InlineDispatcher : IUiDispatcher
+    internal sealed class InlineDispatcher : IUiDispatcher
     {
         public void Post(Action action) => action();
     }

@@ -1,0 +1,318 @@
+<Styles xmlns="https://github.com/avaloniaui"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+  <!-- Botões da conversa e da revisão: sem moldura até serem a ação principal. -->
+  <Style Selector="Button.Agent">
+    <Setter Property="Padding" Value="10,4" />
+    <Setter Property="MinHeight" Value="26" />
+    <Setter Property="FontSize" Value="{StaticResource Font.Size.Small}" />
+    <Setter Property="FontWeight" Value="Medium" />
+    <Setter Property="Background" Value="{DynamicResource Editor.Background.Hover}" />
+    <Setter Property="Foreground" Value="{DynamicResource Editor.Foreground}" />
+    <Setter Property="BorderThickness" Value="0" />
+    <Setter Property="CornerRadius" Value="6" />
+  </Style>
+  <Style Selector="Button.Agent:pointerover /template/ ContentPresenter#PART_ContentPresenter">
+    <Setter Property="Background" Value="{DynamicResource Editor.Border}" />
+  </Style>
+  <Style Selector="Button.Agent.Accent:pointerover /template/ ContentPresenter#PART_ContentPresenter">
+    <Setter Property="Background" Value="{DynamicResource Editor.Agent}" />
+  </Style>
+  <Style Selector="Button.Agent.Accent">
+    <Setter Property="Background" Value="{DynamicResource Editor.Agent}" />
+    <Setter Property="Foreground" Value="{DynamicResource Editor.Background.TitleBar}" />
+  </Style>
+  <Style Selector="Button.Agent.Accent:pointerover">
+    <Setter Property="Opacity" Value="0.9" />
+  </Style>
+  <Style Selector="Button.Agent:disabled">
+    <Setter Property="Opacity" Value="0.45" />
+  </Style>
+  <Style Selector="Button.Agent.Ghost">
+    <Setter Property="Background" Value="Transparent" />
+    <Setter Property="Foreground" Value="{DynamicResource Editor.Foreground.Muted}" />
+    <Setter Property="Padding" Value="7,3" />
+  </Style>
+
+  <Style Selector="Ellipse.AgentDot">
+    <Setter Property="Width" Value="7" />
+    <Setter Property="Height" Value="7" />
+    <Setter Property="Fill" Value="{DynamicResource Editor.Agent}" />
+    <Setter Property="VerticalAlignment" Value="Center" />
+  </Style>
+
+  <!-- Revisão no editor -->
+  <Style Selector="Border.ReviewBar">
+    <Setter Property="Background" Value="{DynamicResource Editor.Agent.Subtle}" />
+    <Setter Property="BorderBrush" Value="{DynamicResource Editor.Agent.Line}" />
+    <Setter Property="BorderThickness" Value="0,0,0,1" />
+    <Setter Property="Padding" Value="14,8,10,8" />
+  </Style>
+  <Style Selector="TextBlock.ReviewTitle">
+    <Setter Property="FontWeight" Value="Medium" />
+    <Setter Property="VerticalAlignment" Value="Center" />
+  </Style>
+  <Style Selector="TextBlock.DiffCount">
+    <Setter Property="FontFamily" Value="{StaticResource Font.Code}" />
+    <Setter Property="FontSize" Value="12" />
+    <Setter Property="VerticalAlignment" Value="Center" />
+  </Style>
+  <Style Selector="TextBlock.DiffCount.Added">
+    <Setter Property="Foreground" Value="{DynamicResource Diff.Added.Foreground}" />
+  </Style>
+  <Style Selector="TextBlock.DiffCount.Removed">
+    <Setter Property="Foreground" Value="{DynamicResource Diff.Removed.Foreground}" />
+  </Style>
+  <Style Selector="Border.ConflictBar">
+    <Setter Property="Background" Value="{DynamicResource Editor.Background.Raised}" />
+    <Setter Property="BorderBrush" Value="{DynamicResource Editor.Warning}" />
+    <Setter Property="BorderThickness" Value="2,0,0,0" />
+    <Setter Property="Padding" Value="12,8,10,8" />
+  </Style>
+
+  <!-- Painel -->
+  <Style Selector="Border.ClaudeHeader">
+    <Setter Property="Padding" Value="16,0,8,0" />
+    <Setter Property="Height" Value="38" />
+    <Setter Property="BorderBrush" Value="{DynamicResource Editor.Border}" />
+    <Setter Property="BorderThickness" Value="0,0,0,1" />
+  </Style>
+  <Style Selector="Border.ClaudeWorking">
+    <Setter Property="Height" Value="2" />
+    <Setter Property="Margin" Value="0,-1,0,0" />
+    <Setter Property="VerticalAlignment" Value="Top" />
+    <Setter Property="Background">
+      <LinearGradientBrush StartPoint="0%,50%" EndPoint="100%,50%">
+        <GradientStop Offset="0" Color="#00AF9CFF" />
+        <GradientStop Offset="0.5" Color="{StaticResource Color.Agent}" />
+        <GradientStop Offset="1" Color="#00AF9CFF" />
+      </LinearGradientBrush>
+    </Setter>
+  </Style>
+  <Style Selector="Border.ClaudeWorking[IsVisible=True]">
+    <Style.Animations>
+      <Animation Duration="0:0:1.6" IterationCount="INFINITE" PlaybackDirection="Alternate" Easing="SineEaseInOut">
+        <KeyFrame Cue="0%"><Setter Property="Opacity" Value="0.25" /></KeyFrame>
+        <KeyFrame Cue="100%"><Setter Property="Opacity" Value="1" /></KeyFrame>
+      </Animation>
+    </Style.Animations>
+  </Style>
+
+  <Style Selector="TextBlock.ClaudeHeading">
+    <Setter Property="FontSize" Value="18" />
+    <Setter Property="FontWeight" Value="SemiBold" />
+    <Setter Property="TextWrapping" Value="Wrap" />
+  </Style>
+  <Style Selector="Button.ClaudeSuggestion">
+    <Setter Property="HorizontalAlignment" Value="Stretch" />
+    <Setter Property="HorizontalContentAlignment" Value="Left" />
+    <Setter Property="Padding" Value="12,9" />
+    <Setter Property="Background" Value="{DynamicResource Editor.Background.Raised}" />
+    <Setter Property="BorderBrush" Value="{DynamicResource Editor.Border}" />
+    <Setter Property="BorderThickness" Value="1" />
+    <Setter Property="CornerRadius" Value="{StaticResource Radius.Medium}" />
+    <Setter Property="Foreground" Value="{DynamicResource Editor.Foreground}" />
+    <Setter Property="FontWeight" Value="Normal" />
+  </Style>
+  <Style Selector="Button.ClaudeSuggestion:pointerover /template/ ContentPresenter#PART_ContentPresenter">
+    <Setter Property="Background" Value="{DynamicResource Editor.Background.Hover}" />
+    <Setter Property="BorderBrush" Value="{DynamicResource Editor.Agent.Line}" />
+  </Style>
+
+  <Style Selector="Border.UserMessage">
+    <Setter Property="Background" Value="{DynamicResource Editor.Background.Raised}" />
+    <Setter Property="CornerRadius" Value="{StaticResource Radius.Medium}" />
+    <Setter Property="Padding" Value="12,9" />
+    <Setter Property="Margin" Value="0,10,0,6" />
+  </Style>
+  <Style Selector="Border.ContextChip">
+    <Setter Property="Background" Value="{DynamicResource Editor.Background.Hover}" />
+    <Setter Property="CornerRadius" Value="{StaticResource Radius.Small}" />
+    <Setter Property="Padding" Value="7,2" />
+    <Setter Property="Margin" Value="0,0,6,0" />
+  </Style>
+  <Style Selector="Border.ContextChip TextBlock">
+    <Setter Property="FontSize" Value="11" />
+    <Setter Property="Foreground" Value="{DynamicResource Editor.Foreground.Muted}" />
+    <Setter Property="VerticalAlignment" Value="Center" />
+  </Style>
+  <Style Selector="Border.ContextChip.Selection">
+    <Setter Property="Background" Value="{DynamicResource Editor.Agent.Subtle}" />
+  </Style>
+  <Style Selector="Border.ContextChip.Selection TextBlock">
+    <Setter Property="Foreground" Value="{DynamicResource Editor.Agent}" />
+  </Style>
+  <Style Selector="Button.ChipRemove">
+    <Setter Property="Padding" Value="4,0,0,0" />
+    <Setter Property="MinHeight" Value="0" />
+    <Setter Property="FontSize" Value="11" />
+    <Setter Property="Background" Value="Transparent" />
+    <Setter Property="BorderThickness" Value="0" />
+    <Setter Property="Foreground" Value="{DynamicResource Editor.Foreground.Muted}" />
+  </Style>
+
+  <!-- Linha do tempo das ações -->
+  <Style Selector="Button.ToolRow">
+    <Setter Property="Padding" Value="0,3" />
+    <Setter Property="MinHeight" Value="0" />
+    <Setter Property="HorizontalAlignment" Value="Stretch" />
+    <Setter Property="HorizontalContentAlignment" Value="Stretch" />
+    <Setter Property="Background" Value="Transparent" />
+    <Setter Property="BorderThickness" Value="0" />
+    <Setter Property="FontWeight" Value="Normal" />
+  </Style>
+  <Style Selector="Button.ToolRow:pointerover /template/ ContentPresenter#PART_ContentPresenter, Button.ToolRow:pressed /template/ ContentPresenter#PART_ContentPresenter">
+    <Setter Property="Background" Value="Transparent" />
+  </Style>
+  <Style Selector="Button.ToolRow TextBlock">
+    <Setter Property="FontSize" Value="{StaticResource Font.Size.Small}" />
+    <Setter Property="Foreground" Value="{DynamicResource Editor.Foreground.Muted}" />
+    <Setter Property="VerticalAlignment" Value="Center" />
+  </Style>
+  <Style Selector="Button.ToolRow:pointerover TextBlock.ToolTarget">
+    <Setter Property="Foreground" Value="{DynamicResource Editor.Foreground}" />
+  </Style>
+  <Style Selector="TextBlock.ToolTarget">
+    <Setter Property="FontFamily" Value="{StaticResource Font.Code}" />
+    <Setter Property="TextTrimming" Value="CharacterEllipsis" />
+  </Style>
+  <Style Selector="Ellipse.ToolDot">
+    <Setter Property="Width" Value="7" />
+    <Setter Property="Height" Value="7" />
+    <Setter Property="Margin" Value="1,0,9,0" />
+    <Setter Property="VerticalAlignment" Value="Center" />
+    <Setter Property="Fill" Value="{DynamicResource Editor.Border}" />
+  </Style>
+  <Style Selector="Ellipse.ToolDot.Succeeded">
+    <Setter Property="Fill" Value="{DynamicResource Editor.Success}" />
+    <Setter Property="Opacity" Value="0.8" />
+  </Style>
+  <Style Selector="Ellipse.ToolDot.Failed">
+    <Setter Property="Fill" Value="{DynamicResource Editor.Error}" />
+  </Style>
+  <Style Selector="Ellipse.ToolDot.Running">
+    <Setter Property="Fill" Value="{DynamicResource Editor.Agent}" />
+    <Style.Animations>
+      <Animation Duration="0:0:0.8" IterationCount="INFINITE" PlaybackDirection="Alternate" Easing="SineEaseInOut">
+        <KeyFrame Cue="0%"><Setter Property="Opacity" Value="0.25" /></KeyFrame>
+        <KeyFrame Cue="100%"><Setter Property="Opacity" Value="1" /></KeyFrame>
+      </Animation>
+    </Style.Animations>
+  </Style>
+  <Style Selector="Border.ToolOutput">
+    <Setter Property="Background" Value="{DynamicResource Editor.Background.Editor}" />
+    <Setter Property="CornerRadius" Value="6" />
+    <Setter Property="Margin" Value="17,2,0,6" />
+    <Setter Property="MaxHeight" Value="260" />
+  </Style>
+  <Style Selector="SelectableTextBlock.CodeText">
+    <Setter Property="FontFamily" Value="{StaticResource Font.Code}" />
+    <Setter Property="FontSize" Value="12" />
+    <Setter Property="LineHeight" Value="18" />
+    <Setter Property="Margin" Value="12,8" />
+    <Setter Property="TextWrapping" Value="Wrap" />
+    <Setter Property="SelectionBrush" Value="{DynamicResource Editor.Background.Selection}" />
+  </Style>
+
+  <!-- Cartões que esperam o usuário -->
+  <Style Selector="Border.DecisionCard">
+    <Setter Property="Background" Value="{DynamicResource Editor.Background.Raised}" />
+    <Setter Property="BorderBrush" Value="{DynamicResource Editor.Agent.Line}" />
+    <Setter Property="BorderThickness" Value="1" />
+    <Setter Property="CornerRadius" Value="{StaticResource Radius.Medium}" />
+    <Setter Property="Padding" Value="14,12" />
+    <Setter Property="Margin" Value="0,8" />
+  </Style>
+  <Style Selector="Border.DecisionCard.Resolved">
+    <Setter Property="BorderBrush" Value="{DynamicResource Editor.Border}" />
+    <Setter Property="Background" Value="Transparent" />
+  </Style>
+  <Style Selector="TextBlock.CardTitle">
+    <Setter Property="FontWeight" Value="SemiBold" />
+    <Setter Property="TextWrapping" Value="Wrap" />
+  </Style>
+  <Style Selector="Border.CardCode">
+    <Setter Property="Background" Value="{DynamicResource Editor.Background.Editor}" />
+    <Setter Property="CornerRadius" Value="6" />
+    <Setter Property="MaxHeight" Value="240" />
+  </Style>
+  <Style Selector="TextBox.AgentField">
+    <Setter Property="Background" Value="{DynamicResource Editor.Background.Editor}" />
+    <Setter Property="BorderBrush" Value="{DynamicResource Editor.Border}" />
+    <Setter Property="BorderThickness" Value="1" />
+    <Setter Property="CornerRadius" Value="6" />
+  </Style>
+  <Style Selector="TextBox.AgentField:pointerover">
+    <Setter Property="Background" Value="{DynamicResource Editor.Background.Editor}" />
+  </Style>
+  <Style Selector="TextBox.AgentField:focus">
+    <Setter Property="Background" Value="{DynamicResource Editor.Background.Editor}" />
+    <Setter Property="BorderBrush" Value="{DynamicResource Editor.Agent}" />
+  </Style>
+  <Style Selector="Button.QuestionOption">
+    <Setter Property="HorizontalAlignment" Value="Stretch" />
+    <Setter Property="HorizontalContentAlignment" Value="Left" />
+    <Setter Property="Padding" Value="12,8" />
+    <Setter Property="Background" Value="Transparent" />
+    <Setter Property="BorderBrush" Value="{DynamicResource Editor.Border}" />
+    <Setter Property="BorderThickness" Value="1" />
+    <Setter Property="CornerRadius" Value="6" />
+    <Setter Property="FontWeight" Value="Normal" />
+    <Setter Property="Foreground" Value="{DynamicResource Editor.Foreground}" />
+  </Style>
+  <Style Selector="Button.QuestionOption.Selected">
+    <Setter Property="Background" Value="{DynamicResource Editor.Agent.Subtle}" />
+    <Setter Property="BorderBrush" Value="{DynamicResource Editor.Agent}" />
+  </Style>
+  <Style Selector="Button.QuestionOption.Selected:pointerover /template/ ContentPresenter#PART_ContentPresenter">
+    <Setter Property="Background" Value="{DynamicResource Editor.Agent.Subtle}" />
+    <Setter Property="BorderBrush" Value="{DynamicResource Editor.Agent}" />
+  </Style>
+
+  <!-- Caixa de mensagem -->
+  <Style Selector="Border.Composer">
+    <Setter Property="Background" Value="{DynamicResource Editor.Background.Raised}" />
+    <Setter Property="BorderBrush" Value="{DynamicResource Editor.Border}" />
+    <Setter Property="BorderThickness" Value="1" />
+    <Setter Property="CornerRadius" Value="10" />
+    <Setter Property="Margin" Value="12,4,12,6" />
+    <Setter Property="Padding" Value="4" />
+  </Style>
+  <Style Selector="Border.Composer:focus-within">
+    <Setter Property="BorderBrush" Value="{DynamicResource Editor.Agent.Line}" />
+  </Style>
+  <Style Selector="TextBox.ComposerInput">
+    <Setter Property="AcceptsReturn" Value="True" />
+    <Setter Property="TextWrapping" Value="Wrap" />
+    <Setter Property="MinHeight" Value="44" />
+    <Setter Property="MaxHeight" Value="220" />
+    <Setter Property="Padding" Value="8,6" />
+    <Setter Property="Background" Value="Transparent" />
+    <Setter Property="BorderThickness" Value="0" />
+    <Setter Property="VerticalContentAlignment" Value="Top" />
+  </Style>
+  <Style Selector="TextBox.ComposerInput /template/ Border">
+    <Setter Property="Background" Value="Transparent" />
+    <Setter Property="BorderThickness" Value="0" />
+  </Style>
+  <Style Selector="Button.ComposerSend">
+    <Setter Property="Width" Value="28" />
+    <Setter Property="Height" Value="28" />
+    <Setter Property="Padding" Value="0" />
+    <Setter Property="CornerRadius" Value="8" />
+    <Setter Property="HorizontalContentAlignment" Value="Center" />
+    <Setter Property="VerticalContentAlignment" Value="Center" />
+  </Style>
+  <Style Selector="CheckBox.ComposerOption">
+    <Setter Property="FontSize" Value="{StaticResource Font.Size.Small}" />
+    <Setter Property="Foreground" Value="{DynamicResource Editor.Foreground.Muted}" />
+    <Setter Property="MinHeight" Value="0" />
+    <Setter Property="VerticalAlignment" Value="Center" />
+  </Style>
+  <Style Selector="TextBlock.ClaudeFootnote">
+    <Setter Property="FontSize" Value="11" />
+    <Setter Property="Foreground" Value="{DynamicResource Editor.Foreground.Muted}" />
+  </Style>
+  <Style Selector="TextBlock.ClaudeFootnote.High">
+    <Setter Property="Foreground" Value="{DynamicResource Editor.Warning}" />
+  </Style>
+</Styles>

@@ -233,6 +233,9 @@ public sealed class ClaudeSession : IAgentSession
 
         _run = null;
         run.IsStopping = true;
+        if (run is { IsTurnActive: true, Completion.IsCompleted: false })
+            run.Process.Interrupt();
+
         await run.Process.DisposeAsync().ConfigureAwait(false);
         await run.Completion.ConfigureAwait(false);
         await run.Writer.DisposeAsync().ConfigureAwait(false);

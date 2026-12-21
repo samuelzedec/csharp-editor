@@ -30,6 +30,27 @@ App (Avalonia) ── stdin/stdout, 1 JSON por linha ──► claude -p
    `symbols` como ferramentas somente leitura; "Corrigir com Claude" nos erros.
 4. **Terminal integrado** no painel inferior.
 
+## Painel e revisão (etapa 2)
+
+| Ação | Atalho |
+| --- | --- |
+| Mostrar ou esconder o painel | `Mod+Shift+L` |
+| Perguntar sobre a seleção | `Mod+I` |
+| Enviar / parar | `Enter` / `Esc`, na caixa de mensagem |
+| Aceitar / rejeitar a edição em revisão | `Mod+Enter` / `Esc` |
+
+- **Contexto:** o arquivo aberto e a seleção vão junto da mensagem, como etiquetas que dá para remover.
+- **Revisão:** o diff ocupa a aba, somente leitura; o buffer, o desfazer e o servidor de linguagem não ficam
+  sabendo dele. Uma edição por vez, as demais em fila. "Pedir ajuste" recusa levando um comentário.
+- **Depois de gravar:** a IDE compara as abas com o disco ao fim de cada ferramenta que pode alterar
+  arquivos (cobre hooks e comandos) e traz a mudança num único desfazer. Aba com alteração não salva não é
+  tocada: aparece a escolha entre o texto do disco e o do editor.
+- **Aprovação automática** vale só para arquivo comum da solução. Caminho fora dela ou com segmento iniciado
+  por ponto (`.claude`, `.git`, `.mcp.json`) sempre passa pela revisão, porque pode virar comando executado.
+- **Mensagem durante uma resposta** entra na fila. Se o processo cair, o que estava na fila volta à caixa.
+- **Guardado por solução**, no diretório de dados do usuário: a confiança na pasta e as 10 últimas conversas,
+  só com o que aparece na tela. A conversa em si é do Claude Code, retomada com `--resume`.
+
 ## Regras
 
 - A IDE não toca em login, token ou configuração do Claude Code. Sem conta conectada, ela instrui a rodar

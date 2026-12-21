@@ -21,14 +21,19 @@ public sealed class McpServer(IReadOnlyList<IMcpTool> tools, ILoggerFactory logg
     private readonly ILogger _logger = loggerFactory.CreateLogger<McpServer>();
     private readonly CancellationTokenSource _lifetime = new();
     private Task _acceptLoop = Task.CompletedTask;
+    private int _started;
     private int _disposed;
 
     public string PipeName { get; } = AgentBridge.CreatePipeName();
 
     public IReadOnlyList<IMcpTool> Tools => tools;
 
+    /// <summary>Começa a aceitar conexões; chamadas seguintes não fazem nada.</summary>
     public void Start()
     {
+        if (Interlocked.Exchange(ref _started, 1) == 1)
+            return;
+
         var first = CreatePipe();
         _acceptLoop = Task.Run(() => AcceptAsync(first));
     }

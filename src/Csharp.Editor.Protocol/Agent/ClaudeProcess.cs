@@ -83,6 +83,7 @@ internal sealed class ClaudeLauncher(ClaudeOptions options, Mcp.McpServer tools,
         if (executable.IsFailure)
             return executable.Error;
 
+        tools.Start();
         var allowed = tools.Tools.Where(tool => tool.IsReadOnly).Select(tool => tool.Name).ToList();
         var startInfo = ClaudeCommand.CreateConversation(executable.Value, options, workingDirectory, tools.PipeName, allowed, resumeSessionId);
         AgentLog.Starting(logger, executable.Value, workingDirectory, resumeSessionId);

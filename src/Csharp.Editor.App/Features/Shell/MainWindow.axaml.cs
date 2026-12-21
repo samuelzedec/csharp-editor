@@ -10,6 +10,7 @@ namespace Csharp.Editor.App.Features.Shell;
 internal sealed partial class MainWindow : Window
 {
     private const int ExplorerColumn = 1;
+    private const int ClaudeColumn = 5;
     private const int BottomRow = 2;
     private const double SplitterSize = 4;
 
@@ -34,6 +35,7 @@ internal sealed partial class MainWindow : Window
         viewModel.QuitRequested += Close;
         viewModel.ToolWindows.PropertyChanged += (_, _) => ApplyLayout(viewModel.ToolWindows);
         ExplorerSplitter.DragCompleted += (_, _) => viewModel.ToolWindows.ResizeExplorer(Workbench.ColumnDefinitions[ExplorerColumn].ActualWidth);
+        ClaudeSplitter.DragCompleted += (_, _) => viewModel.ToolWindows.ResizeClaude(Workbench.ColumnDefinitions[ClaudeColumn].ActualWidth);
         BottomSplitter.DragCompleted += (_, _) => viewModel.ToolWindows.ResizeBottom(CenterArea.RowDefinitions[BottomRow].ActualHeight);
         ApplyLayout(viewModel.ToolWindows);
         viewModel.Welcome.RecentsChanged += () => BuildMenus(menus);
@@ -86,6 +88,10 @@ internal sealed partial class MainWindow : Window
         columns[ExplorerColumn].Width = new GridLength(layout.IsExplorerVisible ? layout.ExplorerWidth : 0);
         columns[ExplorerColumn + 1].Width = new GridLength(layout.IsExplorerVisible ? SplitterSize : 0);
         ExplorerPane.IsVisible = ExplorerSplitter.IsVisible = layout.IsExplorerVisible;
+
+        columns[ClaudeColumn].Width = new GridLength(layout.IsClaudeVisible ? layout.ClaudeWidth : 0);
+        columns[ClaudeColumn - 1].Width = new GridLength(layout.IsClaudeVisible ? SplitterSize : 0);
+        ClaudePane.IsVisible = ClaudeSplitter.IsVisible = layout.IsClaudeVisible;
 
         var rows = CenterArea.RowDefinitions;
         rows[BottomRow].Height = new GridLength(layout.IsBottomVisible ? layout.BottomHeight : 0);

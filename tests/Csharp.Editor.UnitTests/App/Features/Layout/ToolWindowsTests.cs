@@ -35,7 +35,7 @@ public sealed class ToolWindowsTests : IAsyncDisposable
         _shell.Layouts.Saved.ExplorerVisible.ShouldBeFalse();
     }
 
-    [Fact(DisplayName = "Deve montar o explorer em cima, problemas e terminal embaixo e a engrenagem na barra de título, com o atalho no tooltip")]
+    [Fact(DisplayName = "Deve montar o explorer em cima, problemas, terminal e Claude embaixo e a engrenagem na barra de título, com o atalho no tooltip")]
     [Trait("Category", "Success")]
     public async Task InitializeAsync_ShouldBuildSideBar()
     {
@@ -47,7 +47,7 @@ public sealed class ToolWindowsTests : IAsyncDisposable
 
         // Assert
         viewModel.SideBarTop.Select(item => item.CommandId).ShouldBe([CommandIds.ViewToggleExplorer]);
-        viewModel.SideBarBottom.Select(item => item.CommandId).ShouldBe([CommandIds.ViewToggleProblems, CommandIds.ViewToggleTerminal]);
+        viewModel.SideBarBottom.Select(item => item.CommandId).ShouldBe([CommandIds.ViewToggleProblems, CommandIds.ViewToggleTerminal, CommandIds.ClaudeToggle]);
         viewModel.TitleBarSettings.ShouldNotBeNull().CommandId.ShouldBe(CommandIds.SettingsOpen);
         viewModel.SideBarTop[0].ToolTip.ShouldStartWith("Explorer (");
         viewModel.SideBarBottom[0].ToolTip.ShouldEndWith("6)");

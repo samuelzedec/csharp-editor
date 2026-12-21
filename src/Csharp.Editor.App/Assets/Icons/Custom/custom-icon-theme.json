@@ -30,6 +30,9 @@
     },
     "tool-problems": {
       "iconPath": "./files/tool-problems.svg"
+    },
+    "tool-claude": {
+      "iconPath": "./files/tool-claude.svg"
     }
   },
   "folderExpanded": "folder-open",
