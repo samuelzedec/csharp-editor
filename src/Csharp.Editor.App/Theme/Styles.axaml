@@ -124,6 +124,18 @@
     <Setter Property="FontSize" Value="{StaticResource Font.Size.Small}" />
     <Setter Property="VerticalAlignment" Value="Center" />
   </Style>
+  <Style Selector="Button.StatusButton">
+    <Setter Property="FontSize" Value="{StaticResource Font.Size.Small}" />
+    <Setter Property="Padding" Value="6,1" />
+    <Setter Property="MinHeight" Value="0" />
+    <Setter Property="VerticalAlignment" Value="Center" />
+    <Setter Property="Background" Value="Transparent" />
+    <Setter Property="BorderThickness" Value="0" />
+    <Setter Property="CornerRadius" Value="4" />
+  </Style>
+  <Style Selector="Button.StatusButton:pointerover /template/ ContentPresenter#PART_ContentPresenter">
+    <Setter Property="Background" Value="{DynamicResource Editor.Background.Hover}" />
+  </Style>
   <Style Selector="TextBlock.StatusItem.Error">
     <Setter Property="Foreground" Value="{DynamicResource Editor.Error}" />
   </Style>

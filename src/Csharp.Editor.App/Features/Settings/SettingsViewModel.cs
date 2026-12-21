@@ -4,6 +4,13 @@ using Csharp.Editor.App.Features.Editor;
 
 namespace Csharp.Editor.App.Features.Settings;
 
+/// <summary>Seções do painel de configurações que podem ser abertas diretamente.</summary>
+internal enum SettingsSection
+{
+    General,
+    Editor,
+}
+
 /// <summary>Opção de ComboBox: o texto exibido vem de <see cref="ToString"/>.</summary>
 internal sealed record Choice<T>(T Value, string Title)
 {
@@ -30,7 +37,7 @@ internal sealed partial class SettingsViewModel : ObservableObject
             editor.PropertyChanged += (_, e) =>
             {
                 if (e.PropertyName == nameof(EditorWorkspaceViewModel.ActiveTab))
-                    OnPropertyChanged(nameof(EditorConfigNotice));
+                    OnPropertyChanged(nameof(IndentationNotice));
             };
     }
 
@@ -89,10 +96,36 @@ internal sealed partial class SettingsViewModel : ObservableObject
     [ObservableProperty]
     public partial Choice<Explorer.FolderClickMode>? FolderClickMode { get; set; }
 
-    /// <summary>Aviso quando o arquivo atual tem indentação vinda do <c>.editorconfig</c>.</summary>
-    public string? EditorConfigNotice => _editor?.ActiveTab?.Indentation is { FromEditorConfig: true } indentation
-        ? $"Definido pelo .editorconfig neste arquivo ({indentation.DisplayText})"
+    /// <summary>
+    /// Indentação efetiva do arquivo atual e de onde ela vem (<c>.editorconfig</c> ou configuração do
+    /// usuário); nulo sem arquivo aberto.
+    /// </summary>
+    public string? IndentationNotice => _editor?.ActiveTab is { } tab
+        ? $"{tab.Title}: {tab.Indentation.DisplayText} · {tab.Indentation.DescribeSource(RootDirectory)}"
         : null;
+
+    /// <summary>Raiz da solução aberta, para mostrar o caminho do <c>.editorconfig</c> relativo a ela.</summary>
+    public string? RootDirectory
+    {
+        get;
+        set
+        {
+            field = value;
+            OnPropertyChanged(nameof(IndentationNotice));
+        }
+    }
+
+    /// <summary>Seção que o painel deve mostrar ao abrir (ex.: Editor, a partir da status bar).</summary>
+    public SettingsSection PendingSection { get; private set; }
+
+    /// <summary>Pedido de rolar até uma seção, para o painel já aberto.</summary>
+    public event Action<SettingsSection>? SectionRequested;
+
+    public void RequestSection(SettingsSection section)
+    {
+        PendingSection = section;
+        SectionRequested?.Invoke(section);
+    }
 
     public string SettingsFilePath => _settings.FilePath;
 
@@ -119,7 +152,7 @@ internal sealed partial class SettingsViewModel : ObservableObject
             _loading = false;
         }
 
-        OnPropertyChanged(nameof(EditorConfigNotice));
+        OnPropertyChanged(nameof(IndentationNotice));
     }
 
     /// <summary>Monta as configurações a partir dos campos atuais.</summary>
@@ -145,7 +178,7 @@ internal sealed partial class SettingsViewModel : ObservableObject
     protected override void OnPropertyChanged(System.ComponentModel.PropertyChangedEventArgs e)
     {
         base.OnPropertyChanged(e);
-        if (_loading || e.PropertyName is nameof(EditorConfigNotice) or nameof(Saving))
+        if (_loading || e.PropertyName is nameof(IndentationNotice) or nameof(Saving) or nameof(RootDirectory))
             return;
 
         Saving = _settings.UpdateAsync(ToSettings, CancellationToken.None);

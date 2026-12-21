@@ -4,13 +4,32 @@ using EditorConfig.Core;
 
 namespace Csharp.Editor.App.Features.Editor;
 
-/// <summary>Indentação efetiva de um arquivo: a do usuário, ou a do <c>.editorconfig</c> quando ele define.</summary>
-internal sealed record Indentation(bool InsertSpaces, int Size, int TabWidth, bool FromEditorConfig)
+/// <summary>
+/// Indentação efetiva de um arquivo: a do usuário, ou a do <c>.editorconfig</c> quando ele define.
+/// <see cref="EditorConfigPath"/> é o <c>.editorconfig</c> mais próximo do arquivo que define a indentação.
+/// </summary>
+internal sealed record Indentation(bool InsertSpaces, int Size, int TabWidth, string? EditorConfigPath = null)
 {
+    private static readonly string[] IndentKeys = ["indent_style", "indent_size", "tab_width"];
+
+    public bool FromEditorConfig => EditorConfigPath is not null;
+
     public string DisplayText => InsertSpaces ? $"Espaços: {Size}" : $"Tab: {TabWidth}";
 
+    /// <summary>De onde vem a indentação, com o caminho relativo à solução quando possível.</summary>
+    public string DescribeSource(string? rootDirectory)
+    {
+        if (EditorConfigPath is not { } path)
+            return "Configuração do usuário";
+
+        var shown = rootDirectory is not null && Path.GetRelativePath(rootDirectory, path) is var relative && !relative.StartsWith("..", StringComparison.Ordinal) && !Path.IsPathRooted(relative)
+            ? relative.Replace(Path.DirectorySeparatorChar, '/')
+            : path;
+        return $"Definido por {shown}";
+    }
+
     public static Indentation FromSettings(UserSettings settings) =>
-        new(settings.InsertSpaces, settings.IndentSize, settings.IndentSize, FromEditorConfig: false);
+        new(settings.InsertSpaces, settings.IndentSize, settings.IndentSize);
 
     /// <summary>
     /// Lê os <c>.editorconfig</c> que cobrem o arquivo (configuração de edição, não de build: ADR-0005
@@ -44,7 +63,25 @@ internal sealed record Indentation(bool InsertSpaces, int Size, int TabWidth, bo
         };
         var tabWidth = config.TabWidth ?? size?.NumberOfColumns ?? fallback.TabWidth;
         var columns = size is { UseTabWidth: true } ? tabWidth : size?.NumberOfColumns ?? config.TabWidth ?? fallback.Size;
-        return new Indentation(insertSpaces, Math.Clamp(columns, 1, 16), Math.Clamp(tabWidth, 1, 16), FromEditorConfig: true);
+        return new Indentation(insertSpaces, Math.Clamp(columns, 1, 16), Math.Clamp(tabWidth, 1, 16), SourceOf(filePath));
+    }
+
+    /// <summary>
+    /// O <c>.editorconfig</c> mais próximo do arquivo com uma seção que se aplica a ele e define
+    /// <c>indent_style</c>, <c>indent_size</c> ou <c>tab_width</c>.
+    /// </summary>
+    private static string SourceOf(string filePath)
+    {
+        var parser = new EditorConfigParser();
+        var files = parser.GetConfigurationFilesTillRoot(filePath).OrderByDescending(file => file.Directory.Length);
+        foreach (var file in files)
+        {
+            var single = parser.Parse(filePath, [file]);
+            if (IndentKeys.Any(single.Properties.ContainsKey))
+                return Path.Combine(file.Directory, parser.ConfigFileName);
+        }
+
+        return Path.Combine(Path.GetDirectoryName(filePath) ?? string.Empty, parser.ConfigFileName);
     }
 
     /// <summary>

@@ -83,6 +83,8 @@ internal sealed partial class MainWindowViewModel : ObservableObject
         Welcome.OpenSolution = _commands.Command(CommandIds.SolutionOpen);
         Welcome.OpenFolder = _commands.Command(CommandIds.SolutionOpenFolder);
         Welcome.OpenTerminal = _commands.Command(CommandIds.TerminalOpenExternal);
+        Welcome.OpenSettings = _commands.Command(CommandIds.SettingsOpen);
+        StatusBar.OpenIndentationSettings = new ParameterCommand(_commands.Command(CommandIds.SettingsOpen), SettingsSection.Editor);
         Welcome.OpenRecent = _commands.Command(CommandIds.WelcomeOpenSelected);
         Welcome.RemoveRecent = _commands.Command(CommandIds.WelcomeRemoveRecent);
         Explorer.OpenInTerminal = _commands.Command(CommandIds.TerminalOpenExternal);
@@ -199,6 +201,20 @@ internal sealed partial class MainWindowViewModel : ObservableObject
 
     public Layout.ToolWindowsViewModel ToolWindows { get; }
 
+    /// <summary>Executa um comando do registro sempre com o mesmo parâmetro (ex.: a seção do painel).</summary>
+    private sealed class ParameterCommand(System.Windows.Input.ICommand inner, object parameter) : System.Windows.Input.ICommand
+    {
+        public event EventHandler? CanExecuteChanged
+        {
+            add => inner.CanExecuteChanged += value;
+            remove => inner.CanExecuteChanged -= value;
+        }
+
+        public bool CanExecute(object? ignored) => inner.CanExecute(parameter);
+
+        public void Execute(object? ignored) => inner.Execute(parameter);
+    }
+
     /// <summary>Botões da barra lateral: painéis em cima, configurações embaixo (estilo Rider).</summary>
     public System.Collections.ObjectModel.ObservableCollection<Layout.SideBarItem> SideBarTop { get; } = [];
 
@@ -291,8 +307,9 @@ internal sealed partial class MainWindowViewModel : ObservableObject
         RegisterTextCommand(CommandIds.EditCut, "Recortar", TextEditAction.Cut);
         RegisterTextCommand(CommandIds.EditCopy, "Copiar", TextEditAction.Copy);
         RegisterTextCommand(CommandIds.EditPaste, "Colar", TextEditAction.Paste);
-        _commands.Register(CommandIds.SettingsOpen, "Configurações", _ =>
+        _commands.Register(CommandIds.SettingsOpen, "Configurações", parameter =>
         {
+            _settingsPanel.RequestSection(parameter is SettingsSection section ? section : SettingsSection.General);
             _dialogs.ShowSettings(_settingsPanel);
             return Task.CompletedTask;
         });
@@ -384,6 +401,7 @@ internal sealed partial class MainWindowViewModel : ObservableObject
         SolutionName = target.DisplayName;
         IsSolutionOpen = true;
         Problems.SetRoot(target.RootDirectory);
+        _settingsPanel.RootDirectory = target.RootDirectory;
         await Welcome.RecordOpenedAsync(Path.GetFullPath(path), target.DisplayName, CancellationToken.None);
         await Explorer.LoadAsync(target);
     }
@@ -425,6 +443,7 @@ internal sealed partial class MainWindowViewModel : ObservableObject
         await _host.CloseAsync(CancellationToken.None);
         Explorer.Clear();
         Problems.SetRoot(null);
+        _settingsPanel.RootDirectory = null;
         StatusBar.Status = ServerStatus.Stopped;
         _openTimestamp = null;
 

@@ -23,6 +23,7 @@ internal sealed partial class WelcomeViewModel(IRecentSolutionsStore store, Time
     public ICommand? OpenSolution { get; set; }
     public ICommand? OpenFolder { get; set; }
     public ICommand? OpenTerminal { get; set; }
+    public ICommand? OpenSettings { get; set; }
     public ICommand? OpenRecent { get; set; }
     public ICommand? RemoveRecent { get; set; }
 

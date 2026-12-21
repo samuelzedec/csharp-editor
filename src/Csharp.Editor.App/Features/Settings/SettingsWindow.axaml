@@ -11,7 +11,7 @@
         Background="{DynamicResource Editor.Background.Panel}">
   <ScrollViewer>
     <StackPanel Margin="24" Spacing="18">
-      <StackPanel Spacing="10">
+      <StackPanel Name="GeneralSection" Spacing="10">
         <TextBlock Classes="SettingsSection" Text="Geral" />
         <Grid ColumnDefinitions="200,*">
           <TextBlock Text="Ao iniciar" VerticalAlignment="Center" />
@@ -19,14 +19,14 @@
         </Grid>
       </StackPanel>
 
-      <StackPanel Spacing="10">
+      <StackPanel Name="EditorSection" Spacing="10">
         <TextBlock Classes="SettingsSection" Text="Editor" />
         <CheckBox Content="Tab insere espaços" IsChecked="{Binding InsertSpaces}" />
         <Grid ColumnDefinitions="200,*">
           <TextBlock Text="Tamanho da indentação" VerticalAlignment="Center" />
           <NumericUpDown Grid.Column="1" Minimum="1" Maximum="16" Increment="1" FormatString="0" Width="120" HorizontalAlignment="Left" Value="{Binding IndentSize}" />
         </Grid>
-        <TextBlock Classes="SettingsNotice" Text="{Binding EditorConfigNotice}" IsVisible="{Binding EditorConfigNotice, Converter={x:Static ObjectConverters.IsNotNull}}" />
+        <TextBlock Classes="SettingsNotice" Text="{Binding IndentationNotice}" IsVisible="{Binding IndentationNotice, Converter={x:Static ObjectConverters.IsNotNull}}" TextWrapping="Wrap" />
         <Grid ColumnDefinitions="200,*">
           <TextBlock Text="Mostrar espaços em branco" VerticalAlignment="Center" />
           <ComboBox Grid.Column="1" Width="200" ItemsSource="{Binding WhitespaceModes}" SelectedItem="{Binding Whitespace}">

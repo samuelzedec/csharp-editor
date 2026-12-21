@@ -4,5 +4,29 @@ namespace Csharp.Editor.App.Features.Settings;
 
 internal sealed partial class SettingsWindow : Window
 {
-    public SettingsWindow() => InitializeComponent();
+    public SettingsWindow()
+    {
+        InitializeComponent();
+        Opened += (_, _) =>
+        {
+            if (DataContext is SettingsViewModel settings)
+                ShowSection(settings.PendingSection);
+        };
+        DataContextChanged += (_, _) =>
+        {
+            if (DataContext is SettingsViewModel settings)
+                settings.SectionRequested += ShowSection;
+        };
+        Closed += (_, _) =>
+        {
+            if (DataContext is SettingsViewModel settings)
+                settings.SectionRequested -= ShowSection;
+        };
+    }
+
+    private void ShowSection(SettingsSection section)
+    {
+        Control target = section == SettingsSection.Editor ? EditorSection : GeneralSection;
+        target.BringIntoView();
+    }
 }

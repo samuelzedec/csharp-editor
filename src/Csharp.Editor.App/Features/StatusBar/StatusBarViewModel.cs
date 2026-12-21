@@ -28,6 +28,9 @@ internal sealed partial class StatusBarViewModel : ObservableObject
     [ObservableProperty]
     public partial string? IndentationText { get; set; }
 
+    /// <summary>Abre o painel de configurações na seção Editor (clique em "Espaços: N").</summary>
+    public System.Windows.Input.ICommand? OpenIndentationSettings { get; set; }
+
     public string StatusText => Status switch
     {
         ServerStatus.Starting => "Iniciando",

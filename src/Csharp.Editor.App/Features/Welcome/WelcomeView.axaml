@@ -14,6 +14,7 @@
         <Button Classes="Primary WelcomeAction" Content="Abrir solução…" Command="{Binding OpenSolution}" />
         <Button Classes="WelcomeAction" Content="Abrir pasta…" Command="{Binding OpenFolder}" />
         <Button Classes="WelcomeAction" Content="Abrir terminal" Command="{Binding OpenTerminal}" />
+        <Button Classes="WelcomeAction" Content="Configurações" Command="{Binding OpenSettings}" />
       </StackPanel>
       <TextBlock Classes="ErrorText"
                  Text="{Binding Notification}"

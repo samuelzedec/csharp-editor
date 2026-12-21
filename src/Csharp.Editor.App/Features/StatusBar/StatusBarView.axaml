@@ -16,7 +16,11 @@
       <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" Spacing="16">
         <TextBlock Classes="StatusItem" Text="{Binding ErrorCount, StringFormat='Erros: {0}'}" />
         <TextBlock Classes="StatusItem" Text="{Binding WarningCount, StringFormat='Avisos: {0}'}" />
-        <TextBlock Classes="StatusItem" Text="{Binding IndentationText}" />
+        <Button Classes="StatusButton"
+                Content="{Binding IndentationText}"
+                Command="{Binding OpenIndentationSettings}"
+                IsVisible="{Binding IndentationText, Converter={x:Static ObjectConverters.IsNotNull}}"
+                ToolTip.Tip="Indentação do arquivo atual: clique para ver de onde ela vem" />
         <TextBlock Classes="StatusItem" Text="{Binding CaretText}" />
       </StackPanel>
     </DockPanel>
