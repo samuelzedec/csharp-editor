@@ -100,6 +100,9 @@ Detalhes e exemplos em [`docs/patterns/padroes-de-codigo.md`](docs/patterns/padr
   NSubstitute (só unit), Bogus, `DisplayName` em pt-br, um trait `Success`/`Failed`
 - **Decisões:** skill `adr`
 - **Warnings:** não suprimir sem justificativa escrita no código e no commit
+- **Formatação automática (hooks em `.claude/settings.json`):** cada `.cs` salvo passa por
+  `dotnet format whitespace`; ao fim de cada resposta, `dotnet format` completo roda nos arquivos
+  alterados. Se o hook devolver problemas, corrija-os antes de encerrar — não desative o hook
 
 ## Referência de estilo
 
