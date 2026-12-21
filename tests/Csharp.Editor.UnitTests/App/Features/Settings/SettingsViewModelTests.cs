@@ -20,6 +20,24 @@ public sealed class SettingsViewModelTests : IAsyncDisposable
         _service = new SettingsService(new JsonFileStore(NullLogger<JsonFileStore>.Instance), new AppPaths { UserDataDirectory = Path.Combine(_directory, "data") });
     }
 
+    [Fact(DisplayName = "Deve persistir a configuração Ao iniciar entre execuções")]
+    [Trait("Category", "Success")]
+    public async Task ChangeOnStartup_ShouldPersistAcrossRuns()
+    {
+        // Arrange
+        var viewModel = new SettingsViewModel(_service);
+        var nextRun = new SettingsService(new JsonFileStore(NullLogger<JsonFileStore>.Instance), new AppPaths { UserDataDirectory = Path.Combine(_directory, "data") });
+
+        // Act
+        viewModel.OnStartup = viewModel.StartupBehaviors.Single(choice => choice.Value == StartupBehavior.ReopenLastSolution);
+        await viewModel.Saving;
+        await nextRun.LoadAsync(TestContext.Current.CancellationToken);
+
+        // Assert
+        UserSettings.Default.OnStartup.ShouldBe(StartupBehavior.WelcomeScreen);
+        nextRun.Current.OnStartup.ShouldBe(StartupBehavior.ReopenLastSolution);
+    }
+
     [Fact(DisplayName = "Deve salvar e aplicar no editor assim que um campo mudar")]
     [Trait("Category", "Success")]
     public async Task ChangeField_ShouldUpdateServiceAndEditor()
