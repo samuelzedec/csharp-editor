@@ -23,7 +23,7 @@ namespace Csharp.Editor.Protocol.Lsp.Diagnostics;
 /// <item><b>push</b> (<c>textDocument/publishDiagnostics</c>), aceito se o servidor mandar.</item>
 /// </list>
 /// </summary>
-public sealed partial class DiagnosticsFeature : ILanguageServerFeature, IAsyncDisposable
+public sealed partial class DiagnosticsFeature : ICapabilityRegistrationHandler, ILanguageServerFeature, IAsyncDisposable
 {
     /// <summary>Provider de workspace que cobre os documentos fechados e o projeto.</summary>
     public const string WorkspaceIdentifier = "WorkspaceDocumentsAndProject";
@@ -76,6 +76,11 @@ public sealed partial class DiagnosticsFeature : ILanguageServerFeature, IAsyncD
     /// Recebe os <c>client/registerCapability</c>: cada <c>textDocument/diagnostic</c> registrado é um
     /// provider. Os com <c>workspaceDiagnostics</c> entram no pull de workspace; os outros, no pull por documento.
     /// </summary>
+    /// <summary>Pulls de diagnostic não são desregistrados pelo Roslyn; nada a fazer.</summary>
+    public void OnUnregistrations(UnregistrationParams unregistrations)
+    {
+    }
+
     public void OnRegistrations(RegistrationParams registrations)
     {
         foreach (var registration in registrations.Registrations)

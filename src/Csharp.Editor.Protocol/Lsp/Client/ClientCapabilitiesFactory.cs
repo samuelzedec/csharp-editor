@@ -24,6 +24,7 @@ public static class ClientCapabilitiesFactory
             Configuration = true,
             WorkspaceFolders = true,
             DidChangeConfiguration = new DidChangeConfigurationCapabilities { DynamicRegistration = false },
+            DidChangeWatchedFiles = new DidChangeWatchedFilesCapabilities { DynamicRegistration = true, RelativePatternSupport = true },
             Diagnostics = new RefreshCapabilities { RefreshSupport = true },
         },
         TextDocument = new TextDocumentClientCapabilities

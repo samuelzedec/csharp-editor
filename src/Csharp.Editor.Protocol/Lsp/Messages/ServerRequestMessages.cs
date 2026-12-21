@@ -42,3 +42,14 @@ public sealed class LogMessageParams
     public int Type { get; init; }
     public string Message { get; init; } = string.Empty;
 }
+/// <summary><c>client/unregisterCapability</c>; o campo se chama <c>unregisterations</c> na spec do LSP (sic).</summary>
+public sealed class UnregistrationParams
+{
+    public IReadOnlyList<Unregistration> Unregisterations { get; init; } = [];
+}
+
+public sealed class Unregistration
+{
+    public string Id { get; init; } = string.Empty;
+    public string Method { get; init; } = string.Empty;
+}

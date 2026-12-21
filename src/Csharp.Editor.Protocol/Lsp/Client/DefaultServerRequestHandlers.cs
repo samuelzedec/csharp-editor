@@ -25,7 +25,8 @@ public static class DefaultServerRequestHandlers
     public static void Register(
         JsonRpcConnection connection,
         Action<RegistrationParams>? onRegisterCapability = null,
-        IReadOnlyDictionary<string, string>? configuration = null)
+        IReadOnlyDictionary<string, string>? configuration = null,
+        Action<UnregistrationParams>? onUnregisterCapability = null)
     {
         connection.AddRequestHandler(RegisterCapability, (parameters, _) =>
         {
@@ -36,7 +37,14 @@ public static class DefaultServerRequestHandlers
             return ValueTask.FromResult(RequestHandlerResult.Null);
         });
 
-        connection.AddRequestHandler(UnregisterCapability, Null);
+        connection.AddRequestHandler(UnregisterCapability, (parameters, _) =>
+        {
+            if (onUnregisterCapability is not null && parameters is { } element
+                && element.Deserialize(LspJsonContext.Default.UnregistrationParams) is { } unregistration)
+                onUnregisterCapability(unregistration);
+
+            return ValueTask.FromResult(RequestHandlerResult.Null);
+        });
         connection.AddRequestHandler(WorkDoneProgressCreate, Null);
         connection.AddRequestHandler(ShowMessageRequest, Null);
         connection.AddRequestHandler(DiagnosticRefresh, Null);

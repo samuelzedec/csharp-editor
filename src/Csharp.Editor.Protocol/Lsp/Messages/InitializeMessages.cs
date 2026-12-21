@@ -67,7 +67,14 @@ public sealed class WorkspaceClientCapabilities
     public bool? Configuration { get; init; }
     public bool? WorkspaceFolders { get; init; }
     public DidChangeConfigurationCapabilities? DidChangeConfiguration { get; init; }
+    public DidChangeWatchedFilesCapabilities? DidChangeWatchedFiles { get; init; }
     public RefreshCapabilities? Diagnostics { get; init; }
+}
+
+public sealed class DidChangeWatchedFilesCapabilities
+{
+    public bool? DynamicRegistration { get; init; }
+    public bool? RelativePatternSupport { get; init; }
 }
 
 public sealed class DidChangeConfigurationCapabilities

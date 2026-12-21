@@ -133,10 +133,15 @@ public sealed class RoslynLanguageServerHost(
             connection,
             registrations =>
             {
-                foreach (var feature in _features.OfType<Lsp.Diagnostics.DiagnosticsFeature>())
+                foreach (var feature in _features.OfType<ICapabilityRegistrationHandler>())
                     feature.OnRegistrations(registrations);
             },
-            RoslynConfiguration.Values);
+            RoslynConfiguration.Values,
+            unregistrations =>
+            {
+                foreach (var feature in _features.OfType<ICapabilityRegistrationHandler>())
+                    feature.OnUnregistrations(unregistrations);
+            });
 
         connection.AddNotificationHandler(RoslynMethods.ProjectInitializationComplete, (_, _) =>
         {
