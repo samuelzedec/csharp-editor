@@ -37,6 +37,7 @@ internal sealed partial class MainWindowViewModel : ObservableObject
         KeymapProvider keymaps,
         ExternalTerminal terminal,
         SettingsService settings,
+        Csharp.Editor.Protocol.Lsp.Diagnostics.DiagnosticsFeature diagnostics,
         SettingsViewModel settingsPanel,
         WelcomeViewModel welcome,
         EditorWorkspaceViewModel editor,
@@ -54,6 +55,7 @@ internal sealed partial class MainWindowViewModel : ObservableObject
         _host.StatusChanged += status => _ui.Post(() => StatusBar.Status = status);
         _host.ProgressChanged += progress => _ui.Post(() => StatusBar.ApplyProgress(progress));
         Problems.SummaryChanged += StatusBar.ApplyDiagnostics;
+        diagnostics.DiagnosticsChanged += (uri, items) => _ui.Post(() => Problems.Apply(uri, items));
 
         RegisterCommands();
         Welcome.OpenSolution = _commands.Command(CommandIds.SolutionOpen);
