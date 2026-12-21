@@ -18,9 +18,12 @@ public sealed class ShortcutArchitectureTests
 
         // MenuBuilder só converte o atalho do keymap em KeyGesture para exibir no menu. No macOS o menu
         // nativo também o usa como key equivalent, mas executa o mesmo comando pelo registro.
+        // TerminalView usa o KeyDown como entrada de texto para o shell (setas, Enter, Ctrl+C viram
+        // bytes do PTY), não como atalho: o roteador roda antes, na fase túnel (ADR-0014).
         var allowed = new Dictionary<string, string>(StringComparer.Ordinal)
         {
             [Path.Combine("Features", "Menu", "MenuBuilder.cs")] = "KeyGesture",
+            [Path.Combine("Features", "Terminal", "TerminalView.cs")] = "KeyDown",
         };
 
         // Act

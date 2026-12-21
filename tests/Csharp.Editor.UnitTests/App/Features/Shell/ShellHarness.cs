@@ -16,6 +16,7 @@ using Csharp.Editor.Core.Workspace;
 using Csharp.Editor.Protocol.Lsp.Diagnostics;
 using Csharp.Editor.Protocol.Lsp.Documents;
 using Csharp.Editor.Protocol.Roslyn;
+using Csharp.Editor.UnitTests.App.Features.Terminal;
 
 using Microsoft.Extensions.Logging.Abstractions;
 
@@ -61,6 +62,10 @@ internal sealed class ShellHarness : IAsyncDisposable
 
     public KeymapProvider Keymaps { get; } = new(NullLogger<KeymapProvider>.Instance);
 
+    public FakeTerminalLauncher Terminals { get; } = new();
+
+    public FakeClipboard Clipboard { get; } = new();
+
     public string CreateFile(string name, string text = "class Program { }\n")
     {
         var path = Path.Combine(Root, name);
@@ -88,7 +93,9 @@ internal sealed class ShellHarness : IAsyncDisposable
             new ProblemsViewModel(),
             new StatusBarViewModel(),
             NullLogger<MainWindowViewModel>.Instance,
-            new ToolWindowsViewModel(Layouts, TimeSpan.Zero));
+            new ToolWindowsViewModel(Layouts, TimeSpan.Zero),
+            new TerminalPanelViewModel(Terminals, new InlineDispatcher(), NullLogger<TerminalPanelViewModel>.Instance),
+            Clipboard);
     }
 
     public async ValueTask DisposeAsync()
