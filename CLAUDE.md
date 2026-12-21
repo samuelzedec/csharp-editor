@@ -9,7 +9,8 @@ rodando **fora do processo** da UI, com um engine de análise estilo ReSharper n
 - Funcionalidades aprovadas para fases futuras: [`docs/specs/backlog.md`](docs/specs/backlog.md)
 - Padrões de código com exemplos: [`docs/patterns/padroes-de-codigo.md`](docs/patterns/padroes-de-codigo.md)
 
-> **Fase atual: Fase 0 — Spike.** Spec: [`docs/specs/02-fase-0-spike.md`](docs/specs/02-fase-0-spike.md)
+> **Fase atual: Fase 1A — Polimento.** Spec: [`docs/specs/03-fase-1a-polimento.md`](docs/specs/03-fase-1a-polimento.md)
+> Fase 0 concluída: spec em `docs/specs/02-fase-0-spike.md`, relatório em `docs/reports/fase-0.md`.
 
 ## Como trabalhar neste repositório
 
@@ -35,7 +36,8 @@ dotnet format          # sempre antes de commit/push
 dotnet format --verify-no-changes   # deve passar sem alterações
 dotnet build
 dotnet test
-dotnet run --project src/Csharp.Editor.App -- samples/SampleSolution/SampleSolution.slnx
+dotnet run --project src/Csharp.Editor.App                                              # abre na tela inicial
+dotnet run --project src/Csharp.Editor.App -- samples/SampleSolution/SampleSolution.slnx  # abre a solução direto
 ```
 
 - SDK fixado em `global.json` (.NET 11); runner de testes: Microsoft.Testing.Platform
