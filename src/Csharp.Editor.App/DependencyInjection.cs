@@ -4,6 +4,7 @@ using Csharp.Editor.App.Features.Shell;
 using Csharp.Editor.App.Features.StatusBar;
 using Csharp.Editor.App.Infrastructure;
 using Csharp.Editor.App.Infrastructure.Logging;
+using Csharp.Editor.App.Infrastructure.Persistence;
 using Csharp.Editor.Protocol;
 using Csharp.Editor.Protocol.Roslyn;
 
@@ -29,6 +30,8 @@ internal static class DependencyInjection
             services.AddSingleton<StorageDialogService>();
             services.AddSingleton<IDialogService>(provider => provider.GetRequiredService<StorageDialogService>());
 
+            services.AddSingleton<JsonFileStore>();
+            services.AddSingleton<IExplorerStateStore, ExplorerStateStore>();
             services.AddSingleton<ExplorerViewModel>();
             services.AddSingleton<ProblemsViewModel>();
             services.AddSingleton<StatusBarViewModel>();

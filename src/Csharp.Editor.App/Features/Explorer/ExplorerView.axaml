@@ -5,9 +5,29 @@
              x:DataType="explorer:ExplorerViewModel"
              x:CompileBindings="True">
   <DockPanel>
+    <Grid DockPanel.Dock="Top" ColumnDefinitions="*,Auto" Classes="ExplorerHeader">
+      <TextBlock Grid.Column="0"
+                 Classes="PanelHeader"
+                 Text="{Binding RootName}"
+                 TextTrimming="CharacterEllipsis" />
+      <ComboBox Grid.Column="1"
+                Name="ModeSelector"
+                Classes="ExplorerMode"
+                ToolTip.Tip="Modo do explorer"
+                ItemsSource="{Binding ModeOptions}"
+                SelectedItem="{Binding SelectedModeOption}">
+        <ComboBox.ItemTemplate>
+          <DataTemplate x:DataType="explorer:ExplorerModeOption">
+            <TextBlock Text="{Binding Title}" />
+          </DataTemplate>
+        </ComboBox.ItemTemplate>
+      </ComboBox>
+    </Grid>
     <TextBlock DockPanel.Dock="Top"
-               Classes="PanelHeader"
-               Text="{Binding RootName}" />
+               Classes="ExplorerNotice"
+               Text="{Binding Notice}"
+               IsVisible="{Binding Notice, Converter={x:Static ObjectConverters.IsNotNull}}"
+               TextWrapping="Wrap" />
     <ListBox Name="Tree"
              Classes="ExplorerTree"
              ItemsSource="{Binding Nodes}"
@@ -24,7 +44,7 @@
             <Border Width="{Binding IndentWidth}" />
             <TextBlock Classes="TreeGlyph" Text="{Binding Glyph}" Width="12" />
             <Image Width="16" Height="16" Source="{Binding Icon, Converter={x:Static explorer:FileIconConverter.Instance}}" />
-            <TextBlock Text="{Binding Name}" Classes.Directory="{Binding IsDirectory}" />
+            <TextBlock Text="{Binding Name}" Classes.Container="{Binding IsContainer}" Classes.Bold="{Binding IsBold}" />
           </StackPanel>
         </DataTemplate>
       </ListBox.ItemTemplate>

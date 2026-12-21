@@ -67,7 +67,7 @@ internal sealed partial class MainWindowViewModel : ObservableObject
         SolutionName = target.DisplayName;
         IsSolutionOpen = true;
         Problems.SetRoot(target.RootDirectory);
-        await Explorer.LoadRootAsync(target.RootDirectory);
+        await Explorer.LoadAsync(target);
     }
 
     [RelayCommand]

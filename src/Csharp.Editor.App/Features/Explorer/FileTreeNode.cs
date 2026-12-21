@@ -2,18 +2,53 @@ using CommunityToolkit.Mvvm.ComponentModel;
 
 namespace Csharp.Editor.App.Features.Explorer;
 
+internal enum FileTreeNodeKind
+{
+    Solution,
+    SolutionFolder,
+    Project,
+    Folder,
+    File,
+}
+
 /// <summary>
 /// Linha do explorer. A árvore é exibida como lista plana (virtualizada); <see cref="Depth"/> define o recuo.
+/// Nós virtuais (solução, pasta de solução) e arquivos com aninhados trazem os filhos prontos em
+/// <see cref="PresetChildren"/>; pastas e projetos carregam os filhos do disco ao expandir.
 /// </summary>
-internal sealed partial class FileTreeNode(string fullPath, bool isDirectory, int depth) : ObservableObject
+internal sealed partial class FileTreeNode : ObservableObject
 {
     public const double IndentPerLevel = 14;
 
-    public string FullPath { get; } = fullPath;
-    public string Name { get; } = Path.GetFileName(fullPath);
-    public bool IsDirectory { get; } = isDirectory;
-    public int Depth { get; } = depth;
+    public FileTreeNode(string fullPath, FileTreeNodeKind kind, int depth, string? name = null, IReadOnlyList<FileTreeNode>? presetChildren = null)
+    {
+        FullPath = fullPath;
+        Kind = kind;
+        Depth = depth;
+        Name = name ?? Path.GetFileName(fullPath);
+        PresetChildren = presetChildren;
+    }
+
+    /// <summary>Caminho no disco: pasta, arquivo ou o arquivo do projeto/solução. Pasta de solução usa um caminho virtual.</summary>
+    public string FullPath { get; }
+    public FileTreeNodeKind Kind { get; }
+    public string Name { get; }
+    public int Depth { get; }
+    public IReadOnlyList<FileTreeNode>? PresetChildren { get; }
+
+    public bool IsFile => Kind == FileTreeNodeKind.File;
+    public bool IsExpandable => !IsFile || PresetChildren is { Count: > 0 };
+    public bool IsContainer => Kind is FileTreeNodeKind.Folder or FileTreeNodeKind.SolutionFolder;
+    public bool IsBold => Kind is FileTreeNodeKind.Solution or FileTreeNodeKind.Project;
     public double IndentWidth => Depth * IndentPerLevel;
+
+    /// <summary>Pasta cujo conteúdo o nó mostra (projeto → pasta do .csproj); <c>null</c> em nós virtuais e arquivos.</summary>
+    public string? ContentDirectory => Kind switch
+    {
+        FileTreeNodeKind.Folder => FullPath,
+        FileTreeNodeKind.Project => Path.GetDirectoryName(FullPath),
+        _ => null,
+    };
 
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(Glyph), nameof(Icon))]
@@ -22,9 +57,17 @@ internal sealed partial class FileTreeNode(string fullPath, bool isDirectory, in
     [ObservableProperty]
     public partial bool IsLoading { get; set; }
 
-    public string Glyph => IsDirectory ? (IsExpanded ? "▾" : "▸") : " ";
+    public string Glyph => IsExpandable ? (IsExpanded ? "▾" : "▸") : " ";
 
-    public string Icon => FileIcons.For(Name, IsDirectory, IsExpanded);
+    public string Icon => Kind switch
+    {
+        FileTreeNodeKind.Solution or FileTreeNodeKind.Project => FileIcons.For(Path.GetFileName(FullPath), isDirectory: false, isExpanded: false),
+        FileTreeNodeKind.Folder or FileTreeNodeKind.SolutionFolder => FileIcons.For(Name, isDirectory: true, IsExpanded),
+        _ => FileIcons.For(Name, isDirectory: false, isExpanded: false),
+    };
 
-    public string Extension => IsDirectory ? string.Empty : Path.GetExtension(FullPath).ToLowerInvariant();
+    public string Extension => IsFile ? Path.GetExtension(FullPath).ToLowerInvariant() : string.Empty;
+
+    /// <summary>Identidade estável entre recargas, para preservar expansão e seleção.</summary>
+    public string Key => $"{Kind}:{FullPath}";
 }
