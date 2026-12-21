@@ -32,7 +32,7 @@ próximas são escritas quando chegarmos nelas, com o que aprendemos.
 | Fase | Objetivo | Gate de saída |
 | --- | --- | --- |
 | 0 — Spike | Avalonia + roslyn-language-server: abrir solução, realce, diagnostics, completion, hover, definição | As metas de startup e latência são atingíveis? |
-| 1A — Polimento | Menu, barra lateral, fechar solução, erros no explorer, formatar, `Alt+Enter`, rename | Editar e navegar sem sair da IDE |
+| 1A — Polimento | Menu, barra lateral, fechar solução, erros no explorer, formatar, `Alt+Enter`, rename, visualizador de Markdown | Editar e navegar sem sair da IDE |
 | 1B — Testes | Painel de testes e execução pela margem, estilo Rider (xUnit, NUnit, MSTest; MTP e VSTest) | Rodar e depurar falhas sem terminal |
 | 1C — Terminal | Terminal integrado na barra lateral, conexões SSH salvas | Não precisar do terminal externo |
 | 1D — Atalhos | Presets e importação de keymap (Rider, VS Code, Visual Studio), editor de atalhos, command palette | Quem vem de outra IDE se sente em casa |

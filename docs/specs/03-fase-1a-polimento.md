@@ -95,6 +95,25 @@ no caso do fechar, sem atalho). Nenhum comando pode ficar inacessível.
 - JetBrains Mono embutida (licença OFL), com atribuição em `THIRD-PARTY-NOTICES.md`.
 - Fechar os ADRs 0010 e 0011 (Proposta → Aceita) se nada mudou.
 
+### E8 — Visualizador de Markdown
+
+Arquivos `.md` abrem com renderização, como no Rider. Útil desde já para as próprias specs e ADRs.
+
+- **Três modos por aba**, alternados por botões no canto superior direito da aba e pelo comando
+  `markdown.togglePreview` (`Mod+Shift+V`): **Editor**, **Dividido** (editor e pré-visualização lado a
+  lado) e **Pré-visualização**. Padrão ao abrir um `.md`: Dividido. O último modo escolhido é lembrado.
+- **Atualização ao vivo** enquanto digita, com debounce (≈150 ms) e parsing fora da UI thread.
+- **Rolagem sincronizada** entre editor e pré-visualização no modo Dividido.
+- **Renderização:** parsing com **Markdig** (BSD-2, compatível com AOT) e controles Avalonia próprios
+  (sem WebView). Avaliar `Markdown.Avalonia` antes; usar só se for compatível com AOT e com o tema.
+  Suporte: títulos, parágrafos, ênfase, listas (inclusive tarefas `- [ ]`), citações, tabelas (GFM),
+  blocos de código **com realce TextMate e o tema Fleet Dark**, código inline, links, imagens, linhas
+  horizontais. Mermaid e HTML embutido: mostrar como bloco de código nesta fase.
+- **Links:** caminho relativo para `.md` ou código abre no editor da IDE (respeitando `#âncora` de
+  título); `http(s)` abre no navegador padrão; imagens relativas carregadas do disco.
+- **Visual:** tipografia de leitura (Inter), largura máxima de linha confortável, cores dos tokens do
+  tema; nada de estilo solto.
+
 ## Critérios de aceite
 
 - [ ] `dotnet format --verify-no-changes`, `dotnet build` e `dotnet test` verdes, zero warnings.
@@ -110,6 +129,9 @@ no caso do fechar, sem atalho). Nenhum comando pode ficar inacessível.
 - [ ] `Alt+Enter` sobre um `using` faltando oferece e aplica a correção.
 - [ ] `Shift+F6` renomeia um tipo usado em mais de um arquivo, inclusive em arquivo não aberto.
 - [ ] Restaurar pacotes reexibe `NU1010` na `BrokenSolution` com `project.assets.json` existente.
+- [ ] `docs/specs/03-fase-1a-polimento.md` abre em modo Dividido, com tabelas, listas de tarefa e
+      blocos de código renderizados; editar o texto atualiza a pré-visualização ao vivo.
+- [ ] Clicar num link relativo para outro `.md` (ex.: `backlog.md`) abre o arquivo na IDE.
 
 ## Fora de escopo
 
@@ -131,4 +153,5 @@ Cada etapa termina com `dotnet format`, build sem warnings, testes verdes e comm
 8. **Ações rápidas** (E6).
 9. **Rename** (E6).
 10. **Pendências do relatório** (E7).
-11. **Relatório** em `docs/reports/fase-1a.md`: o que foi feito, divergências, recomendações.
+11. **Visualizador de Markdown** (E8).
+12. **Relatório** em `docs/reports/fase-1a.md`: o que foi feito, divergências, recomendações.
