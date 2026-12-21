@@ -117,7 +117,7 @@ internal sealed partial class EditorWorkspaceViewModel : ObservableObject
 
         if (target.IsMetadata)
         {
-            Notice = "Definição em metadata (sem fonte na solução): a decompilação chega na Fase 1.";
+            Notice = "Definição em metadata (sem fonte na solução): a decompilação chega na Fase 1E.";
             return;
         }
 
