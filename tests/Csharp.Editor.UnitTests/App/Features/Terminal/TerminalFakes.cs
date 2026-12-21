@@ -86,3 +86,13 @@ internal sealed class FakeClipboard : IClipboardText
 
     public Task<string?> GetTextAsync() => Task.FromResult(Text);
 }
+internal sealed class FakeUrlLauncher : IUrlLauncher
+{
+    public List<Uri> Opened { get; } = [];
+
+    public Task OpenAsync(Uri uri)
+    {
+        Opened.Add(uri);
+        return Task.CompletedTask;
+    }
+}

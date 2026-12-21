@@ -66,6 +66,8 @@ internal sealed class ShellHarness : IAsyncDisposable
 
     public FakeClipboard Clipboard { get; } = new();
 
+    public FakeUrlLauncher Urls { get; } = new();
+
     public string CreateFile(string name, string text = "class Program { }\n")
     {
         var path = Path.Combine(Root, name);
@@ -95,7 +97,8 @@ internal sealed class ShellHarness : IAsyncDisposable
             NullLogger<MainWindowViewModel>.Instance,
             new ToolWindowsViewModel(Layouts, TimeSpan.Zero),
             new TerminalPanelViewModel(Terminals, new InlineDispatcher(), NullLogger<TerminalPanelViewModel>.Instance),
-            Clipboard);
+            Clipboard,
+            urls: Urls);
     }
 
     public async ValueTask DisposeAsync()
