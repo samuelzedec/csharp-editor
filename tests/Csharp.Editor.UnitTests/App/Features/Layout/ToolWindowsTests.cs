@@ -31,11 +31,11 @@ public sealed class ToolWindowsTests : IAsyncDisposable
         viewModel.ToolWindows.IsExplorerVisible.ShouldBeFalse();
         viewModel.ToolWindows.IsProblemsVisible.ShouldBeTrue();
         viewModel.SideBarTop.Single(item => item.CommandId == CommandIds.ViewToggleExplorer).IsActive.ShouldBeFalse();
-        viewModel.SideBarTop.Single(item => item.CommandId == CommandIds.ViewToggleProblems).IsActive.ShouldBeTrue();
+        viewModel.SideBarBottom.Single(item => item.CommandId == CommandIds.ViewToggleProblems).IsActive.ShouldBeTrue();
         _shell.Layouts.Saved.ExplorerVisible.ShouldBeFalse();
     }
 
-    [Fact(DisplayName = "Deve montar a barra lateral com explorer, problemas, terminal e configurações e o atalho no tooltip")]
+    [Fact(DisplayName = "Deve montar o explorer em cima, problemas e terminal embaixo e a engrenagem na barra de título, com o atalho no tooltip")]
     [Trait("Category", "Success")]
     public async Task InitializeAsync_ShouldBuildSideBar()
     {
@@ -46,10 +46,11 @@ public sealed class ToolWindowsTests : IAsyncDisposable
         await viewModel.InitializeAsync();
 
         // Assert
-        viewModel.SideBarTop.Select(item => item.CommandId).ShouldBe([CommandIds.ViewToggleExplorer, CommandIds.ViewToggleProblems, CommandIds.ViewToggleTerminal]);
-        viewModel.SideBarBottom.Select(item => item.CommandId).ShouldBe([CommandIds.SettingsOpen]);
+        viewModel.SideBarTop.Select(item => item.CommandId).ShouldBe([CommandIds.ViewToggleExplorer]);
+        viewModel.SideBarBottom.Select(item => item.CommandId).ShouldBe([CommandIds.ViewToggleProblems, CommandIds.ViewToggleTerminal]);
+        viewModel.TitleBarSettings.ShouldNotBeNull().CommandId.ShouldBe(CommandIds.SettingsOpen);
         viewModel.SideBarTop[0].ToolTip.ShouldStartWith("Explorer (");
-        viewModel.SideBarTop[1].ToolTip.ShouldEndWith("6)");
+        viewModel.SideBarBottom[0].ToolTip.ShouldEndWith("6)");
     }
 
     [Fact(DisplayName = "Deve restaurar o layout salvo ao iniciar, sem regravar")]

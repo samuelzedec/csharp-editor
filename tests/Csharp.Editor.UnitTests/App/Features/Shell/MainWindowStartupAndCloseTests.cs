@@ -71,11 +71,14 @@ public sealed class MainWindowStartupAndCloseTests : IAsyncDisposable
         await viewModel.InitializeAsync();
         await viewModel.Welcome.RecordOpenedAsync("/outra/Outra.slnx", "Outra", TestContext.Current.CancellationToken);
         await viewModel.Editor.OpenAsync(_shell.CreateFile("Program.cs"));
+        var titleWhileOpen = viewModel.Title;
 
         // Act
         await viewModel.CloseSolutionAsync();
 
         // Assert
+        titleWhileOpen.ShouldBe(Path.GetFileNameWithoutExtension(_shell.Solution));
+        viewModel.Title.ShouldBe("Workspace");
         viewModel.IsSolutionOpen.ShouldBeFalse();
         viewModel.SolutionName.ShouldBeNull();
         viewModel.Editor.Tabs.ShouldBeEmpty();
