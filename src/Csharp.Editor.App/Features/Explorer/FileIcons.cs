@@ -11,6 +11,12 @@ internal static class FileIcons
     public const string FolderOpen = SymbolsIconMap.DefaultFolderExpanded;
     public const string Default = SymbolsIconMap.DefaultFile;
 
+    /// <summary>Nó da solução no modo Solução.</summary>
+    public const string Solution = "visual-studio";
+
+    /// <summary>Nó de projeto no modo Solução: pasta com selo C# (ícone próprio), diferente do da solução.</summary>
+    public const string Project = "net-project";
+
     public static string For(string name, bool isDirectory, bool isExpanded, bool isRoot = false)
     {
         if (isDirectory)

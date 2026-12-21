@@ -70,7 +70,8 @@ internal sealed partial class FileTreeNode : ObservableObject
 
     public string Icon => Kind switch
     {
-        FileTreeNodeKind.Solution or FileTreeNodeKind.Project => FileIcons.For(Path.GetFileName(FullPath), isDirectory: false, isExpanded: false),
+        FileTreeNodeKind.Solution => FileIcons.Solution,
+        FileTreeNodeKind.Project => FileIcons.Project,
         FileTreeNodeKind.Folder or FileTreeNodeKind.SolutionFolder => FileIcons.For(Name, isDirectory: true, IsExpanded),
         _ => FileIcons.For(Name, isDirectory: false, isExpanded: false),
     };
