@@ -131,6 +131,7 @@ public sealed class MarkdownPreviewTests : IDisposable
             workspace.CycleMarkdownMode();
             var afterSecond = first.Markdown.Mode;
             var second = (await workspace.OpenAsync(Write("dois.md", "# Dois"))).ShouldNotBeNull();
+            await settings.FlushAsync(TestContext.Current.CancellationToken);
 
             // Assert
             afterFirst.ShouldBe(MarkdownMode.Preview);
