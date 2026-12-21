@@ -13,6 +13,13 @@ public sealed class DiagnosticsFeatureTests
 {
     private static readonly DocumentUri Uri = DocumentUri.FromFilePath(Path.Combine(Path.GetTempPath(), "Greeter.cs"));
 
+    private static (string? Method, string? Id, string? CancelledId, bool IsResponse) Describe(JsonElement message) =>
+    (
+        message.TryGetProperty("method", out var method) ? method.GetString() : null,
+        message.TryGetProperty("id", out var id) ? id.GetRawText() : null,
+        message.TryGetProperty("params", out var parameters) && parameters.ValueKind == JsonValueKind.Object && parameters.TryGetProperty("id", out var cancelled) ? cancelled.GetRawText() : null,
+        message.TryGetProperty("result", out _) || message.TryGetProperty("error", out _));
+
     private static RegistrationParams Registrations(string json) =>
         JsonSerializer.Deserialize("""{"registrations":[""" + json + "]}", LspJsonContext.Default.RegistrationParams)!;
 
@@ -119,5 +126,38 @@ public sealed class DiagnosticsFeatureTests
         // Assert
         pull.GetProperty("params").GetProperty("identifier").GetString().ShouldBe("syntax");
         completed.ShouldNotBe(extra);
+    }
+
+    [Fact(DisplayName = "Deve cancelar o pull de workspace pendente e refazer na hora quando o servidor pedir refresh")]
+    [Trait("Category", "Success")]
+    public async Task Refresh_WhileWorkspacePullPending_ShouldCancelAndPullAgain()
+    {
+        // Arrange
+        var cancellationToken = TestContext.Current.CancellationToken;
+        await using var server = new InMemoryServer();
+        await using var sync = new DocumentSyncFeature();
+        await using var diagnostics = new DiagnosticsFeature(sync, debounce: TimeSpan.Zero);
+        diagnostics.Configure(server.Client);
+        server.Client.Start();
+        diagnostics.OnRegistrations(Registrations($$$"""
+            {"id":"1","method":"textDocument/diagnostic","registerOptions":{"identifier":"{{{DiagnosticsFeature.WorkspaceIdentifier}}}","workspaceDiagnostics":true}}
+            """));
+        await diagnostics.OnSessionReadyAsync(server.Client, cancellationToken);
+        var first = await server.ReceiveAsync(cancellationToken);
+
+        // Act
+        await server.SendAsync("""{"jsonrpc":"2.0","id":"refresh-1","method":"workspace/diagnostic/refresh"}""", cancellationToken);
+        var firstId = first.GetProperty("id").GetRawText();
+        List<(string? Method, string? Id, string? CancelledId, bool IsResponse)> received = [];
+        while (!(received.Any(message => message.Method == "workspace/diagnostic")
+            && received.Any(message => message.Method == "$/cancelRequest")
+            && received.Any(message => message.IsResponse)))
+            received.Add(Describe(await server.ReceiveAsync(cancellationToken)));
+
+        // Assert
+        first.GetProperty("method").GetString().ShouldBe("workspace/diagnostic");
+        received.Single(message => message.Method == "$/cancelRequest").CancelledId.ShouldBe(firstId);
+        received.Single(message => message.IsResponse).Id.ShouldBe("\"refresh-1\"");
+        received.Single(message => message.Method == "workspace/diagnostic").Id.ShouldNotBe(firstId);
     }
 }
