@@ -148,9 +148,16 @@ paralelo com o resto da suíte e passou em todas as rodadas seguintes; fica anot
 - Barra de abas com título (automático pelo shell ou pelo OSC, ou o nome dado pelo usuário), `×`
   por aba, `+` e dividir. Fechar o último terminal esconde o painel.
 - Comandos: `terminal.new` (`Mod+Shift+T`), `terminal.split` (`Mod+Shift+D`), `terminal.close`
-  (`Mod+Shift+W` no terminal; o `×` fecha a aba inteira), `terminal.rename` (menu), confirmar e
-  cancelar o nome com Enter/Escape (contexto `terminalRenameFocus`), `terminal.selectTab` (clique na
-  aba). Menu novo **Terminal** com novo, dividir, renomear, reiniciar e fechar.
+  (`Mod+Shift+W` no terminal; o `×` de cada chip fecha aquele terminal), `terminal.rename` (menu), confirmar e
+  cancelar o nome com Enter/Escape (contexto `terminalRenameFocus`), `terminal.select` (clique no
+  chip). Menu novo **Terminal** com novo, dividir, renomear, reiniciar e fechar.
+
+### Ajuste depois da conferência visual
+
+Na primeira versão o `×` fechava a aba inteira, então não dava para fechar só um lado da divisão.
+Agora cada terminal tem o seu chip na barra (nome e `×`), e os chips de uma aba dividida ficam num
+grupo com borda. Fechar um mantém o outro, renomear vale para o terminal focado e o botão de dividir
+passou a acompanhar o estado do painel (antes ficava desabilitado).
 
 ### Divergência do plano
 
