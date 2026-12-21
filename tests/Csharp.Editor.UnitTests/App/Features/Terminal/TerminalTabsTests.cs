@@ -182,5 +182,32 @@ public sealed class TerminalTabsTests : IAsyncDisposable
         viewModel.ToolWindows.IsTerminalVisible.ShouldBeFalse();
     }
 
+    [Fact(DisplayName = "Deve habilitar o botão de dividir assim que o terminal abrir e desabilitar depois de dividir")]
+    [Trait("Category", "Success")]
+    public async Task SplitButton_ShouldFollowPanelState()
+    {
+        // Arrange
+        var viewModel = _shell.CreateViewModel();
+        viewModel.InitialPath = _shell.Solution;
+        await viewModel.InitializeAsync();
+        var split = viewModel.Terminal.SplitCommand.ShouldNotBeNull();
+        var notifications = 0;
+        split.CanExecuteChanged += (_, _) => notifications++;
+        var beforeOpen = split.CanExecute(null);
+
+        // Act
+        await _shell.Commands.ExecuteAsync(CommandIds.ViewToggleTerminal);
+        var afterOpenNotifications = notifications;
+        var afterOpen = split.CanExecute(null);
+        await _shell.Commands.ExecuteAsync(CommandIds.TerminalSplit);
+
+        // Assert
+        beforeOpen.ShouldBeFalse();
+        afterOpenNotifications.ShouldBeGreaterThan(0);
+        afterOpen.ShouldBeTrue();
+        split.CanExecute(null).ShouldBeFalse();
+        notifications.ShouldBeGreaterThan(afterOpenNotifications);
+    }
+
     public async ValueTask DisposeAsync() => await _shell.DisposeAsync();
 }
