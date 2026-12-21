@@ -34,6 +34,7 @@ internal sealed partial class MainWindowViewModel : ObservableObject
     private string? _openedPath;
     private readonly SettingsViewModel _settingsPanel;
     private readonly IFocusedText? _focusedText;
+    private readonly IClipboardText? _clipboard;
 
     public MainWindowViewModel(
         ILanguageServerHost host,
@@ -53,12 +54,20 @@ internal sealed partial class MainWindowViewModel : ObservableObject
         StatusBarViewModel statusBar,
         ILogger<MainWindowViewModel> logger,
         Layout.ToolWindowsViewModel toolWindows,
+        TerminalPanelViewModel terminalPanel,
+        IClipboardText? clipboard = null,
         IFocusedText? focusedText = null,
         Csharp.Editor.Protocol.Lsp.Restore.RestoreFeature? restore = null)
     {
         _restore = restore;
         ToolWindows = toolWindows;
-        toolWindows.PropertyChanged += (_, _) => SyncSideBar();
+        (Terminal, _clipboard) = (terminalPanel, clipboard);
+        toolWindows.PropertyChanged += (_, e) =>
+        {
+            SyncSideBar();
+            if (e.PropertyName == nameof(Layout.ToolWindowsViewModel.IsTerminalVisible) && toolWindows.IsTerminalVisible)
+                Terminal.Show();
+        };
         _focusedText = focusedText;
         (_host, _ui, _dialogs, _logger) = (host, ui, dialogs, logger);
         (_commands, _keymaps, _terminal) = (commands, keymaps, terminal);
@@ -89,6 +98,7 @@ internal sealed partial class MainWindowViewModel : ObservableObject
         Editor.CloseTab = _commands.Command(CommandIds.EditorCloseTab);
         Editor.SetMarkdownMode = _commands.Command(CommandIds.MarkdownSetMode);
         Editor.GoToDefinition = _commands.Command(CommandIds.EditorGoToDefinition);
+        Terminal.Restart = _commands.Command(CommandIds.TerminalRestart);
 
         Explorer.FileActivated += path => _ = OpenFileAsync(path, position: null);
         Problems.NavigateRequested += (uri, position) =>
@@ -147,6 +157,9 @@ internal sealed partial class MainWindowViewModel : ObservableObject
     public ProblemsViewModel Problems { get; }
     public StatusBarViewModel StatusBar { get; }
 
+    /// <summary>Terminal integrado no painel de baixo (Fase 1C, E3).</summary>
+    public TerminalPanelViewModel Terminal { get; }
+
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(Title))]
     public partial string? SolutionName { get; private set; }
@@ -183,6 +196,7 @@ internal sealed partial class MainWindowViewModel : ObservableObject
     {
         Explorer.FolderClickMode = settings.FolderClickMode;
         _terminal.Application = settings.TerminalApplication;
+        (Terminal.FontFamily, Terminal.FontSize) = (settings.FontFamily, settings.FontSize);
     }
 
     private Task ToggleWhitespaceAsync() =>
@@ -354,6 +368,7 @@ internal sealed partial class MainWindowViewModel : ObservableObject
             {
                 CommandIds.ViewToggleExplorer => ToolWindows.IsExplorerVisible,
                 CommandIds.ViewToggleProblems => ToolWindows.IsProblemsVisible,
+                CommandIds.ViewToggleTerminal => ToolWindows.IsTerminalVisible,
                 _ => false,
             };
         }
@@ -385,7 +400,22 @@ internal sealed partial class MainWindowViewModel : ObservableObject
             ToolWindows.ToggleProblems();
             return Task.CompletedTask;
         }, _ => IsSolutionOpen);
-        _commands.Register(CommandIds.ViewToggleTerminal, "Terminal", _ => OpenTerminalAsync(null));
+        _commands.Register(CommandIds.ViewToggleTerminal, "Terminal", _ =>
+        {
+            ToolWindows.ToggleTerminal();
+            return Task.CompletedTask;
+        }, _ => IsSolutionOpen);
+        _commands.Register(
+            CommandIds.TerminalCopy,
+            "Copiar do terminal",
+            _ => _clipboard is null ? Task.CompletedTask : Terminal.CopyAsync(_clipboard),
+            _ => Terminal.HasSelection);
+        _commands.Register(
+            CommandIds.TerminalPaste,
+            "Colar no terminal",
+            _ => _clipboard is null ? Task.CompletedTask : Terminal.PasteAsync(_clipboard),
+            _ => Terminal.Session is { HasExited: false });
+        _commands.Register(CommandIds.TerminalRestart, "Reiniciar o terminal", _ => Terminal.RestartAsync(), _ => IsSolutionOpen);
         _commands.Register(CommandIds.AppAbout, "Sobre o Csharp.Editor", _ => _dialogs.ShowAboutAsync());
         _commands.Register(CommandIds.AppQuit, "Sair", _ =>
         {
@@ -565,6 +595,7 @@ internal sealed partial class MainWindowViewModel : ObservableObject
         IsSolutionOpen = true;
         Problems.SetRoot(target.RootDirectory);
         _settingsPanel.RootDirectory = target.RootDirectory;
+        Terminal.WorkingDirectory = target.RootDirectory;
         await Welcome.RecordOpenedAsync(Path.GetFullPath(path), target.DisplayName, CancellationToken.None);
         await Explorer.LoadAsync(target);
     }
@@ -603,6 +634,9 @@ internal sealed partial class MainWindowViewModel : ObservableObject
         if (!await Editor.ConfirmCloseAllAsync())
             return;
 
+        ToolWindows.IsTerminalVisible = false;
+        await Terminal.CloseAsync();
+        Terminal.WorkingDirectory = null;
         await _host.CloseAsync(CancellationToken.None);
         Explorer.Clear();
         Problems.SetRoot(null);
@@ -623,6 +657,7 @@ internal sealed partial class MainWindowViewModel : ObservableObject
 
     public async Task ShutdownAsync()
     {
+        await Terminal.CloseAsync();
         await _host.DisposeAsync();
         await _metrics.DisposeAsync();
     }

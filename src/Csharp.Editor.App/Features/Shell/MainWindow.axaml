@@ -7,6 +7,7 @@
         xmlns:welcome="using:Csharp.Editor.App.Features.Welcome"
         xmlns:editor="using:Csharp.Editor.App.Features.Editor"
         xmlns:layout="using:Csharp.Editor.App.Features.Layout"
+        xmlns:terminal="using:Csharp.Editor.App.Features.Terminal"
         x:Class="Csharp.Editor.App.Features.Shell.MainWindow"
         x:DataType="shell:MainWindowViewModel"
         x:CompileBindings="True"
@@ -59,7 +60,14 @@
             <editor:EditorView Grid.Row="0" DataContext="{Binding Editor}" />
             <GridSplitter Name="BottomSplitter" Grid.Row="1" Classes="Splitter" ResizeDirection="Rows" />
             <Border Name="BottomPane" Grid.Row="2" Classes="BottomPanel">
-              <problems:ProblemsView DataContext="{Binding Problems}" />
+              <Panel>
+                <Panel IsVisible="{Binding ToolWindows.IsProblemsVisible}">
+                  <problems:ProblemsView DataContext="{Binding Problems}" />
+                </Panel>
+                <Panel IsVisible="{Binding ToolWindows.IsTerminalVisible}">
+                  <terminal:TerminalPanelView DataContext="{Binding Terminal}" />
+                </Panel>
+              </Panel>
             </Border>
           </Grid>
         </Grid>

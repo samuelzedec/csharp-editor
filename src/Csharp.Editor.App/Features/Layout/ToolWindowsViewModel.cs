@@ -24,6 +24,12 @@ internal sealed partial class ToolWindowsViewModel(ILayoutStore store, TimeSpan?
     [ObservableProperty]
     public partial double BottomHeight { get; set; } = LayoutState.Default.BottomHeight;
 
+    /// <summary>Terminal no painel de baixo (no lugar de Problemas). Não é salvo: abrir o terminal abre um shell.</summary>
+    [ObservableProperty]
+    public partial bool IsTerminalVisible { get; set; }
+
+    public bool IsBottomVisible => IsProblemsVisible || IsTerminalVisible;
+
     /// <summary>Última gravação agendada (os testes aguardam por ela).</summary>
     public Task Saving { get; private set; } = Task.CompletedTask;
 
@@ -52,7 +58,30 @@ internal sealed partial class ToolWindowsViewModel(ILayoutStore store, TimeSpan?
 
     public void ToggleExplorer() => IsExplorerVisible = !IsExplorerVisible;
 
-    public void ToggleProblems() => IsProblemsVisible = !IsProblemsVisible;
+    /// <summary>Problemas e Terminal dividem o painel de baixo: mostrar um esconde o outro.</summary>
+    public void ToggleProblems()
+    {
+        if (IsProblemsVisible)
+        {
+            IsProblemsVisible = false;
+            return;
+        }
+
+        IsTerminalVisible = false;
+        IsProblemsVisible = true;
+    }
+
+    public void ToggleTerminal()
+    {
+        if (IsTerminalVisible)
+        {
+            IsTerminalVisible = false;
+            return;
+        }
+
+        IsProblemsVisible = false;
+        IsTerminalVisible = true;
+    }
 
     /// <summary>Tamanho vindo do divisor; ignorado se o painel estiver escondido ou o valor for inválido.</summary>
     public void ResizeExplorer(double width)
@@ -63,14 +92,14 @@ internal sealed partial class ToolWindowsViewModel(ILayoutStore store, TimeSpan?
 
     public void ResizeBottom(double height)
     {
-        if (IsProblemsVisible && height > 0)
+        if (IsBottomVisible && height > 0)
             BottomHeight = Math.Clamp(height, LayoutState.MinBottomHeight, LayoutState.MaxBottomHeight);
     }
 
     protected override void OnPropertyChanged(System.ComponentModel.PropertyChangedEventArgs e)
     {
         base.OnPropertyChanged(e);
-        if (_loading || e.PropertyName is nameof(Saving) or nameof(State))
+        if (_loading || e.PropertyName is nameof(Saving) or nameof(State) or nameof(IsTerminalVisible))
             return;
 
         _pendingSave?.Cancel();

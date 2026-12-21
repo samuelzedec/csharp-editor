@@ -88,9 +88,9 @@ internal sealed partial class MainWindow : Window
         ExplorerPane.IsVisible = ExplorerSplitter.IsVisible = layout.IsExplorerVisible;
 
         var rows = CenterArea.RowDefinitions;
-        rows[BottomRow].Height = new GridLength(layout.IsProblemsVisible ? layout.BottomHeight : 0);
-        rows[BottomRow - 1].Height = new GridLength(layout.IsProblemsVisible ? SplitterSize : 0);
-        BottomPane.IsVisible = BottomSplitter.IsVisible = layout.IsProblemsVisible;
+        rows[BottomRow].Height = new GridLength(layout.IsBottomVisible ? layout.BottomHeight : 0);
+        rows[BottomRow - 1].Height = new GridLength(layout.IsBottomVisible ? SplitterSize : 0);
+        BottomPane.IsVisible = BottomSplitter.IsVisible = layout.IsBottomVisible;
     }
 
     /// <summary>O exportador nativo do macOS exige a mesma instância de menu: só os itens são trocados.</summary>

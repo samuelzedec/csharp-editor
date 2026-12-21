@@ -38,6 +38,10 @@ internal static class DependencyInjection
             services.AddSingleton<AvaloniaFocusedText>();
             services.AddSingleton<IFocusedText>(provider => provider.GetRequiredService<AvaloniaFocusedText>());
             services.AddSingleton<Features.Menu.MenuBuilder>();
+            services.AddSingleton<AvaloniaClipboardText>();
+            services.AddSingleton<IClipboardText>(provider => provider.GetRequiredService<AvaloniaClipboardText>());
+            services.AddSingleton<Csharp.Editor.Terminal.Sessions.ITerminalLauncher, Csharp.Editor.Terminal.Sessions.PtyTerminalLauncher>();
+            services.AddSingleton<TerminalPanelViewModel>();
 
             services.AddSingleton<JsonFileStore>();
             services.AddSingleton<CommandRegistry>();

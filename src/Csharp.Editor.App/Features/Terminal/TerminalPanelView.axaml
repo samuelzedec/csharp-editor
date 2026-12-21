@@ -1,0 +1,17 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:terminal="using:Csharp.Editor.App.Features.Terminal"
+             x:Class="Csharp.Editor.App.Features.Terminal.TerminalPanelView"
+             x:DataType="terminal:TerminalPanelViewModel"
+             x:CompileBindings="True">
+  <DockPanel>
+    <TextBlock DockPanel.Dock="Top" Classes="PanelHeader" Text="{Binding Title}" />
+    <Border DockPanel.Dock="Top" Classes="TerminalNotice" IsVisible="{Binding Notice, Converter={x:Static ObjectConverters.IsNotNull}}">
+      <StackPanel Orientation="Horizontal" Spacing="10">
+        <TextBlock VerticalAlignment="Center" Text="{Binding Notice}" />
+        <Button Classes="TerminalNoticeButton" Content="Reiniciar" Command="{Binding Restart}" />
+      </StackPanel>
+    </Border>
+    <terminal:TerminalView Name="Screen" />
+  </DockPanel>
+</UserControl>

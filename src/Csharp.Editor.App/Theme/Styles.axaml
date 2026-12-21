@@ -90,6 +90,18 @@
     <Setter Property="Foreground" Value="{DynamicResource Editor.Foreground.Muted}" />
   </Style>
 
+  <Style Selector="Border.TerminalNotice">
+    <Setter Property="Padding" Value="12,4" />
+    <Setter Property="Background" Value="{DynamicResource Editor.Background.Hover}" />
+  </Style>
+  <Style Selector="Border.TerminalNotice TextBlock">
+    <Setter Property="FontSize" Value="{StaticResource Font.Size.Ui}" />
+  </Style>
+  <Style Selector="Button.TerminalNoticeButton">
+    <Setter Property="Padding" Value="10,2" />
+    <Setter Property="FontSize" Value="{StaticResource Font.Size.Ui}" />
+  </Style>
+
   <Style Selector="ListBox.ExplorerTree, ListBox.ProblemsList">
     <Setter Property="Background" Value="Transparent" />
   </Style>
