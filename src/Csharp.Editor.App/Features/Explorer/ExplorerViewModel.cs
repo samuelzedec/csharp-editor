@@ -20,6 +20,9 @@ internal sealed partial class ExplorerViewModel : ObservableObject
     [ObservableProperty]
     public partial FileTreeNode? SelectedNode { get; set; }
 
+    /// <summary>Clique simples por padrão; vira configuração do usuário no painel de configurações.</summary>
+    public FolderClickMode FolderClickMode { get; set; } = FolderClickMode.SingleClick;
+
     /// <summary>Disparado quando um arquivo é ativado (duplo clique ou Enter).</summary>
     public event Action<string>? FileActivated;
 
@@ -61,6 +64,12 @@ internal sealed partial class ExplorerViewModel : ObservableObject
         else
             FileActivated?.Invoke(node.FullPath);
     }
+
+    public Task OnClickedAsync(FileTreeNode node) =>
+        node.IsDirectory && FolderClickMode == FolderClickMode.SingleClick ? ToggleAsync(node) : Task.CompletedTask;
+
+    public Task OnDoubleClickedAsync(FileTreeNode node) =>
+        node.IsDirectory && FolderClickMode == FolderClickMode.SingleClick ? Task.CompletedTask : ActivateAsync(node);
 
     public async Task ToggleAsync(FileTreeNode node)
     {
