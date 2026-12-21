@@ -286,6 +286,57 @@ internal sealed partial class EditorWorkspaceViewModel : ObservableObject
         return true;
     }
 
+    /// <summary>
+    /// O arquivo da aba foi renomeado no disco (edição do servidor): troca a aba por uma no novo caminho,
+    /// na mesma posição, mantendo o texto do buffer (e as alterações não salvas).
+    /// </summary>
+    public EditorDocumentViewModel MoveTab(EditorDocumentViewModel document, string newPath)
+    {
+        var index = Tabs.IndexOf(document);
+        if (index < 0)
+            return document;
+
+        var wasActive = ActiveTab == document;
+        var text = document.Document.Text;
+        var moved = new EditorDocumentViewModel(Path.GetFullPath(newPath), document.IsDirty ? document.SavedText : text, document.Encoding)
+        {
+            Indentation = document.Indentation,
+        };
+        if (document.IsDirty)
+            moved.Document.Text = text;
+
+        document.ChangesReady -= OnChangesReady;
+        if (document.LanguageId is not null)
+            sync.Close(document.Uri);
+
+        moved.Diagnostics = _diagnostics.GetValueOrDefault(moved.Uri) ?? [];
+        moved.ChangesReady += OnChangesReady;
+        Tabs[index] = moved;
+        if (moved.LanguageId is { } languageId)
+            sync.Open(moved.Uri, languageId, moved.Document.Text);
+
+        if (wasActive)
+            ActiveTab = moved;
+
+        return moved;
+    }
+
+    /// <summary>Fecha a aba sem perguntar (o arquivo foi apagado por uma edição do servidor).</summary>
+    public void CloseWithoutPrompt(EditorDocumentViewModel document)
+    {
+        var index = Tabs.IndexOf(document);
+        if (index < 0)
+            return;
+
+        Tabs.RemoveAt(index);
+        document.ChangesReady -= OnChangesReady;
+        if (document.LanguageId is not null)
+            sync.Close(document.Uri);
+
+        if (ActiveTab == document)
+            ActiveTab = Tabs.Count == 0 ? null : Tabs[Math.Min(index, Tabs.Count - 1)];
+    }
+
     private void OnChangesReady(EditorDocumentViewModel document, int version, IReadOnlyList<TextChange> changes)
     {
         if (document.LanguageId is not null)

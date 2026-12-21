@@ -25,6 +25,7 @@ internal sealed partial class EditorDocumentViewModel : ObservableObject
         Encoding = encoding;
         Document = new TextDocument(text) { FileName = filePath };
         Document.UndoStack.MarkAsOriginalFile();
+        SavedText = text;
         Document.Changing += OnChanging;
         Document.Changed += OnChanged;
         Document.UpdateFinished += (_, _) => FlushChanges();
@@ -74,7 +75,14 @@ internal sealed partial class EditorDocumentViewModel : ObservableObject
     /// <summary>Lote de mudanças pronto com a nova versão.</summary>
     public event Action<EditorDocumentViewModel, int, IReadOnlyList<TextChange>>? ChangesReady;
 
-    public void MarkSaved() => Document.UndoStack.MarkAsOriginalFile();
+    /// <summary>Texto como está no disco (do abrir ou do último salvar).</summary>
+    public string SavedText { get; private set; } = string.Empty;
+
+    public void MarkSaved()
+    {
+        Document.UndoStack.MarkAsOriginalFile();
+        SavedText = Document.Text;
+    }
 
     private void OnChanging(object? sender, DocumentChangeEventArgs e)
     {
