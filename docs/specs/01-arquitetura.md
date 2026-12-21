@@ -23,6 +23,7 @@
 | --- | --- | --- |
 | UI (`Csharp.Editor.App`) | Desenhar, manter buffers abertos, aplicar estado vindo do servidor, realce léxico imediato | Parsing semântico, carregar projeto, I/O pesado na UI thread |
 | Protocolo (`Csharp.Editor.Protocol`) | JSON-RPC, ciclo de vida do servidor, sincronização de documentos, mapear LSP → modelos do Core | Lógica de UI, decidir compilação |
+| Terminal (`Csharp.Editor.Terminal`) | Emulador VT/xterm (grade, histórico, modos), teclado → bytes, sessão PTY | Desenhar, depender de Avalonia ou do Protocol |
 | Core (`Csharp.Editor.Core`) | Tipos compartilhados: `Result`/`Error`, posições, ranges, diagnósticos, abstrações | Depender de Avalonia, JSON ou processo |
 | Servidor de linguagem | Roslyn + MSBuild: projetos, semântica, diagnostics, completion | Qualquer coisa de UI |
 

@@ -50,6 +50,7 @@ dotnet run --project src/Csharp.Editor.App -- samples/SampleSolution/SampleSolut
 src/
   Csharp.Editor.Core/              # sem dependências: Result/Error, modelos, abstrações
   Csharp.Editor.Protocol/          # JSON-RPC + cliente LSP próprio, integração com o Roslyn LSP
+  Csharp.Editor.Terminal/          # emulador VT/xterm próprio e sessão PTY, sem UI (ADR-0014)
   Csharp.Editor.App/               # Avalonia: shell, editor, painéis (organizado por feature)
 tests/
   Csharp.Editor.UnitTests/
@@ -58,7 +59,7 @@ samples/                           # soluções de teste, ISOLADAS do build dest
 docs/  specs/ adr/ patterns/ reports/
 ```
 
-Dependências sempre para dentro: `App → Protocol → Core`. `Core` não depende de nenhum projeto nem
+Dependências sempre para dentro: `App → Protocol → Core` e `App → Terminal → Core`. `Core` não depende de nenhum projeto nem
 de pacote de UI. Projetos novos (Backend/engine, Debugger, Decompiler, NuGet) só entram via spec/ADR.
 
 ## Regras de arquitetura (não negociáveis)

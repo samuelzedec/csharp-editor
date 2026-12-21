@@ -58,3 +58,44 @@ cópia e rolagem com o mouse. Ficam para a Etapa 3.
 
 O autor preferiu não depender do `XtermSharp.Net.Avalonia`: **PTY com `Porta.Pty`, emulador e
 renderização próprios** (ADR-0014, aceito). O bug do DECAWM vira caso de teste do nosso emulador.
+
+## Etapa 3 — Emulador próprio
+
+Projeto novo `Csharp.Editor.Terminal` (`App → Terminal → Core`, sem Avalonia; teste de arquitetura
+garante). Ainda sem `Porta.Pty`, que entra com a sessão na Etapa 4.
+
+- **Parser:** máquina de estados do VT500 sobre UTF-8 decodificado em fluxo (sequência partida entre
+  leituras, byte inválido vira `U+FFFD`); OSC até 4 KB; DCS, SOS, PM e APC consumidos e ignorados.
+- **Tela:** principal com histórico (buffer circular, 10 mil linhas por padrão, linhas reaproveitadas)
+  e alternativa sem histórico; linha marcada como quebrada automaticamente (base para o reflow e
+  para os links da E5).
+- **Comandos:** movimento e salvamento do cursor, ED/EL/ECH, ICH/DCH/IL/DL, SU/SD/IND/RI/DECSTBM,
+  tabulação, REP, SGR (16, 256 e truecolor, também com `:`), DECAWM com quebra pendente, DECCKM,
+  DECTCEM, DECOM, IRM, `?47/1047/1048/1049`, `?2004`, modos de mouse (só os flags), DEC Special
+  Graphics, título por OSC 0/2, respostas a DSR, DA e DA2, RIS e DECSTR.
+- **Caracteres largos e combinantes:** largura no estilo `wcwidth`; sobrescrever metade de um
+  caractere largo apaga a outra metade.
+- **Redimensionar sem reflow:** mais linhas puxa do histórico; menos linhas corta primeiro as vazias
+  abaixo do cursor.
+- **Teclado → bytes:** setas (normal/aplicação), modificadores no parâmetro do xterm, teclas de
+  edição, F1–F12, Ctrl+letra, Alt como ESC, colagem com bracketed paste (remove o terminador
+  embutido no texto colado).
+
+### Testes
+
+71 testes novos: sequências isoladas, teclado e cinco gravações reais capturadas por PTY no macOS
+(`zsh` com linha longa, `vim` abrindo e saindo, `less`, `top`, `dotnet build` com erro). Caminhos e
+nome da máquina foram trocados nas gravações. O bug do spike (quebra desligada depois da tela
+alternativa) tem teste próprio e também é coberto pela gravação do `vim`.
+
+Desempenho: 1,5 MB (`seq 1 200000`) processados em blocos de 4 KB ficam abaixo do limite de 500 ms
+do teste; medido em Release, só o emulador: 110–140 ms (o spike levou 200–255 ms com o emulador de
+terceiros, incluindo PTY e desenho).
+
+### Divergências
+
+- O `htop` não está instalado na máquina de testes; a gravação usa o `top` do macOS (também curses,
+  tela alternativa e região de rolagem), filtrado no processo do próprio shell.
+- Correção fora do terminal: o teste de modo do Markdown (Fase 1A) falhava às vezes porque a
+  gravação das configurações, disparada sem `await`, ainda escrevia quando o teste apagava a pasta.
+  `SettingsService.FlushAsync` espera as gravações pendentes e o teste chama antes de conferir.
