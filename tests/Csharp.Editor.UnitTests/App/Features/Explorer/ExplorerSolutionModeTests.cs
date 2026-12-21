@@ -74,6 +74,8 @@ public sealed class ExplorerSolutionModeTests : IDisposable
             ("Tool", FileTreeNodeKind.Project, 1),
         ]);
         viewModel.Nodes[0].IsExpanded.ShouldBeTrue();
+        viewModel.Nodes[0].Icon.ShouldBe(FileIcons.Solution);
+        viewModel.Nodes.Single(node => node.Name == "Tool").Icon.ShouldBe(FileIcons.Project);
         viewModel.Notice.ShouldBeNull();
     }
 
