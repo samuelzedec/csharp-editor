@@ -25,7 +25,7 @@ internal sealed class CompletionItemData(
 
     public CompletionEntry Entry { get; private set; } = entry;
 
-    public IImage? Image => null;
+    public IImage? Image => CompletionIcons.For(Entry.Kind);
 
     public string Text => Entry.EffectiveFilterText;
 
