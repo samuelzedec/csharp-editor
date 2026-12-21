@@ -78,10 +78,11 @@ internal sealed partial class EditorDocumentViewModel : ObservableObject
     /// <summary>Texto como está no disco (do abrir ou do último salvar).</summary>
     public string SavedText { get; private set; } = string.Empty;
 
-    public void MarkSaved()
+    /// <param name="savedText">O texto que foi gravado (lido antes da gravação, na UI thread).</param>
+    public void MarkSaved(string savedText)
     {
         Document.UndoStack.MarkAsOriginalFile();
-        SavedText = Document.Text;
+        SavedText = savedText;
     }
 
     private void OnChanging(object? sender, DocumentChangeEventArgs e)

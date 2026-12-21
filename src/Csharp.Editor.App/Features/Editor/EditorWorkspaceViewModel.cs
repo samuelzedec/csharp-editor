@@ -295,9 +295,10 @@ internal sealed partial class EditorWorkspaceViewModel : ObservableObject
             }
         }
 
+        var text = document.Document.Text;
         try
         {
-            await EditorFile.WriteAsync(document.FilePath, document.Document.Text, document.Encoding, CancellationToken.None);
+            await EditorFile.WriteAsync(document.FilePath, text, document.Encoding, CancellationToken.None);
         }
         catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
         {
@@ -306,7 +307,7 @@ internal sealed partial class EditorWorkspaceViewModel : ObservableObject
             return false;
         }
 
-        document.MarkSaved();
+        document.MarkSaved(text);
         if (document.LanguageId is not null)
             sync.Save(document.Uri);
 
