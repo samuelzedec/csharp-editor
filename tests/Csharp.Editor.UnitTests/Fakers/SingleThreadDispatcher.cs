@@ -25,7 +25,17 @@ internal sealed class SingleThreadDispatcher : IUiDispatcher, IDisposable
         _thread.Start();
     }
 
-    public void Post(Action action) => _queue.Add(action);
+    /// <summary>Depois do <see cref="Dispose"/>, descarta (continuações atrasadas de trabalho já cancelado).</summary>
+    public void Post(Action action)
+    {
+        try
+        {
+            _queue.Add(action);
+        }
+        catch (InvalidOperationException) when (_queue.IsAddingCompleted)
+        {
+        }
+    }
 
     /// <summary>Roda o corpo do teste na thread; os awaits voltam para ela.</summary>
     public Task RunAsync(Func<Task> body)
