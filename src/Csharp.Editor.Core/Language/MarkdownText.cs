@@ -10,11 +10,21 @@ public static class MarkdownText
     public static string ToPlainText(string markdown)
     {
         var builder = new StringBuilder(markdown.Length);
+        var inCode = false;
         foreach (var rawLine in markdown.ReplaceLineEndings("\n").Split('\n'))
         {
             var line = rawLine.TrimEnd();
-            if (line.StartsWith("```", StringComparison.Ordinal))
+            if (line.TrimStart().StartsWith("```", StringComparison.Ordinal))
+            {
+                inCode = !inCode;
                 continue;
+            }
+
+            if (inCode)
+            {
+                AppendLine(builder, line);
+                continue;
+            }
 
             if (IsHorizontalRule(line))
             {
