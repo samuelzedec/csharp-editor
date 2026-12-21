@@ -31,6 +31,14 @@
       <Grid ColumnDefinitions="Auto,*,Auto">
         <Menu Name="MenuBar" Grid.Column="0" Classes="TitleMenu" VerticalAlignment="Center" IsVisible="False" />
         <TextBlock Name="TitleText" Grid.Column="1" Classes="TitleText" Text="{Binding Title}" />
+        <Button Name="TitleSettings"
+                Grid.Column="2"
+                Classes="TitleBarButton"
+                Command="{Binding TitleBarSettings.Command, FallbackValue={x:Null}}"
+                ToolTip.Tip="{Binding TitleBarSettings.ToolTip, FallbackValue={x:Null}}"
+                IsVisible="{Binding TitleBarSettings, Converter={x:Static ObjectConverters.IsNotNull}}">
+          <Image Width="16" Height="16" Source="{Binding TitleBarSettings.Icon, Converter={x:Static explorer:FileIconConverter.Instance}, FallbackValue={x:Null}}" />
+        </Button>
       </Grid>
     </Border>
 

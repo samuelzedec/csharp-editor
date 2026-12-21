@@ -318,7 +318,7 @@ internal sealed partial class MainWindowViewModel : ObservableObject
         public void Execute(object? ignored) => inner.Execute(parameter);
     }
 
-    /// <summary>Botões da barra lateral: painéis em cima, configurações embaixo (estilo Rider).</summary>
+    /// <summary>Barra lateral: Explorer em cima; Problemas e Terminal embaixo (Fase 1C, E1).</summary>
     public System.Collections.ObjectModel.ObservableCollection<Layout.SideBarItem> SideBarTop { get; } = [];
 
     public System.Collections.ObjectModel.ObservableCollection<Layout.SideBarItem> SideBarBottom { get; } = [];
@@ -335,16 +335,20 @@ internal sealed partial class MainWindowViewModel : ObservableObject
 
         SideBarTop.Clear();
         SideBarTop.Add(Item(CommandIds.ViewToggleExplorer, "folder"));
-        SideBarTop.Add(Item(CommandIds.ViewToggleProblems, "tool-problems"));
-        SideBarTop.Add(Item(CommandIds.ViewToggleTerminal, "shell"));
         SideBarBottom.Clear();
-        SideBarBottom.Add(Item(CommandIds.SettingsOpen, "gear"));
+        SideBarBottom.Add(Item(CommandIds.ViewToggleProblems, "tool-problems"));
+        SideBarBottom.Add(Item(CommandIds.ViewToggleTerminal, "shell"));
+        TitleBarSettings = Item(CommandIds.SettingsOpen, "gear");
         SyncSideBar();
     }
 
+    /// <summary>Engrenagem no canto superior direito da barra de título.</summary>
+    [ObservableProperty]
+    public partial Layout.SideBarItem? TitleBarSettings { get; private set; }
+
     private void SyncSideBar()
     {
-        foreach (var item in SideBarTop)
+        foreach (var item in SideBarTop.Concat(SideBarBottom))
         {
             item.IsActive = item.CommandId switch
             {
@@ -533,7 +537,8 @@ internal sealed partial class MainWindowViewModel : ObservableObject
         }
     }
 
-    public string Title => SolutionName is null ? "Csharp.Editor" : $"{SolutionName} — Csharp.Editor";
+    /// <summary>Só o nome da solução ou pasta aberta (ex.: <c>Lup</c>); sem nada aberto, <c>Workspace</c>.</summary>
+    public string Title => SolutionName ?? "Workspace";
 
     /// <summary>Memória da UI com a solução aberta, depois de a carga assentar.</summary>
     private async Task SampleMemoryAsync()

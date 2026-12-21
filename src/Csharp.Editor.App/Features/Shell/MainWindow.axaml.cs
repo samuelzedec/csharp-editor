@@ -20,6 +20,8 @@ internal sealed partial class MainWindow : Window
     public MainWindow()
     {
         InitializeComponent();
+        if (!OperatingSystem.IsMacOS())
+            TitleSettings.Margin = new Thickness(0, 0, 138, 0); // à esquerda dos botões minimizar/maximizar/fechar
         TitleBar.PointerPressed += OnTitleBarPointerPressed;
         if (OperatingSystem.IsMacOS())
             TitleBar.Padding = new Thickness(78, 0, 12, 0);
