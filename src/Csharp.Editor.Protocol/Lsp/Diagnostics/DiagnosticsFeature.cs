@@ -32,6 +32,7 @@ public sealed partial class DiagnosticsFeature : ILanguageServerFeature, IAsyncD
     private static readonly HashSet<string> IgnoredIdentifiers = new(StringComparer.Ordinal) { "enc", "HotReloadDiagnostics", "XamlDiagnostics" };
 
     private const string PushSource = "$push";
+    private const string RestoreSource = "$restore";
     private const string WorkspaceSource = "$workspace";
     private static readonly TimeSpan WorkspaceRetryDelay = TimeSpan.FromSeconds(2);
 
@@ -103,6 +104,29 @@ public sealed partial class DiagnosticsFeature : ILanguageServerFeature, IAsyncD
             }
 
             LogProviderRegistered(_logger, identifier, workspace);
+        }
+    }
+
+    /// <summary>
+    /// Linha de log do servidor: erros de restore (<c>NU*</c>) só chegam assim e viram diagnostics do
+    /// projeto; um "Restored" posterior limpa os do mesmo projeto.
+    /// </summary>
+    public void OnServerLog(string message)
+    {
+        switch (RestoreLogParser.Parse(message))
+        {
+            case RestoreLogEntry.Problem problem:
+                IReadOnlyList<EditorDiagnostic> current;
+                lock (_gate)
+                    current = _bySource.TryGetValue(problem.Project, out var sources) && sources.TryGetValue(RestoreSource, out var list) ? list : [];
+
+                if (!current.Contains(problem.Diagnostic))
+                    Store(problem.Project, RestoreSource, [.. current, problem.Diagnostic]);
+                break;
+
+            case RestoreLogEntry.Restored restored:
+                Store(restored.Project, RestoreSource, []);
+                break;
         }
     }
 

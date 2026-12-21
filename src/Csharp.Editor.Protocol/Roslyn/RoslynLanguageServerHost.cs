@@ -154,7 +154,11 @@ public sealed class RoslynLanguageServerHost(
         connection.AddNotificationHandler(LspMethods.LogMessage, LspJsonContext.Default.LogMessageParams, (parameters, _) =>
         {
             if (parameters is not null)
+            {
                 RoslynLog.ServerLog(_logger, parameters.Message);
+                foreach (var feature in _features.OfType<Lsp.Diagnostics.DiagnosticsFeature>())
+                    feature.OnServerLog(parameters.Message);
+            }
             return ValueTask.CompletedTask;
         });
 
