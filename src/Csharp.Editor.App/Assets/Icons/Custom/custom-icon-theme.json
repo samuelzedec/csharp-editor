@@ -24,6 +24,9 @@
     },
     "net-project": {
       "iconPath": "./files/net-project.svg"
+    },
+    "net-csproj": {
+      "iconPath": "./files/net-csproj.svg"
     }
   },
   "folderExpanded": "folder-open",
@@ -63,7 +66,8 @@
     "globalconfig": "editorconfig",
     "log": "text",
     "binlog": "text",
-    "cache": "ignore"
+    "cache": "ignore",
+    "csproj": "net-csproj"
   },
   "folderNames": {
     "samples": "folder-yellow-code",

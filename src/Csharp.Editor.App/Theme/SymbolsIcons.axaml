@@ -2864,6 +2864,19 @@
       </DrawingGroup>
     </DrawingImage.Drawing>
   </DrawingImage>
+  <DrawingImage x:Key="FileIcon.net-csproj" Viewbox="0,0,24,24">
+    <DrawingImage.Drawing>
+      <DrawingGroup ClipGeometry="M0,0 H24 V24 H0 Z">
+        <GeometryDrawing Brush="Transparent"><GeometryDrawing.Geometry><RectangleGeometry Rect="0,0,24,24" /></GeometryDrawing.Geometry></GeometryDrawing>
+        <GeometryDrawing Brush="#64748B"><GeometryDrawing.Geometry><StreamGeometry>F0 M7 3C5.34315 3 4 4.34315 4 6V18C4 19.6569 5.34315 21 7 21H11V19H7C6.44772 19 6 18.5523 6 18V6C6 5.44772 6.44772 5 7 5H17C17.5523 5 18 5.44772 18 6V10H20V6C20 4.34315 18.6569 3 17 3H7Z</StreamGeometry></GeometryDrawing.Geometry></GeometryDrawing>
+        <GeometryDrawing><GeometryDrawing.Geometry><StreamGeometry>F1 M8.5 8.5H15.5</StreamGeometry></GeometryDrawing.Geometry><GeometryDrawing.Pen><Pen Brush="#64748B" Thickness="1.5" LineCap="Round" LineJoin="Miter"></Pen></GeometryDrawing.Pen></GeometryDrawing>
+        <GeometryDrawing><GeometryDrawing.Geometry><StreamGeometry>F1 M16.25 12L15.25 21</StreamGeometry></GeometryDrawing.Geometry><GeometryDrawing.Pen><Pen Brush="#14B8A6" Thickness="1.5" LineCap="Round" LineJoin="Miter"></Pen></GeometryDrawing.Pen></GeometryDrawing>
+        <GeometryDrawing><GeometryDrawing.Geometry><StreamGeometry>F1 M20.25 12L19.25 21</StreamGeometry></GeometryDrawing.Geometry><GeometryDrawing.Pen><Pen Brush="#14B8A6" Thickness="1.5" LineCap="Round" LineJoin="Miter"></Pen></GeometryDrawing.Pen></GeometryDrawing>
+        <GeometryDrawing><GeometryDrawing.Geometry><StreamGeometry>F1 M13.5 14.75H22</StreamGeometry></GeometryDrawing.Geometry><GeometryDrawing.Pen><Pen Brush="#14B8A6" Thickness="1.5" LineCap="Round" LineJoin="Miter"></Pen></GeometryDrawing.Pen></GeometryDrawing>
+        <GeometryDrawing><GeometryDrawing.Geometry><StreamGeometry>F1 M13 18.25H21.5</StreamGeometry></GeometryDrawing.Geometry><GeometryDrawing.Pen><Pen Brush="#14B8A6" Thickness="1.5" LineCap="Round" LineJoin="Miter"></Pen></GeometryDrawing.Pen></GeometryDrawing>
+      </DrawingGroup>
+    </DrawingImage.Drawing>
+  </DrawingImage>
   <DrawingImage x:Key="FileIcon.net-key" Viewbox="0,0,24,24">
     <DrawingImage.Drawing>
       <DrawingGroup ClipGeometry="M0,0 H24 V24 H0 Z">

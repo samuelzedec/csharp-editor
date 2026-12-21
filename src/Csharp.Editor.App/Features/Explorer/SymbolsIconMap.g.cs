@@ -888,7 +888,7 @@ internal static class SymbolsIconMap
         ["cs.uid"] = "link",
         ["csh"] = "shell",
         ["cshtml"] = "razor",
-        ["csproj"] = "visual-studio",
+        ["csproj"] = "net-csproj",
         ["css"] = "brackets-purple",
         ["csv"] = "csv",
         ["csx"] = "csharp",
