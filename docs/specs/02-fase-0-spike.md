@@ -145,7 +145,8 @@ ADRs que valem para esta fase: 0001, 0002, 0003, 0004, 0005, 0008, 0009.
   - lista de soluções recentes (nome, caminho, data da última abertura), mais recente no topo;
   - busca por nome enquanto digita; `Enter` ou clique abre; ação para remover da lista;
   - caminho que não existe mais aparece esmaecido, com opção de remover;
-  - botões "Abrir solução…" e "Abrir pasta…";
+  - botões "Abrir solução…", "Abrir pasta…" e "Abrir terminal";
+  - em cada item recente, ação "Abrir no terminal" (na pasta da solução);
   - fechar a solução volta para a tela inicial.
   Recentes salvos em `recent.json` no diretório de dados do usuário
   (`Environment.SpecialFolder.ApplicationData`/`Csharp.Editor/`), com `System.Text.Json`
@@ -183,9 +184,19 @@ ADRs que valem para esta fase: 0001, 0002, 0003, 0004, 0005, 0008, 0009.
   | Fonte | Família da fonte de código | JetBrains Mono → Cascadia Code → monospace |
   | Fonte | Tamanho da fonte | 13 |
   | Fonte | Ligaduras | Sim |
+  | Terminal | App de terminal externo | Padrão do sistema |
 
   Campo sobrescrito por `.editorconfig` no arquivo atual mostra o aviso
   "Definido pelo .editorconfig". Sem busca, sem configurações por solução e sem schema nesta fase.
+- **Abrir terminal externo.** Comando `terminal.openExternal` que abre o terminal do sistema na
+  pasta certa: na tela inicial, a pasta do item selecionado (ou a pasta do usuário); com solução
+  aberta, a pasta da solução; no explorer, ação de contexto "Abrir no terminal" na pasta clicada.
+  Atalho padrão `Mod+Alt+T`. Por sistema:
+  - macOS: `open -a <app> <pasta>` (padrão `Terminal`; aceita iTerm, Warp, Ghostty etc.);
+  - Windows: Windows Terminal (`wt -d <pasta>`), com fallback para `cmd`/PowerShell;
+  - Linux: `x-terminal-emulator`, com fallback para `gnome-terminal --working-directory`/`konsole --workdir`.
+  O app de terminal é configurável no painel. Terminal **integrado** dentro da IDE continua na
+  Fase 1 (ver backlog).
 - **Registro de comandos (ADR-0009).** Toda ação é um comando com id estável
   (`solution.open`, `editor.goToDefinition`, `editor.triggerCompletion`, `editor.closeTab`,
   `view.toggleWhitespace`), título em pt-br e atalho vindo de um keymap padrão **estilo Rider** em
@@ -214,6 +225,8 @@ ADRs que valem para esta fase: 0001, 0002, 0003, 0004, 0005, 0008, 0009.
 - [ ] Sem argumento, a IDE abre na tela inicial; abrir uma solução a coloca no topo dos recentes,
       que persistem entre execuções.
 - [ ] Paleta do tema de código aprovada pelo usuário a partir de uma captura de tela.
+- [ ] "Abrir no terminal" abre o terminal configurado na pasta correta, a partir da tela inicial,
+      da solução aberta e do explorer.
 - [ ] Pontos de espaço alternáveis por comando, com o modo persistido entre execuções.
 - [ ] `Tab` insere 4 espaços por padrão; trocar para tabs no painel vale na hora e persiste.
 - [ ] Num arquivo da `SampleSolution` com `.editorconfig` definindo `indent_size = 2`, a indentação
@@ -240,7 +253,7 @@ ADRs que valem para esta fase: 0001, 0002, 0003, 0004, 0005, 0008, 0009.
 
 ## Fora de escopo
 
-Debugger, testes integrados na UI, terminal, conexões SSH, git, build/run pela UI, rename, code
+Debugger, testes integrados na UI, terminal integrado, conexões SSH, git, build/run pela UI, rename, code
 actions, format, semantic tokens, find usages, NuGet, decompilação, engine próprio, Tree-sitter,
 renderer Skia próprio, temas claros, configurações por solução e busca no painel de configurações,
 editor de atalhos, presets e importação
@@ -268,7 +281,8 @@ Cada etapa termina com build sem warnings, testes verdes e commit.
    "abre `SampleSolution` e recebe fim de carga".
 6. **Shell:** layout, explorer com modos Solução e Sistema de arquivos, ícones Symbols, status bar,
    abrir solução.
-7. **Comandos e tela inicial:** registro de comandos, keymap padrão, recentes persistidos.
+7. **Comandos e tela inicial:** registro de comandos, keymap padrão, recentes persistidos,
+   abrir terminal externo.
 8. **Editor:** AvaloniaEdit + TextMate, abas, sincronização de documentos.
 9. **Tema, indentação e configurações:** paleta própria (aprovação por captura), pontos de espaço,
    Tab com espaços, `.editorconfig`, painel de configurações básicas.

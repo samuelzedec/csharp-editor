@@ -5,6 +5,8 @@ vira spec detalhada quando a fase chegar.
 
 ## Terminal integrado — Fase 1
 
+A Fase 0 só abre o terminal externo do sistema na pasta certa. Na Fase 1:
+
 - Abas e divisões, shell padrão do sistema, diretório inicial na raiz da solução.
 - Caminhos de arquivo e erros de build (`Arquivo.cs(12,5)`) clicáveis, abrindo no editor.
 - PTY nativo: `forkpty` no macOS/Linux, ConPTY no Windows. Avaliar bibliotecas MIT existentes antes
