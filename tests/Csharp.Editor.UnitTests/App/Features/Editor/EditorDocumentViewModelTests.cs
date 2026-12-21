@@ -61,7 +61,7 @@ public sealed class EditorDocumentViewModelTests
         document.Document.UndoStack.Undo();
         var dirtyAfterUndo = document.IsDirty;
         document.Document.Insert(0, "x");
-        document.MarkSaved();
+        document.MarkSaved(document.Document.Text);
 
         // Assert
         dirtyAfterEdit.ShouldBeTrue();
