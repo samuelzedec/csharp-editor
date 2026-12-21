@@ -1,0 +1,36 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:problems="using:Csharp.Editor.App.Features.Problems"
+             x:Class="Csharp.Editor.App.Features.Problems.ProblemsView"
+             x:DataType="problems:ProblemsViewModel"
+             x:CompileBindings="True">
+  <DockPanel>
+    <TextBlock DockPanel.Dock="Top" Classes="PanelHeader" Text="{Binding Header}" />
+    <ListBox Name="List"
+             Classes="ProblemsList"
+             ItemsSource="{Binding Items}"
+             SelectedItem="{Binding SelectedItem}">
+      <ListBox.ItemsPanel>
+        <ItemsPanelTemplate>
+          <VirtualizingStackPanel />
+        </ItemsPanelTemplate>
+      </ListBox.ItemsPanel>
+      <ListBox.ItemTemplate>
+        <DataTemplate x:DataType="problems:ProblemItem">
+          <StackPanel Orientation="Horizontal" Spacing="10">
+            <TextBlock Classes="SeverityGlyph"
+                       Classes.Error="{Binding IsError}"
+                       Classes.Warning="{Binding IsWarning}"
+                       Text="{Binding SeverityGlyph}" />
+            <TextBlock Classes="Muted" Text="{Binding Code}" MinWidth="64" />
+            <TextBlock Text="{Binding Message}" />
+            <TextBlock Classes="Muted">
+              <Run Text="{Binding RelativePath}" />
+              <Run Text="(" /><Run Text="{Binding Line}" /><Run Text=":" /><Run Text="{Binding Column}" /><Run Text=")" />
+            </TextBlock>
+          </StackPanel>
+        </DataTemplate>
+      </ListBox.ItemTemplate>
+    </ListBox>
+  </DockPanel>
+</UserControl>

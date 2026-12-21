@@ -1,0 +1,24 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:status="using:Csharp.Editor.App.Features.StatusBar"
+             x:Class="Csharp.Editor.App.Features.StatusBar.StatusBarView"
+             x:DataType="status:StatusBarViewModel"
+             x:CompileBindings="True">
+  <Border Classes="StatusBar">
+    <DockPanel LastChildFill="False">
+      <StackPanel DockPanel.Dock="Left" Orientation="Horizontal" Spacing="12">
+        <TextBlock Classes="StatusItem"
+                   Classes.Error="{Binding IsError}"
+                   Classes.Busy="{Binding IsBusy}"
+                   Text="{Binding StatusText}" />
+        <TextBlock Classes="StatusItem Muted" Text="{Binding ProgressText}" />
+      </StackPanel>
+      <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" Spacing="16">
+        <TextBlock Classes="StatusItem" Text="{Binding ErrorCount, StringFormat='Erros: {0}'}" />
+        <TextBlock Classes="StatusItem" Text="{Binding WarningCount, StringFormat='Avisos: {0}'}" />
+        <TextBlock Classes="StatusItem" Text="{Binding IndentationText}" />
+        <TextBlock Classes="StatusItem" Text="{Binding CaretText}" />
+      </StackPanel>
+    </DockPanel>
+  </Border>
+</UserControl>

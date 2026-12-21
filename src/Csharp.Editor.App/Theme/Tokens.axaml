@@ -1,0 +1,38 @@
+<ResourceDictionary xmlns="https://github.com/avaloniaui"
+                    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+  <!-- Tokens da identidade visual (tema escuro). Estilos referenciam estes tokens, nunca cores soltas. -->
+  <Color x:Key="Color.Background.Window">#FF17181B</Color>
+  <Color x:Key="Color.Background.Panel">#FF1C1D21</Color>
+  <Color x:Key="Color.Background.Editor">#FF191A1D</Color>
+  <Color x:Key="Color.Background.TitleBar">#FF141518</Color>
+  <Color x:Key="Color.Background.StatusBar">#FF141518</Color>
+  <Color x:Key="Color.Background.Hover">#FF26282D</Color>
+  <Color x:Key="Color.Background.Selection">#FF2B3A55</Color>
+  <Color x:Key="Color.Border">#FF2A2C31</Color>
+  <Color x:Key="Color.Foreground">#FFD4D6DB</Color>
+  <Color x:Key="Color.Foreground.Muted">#FF8A8F98</Color>
+  <Color x:Key="Color.Accent">#FF6EA6F7</Color>
+  <Color x:Key="Color.Error">#FFE5666A</Color>
+  <Color x:Key="Color.Warning">#FFD9B36C</Color>
+  <Color x:Key="Color.Info">#FF6EA6F7</Color>
+
+  <SolidColorBrush x:Key="Editor.Background.Window" Color="{StaticResource Color.Background.Window}" />
+  <SolidColorBrush x:Key="Editor.Background.Panel" Color="{StaticResource Color.Background.Panel}" />
+  <SolidColorBrush x:Key="Editor.Background.Editor" Color="{StaticResource Color.Background.Editor}" />
+  <SolidColorBrush x:Key="Editor.Background.TitleBar" Color="{StaticResource Color.Background.TitleBar}" />
+  <SolidColorBrush x:Key="Editor.Background.StatusBar" Color="{StaticResource Color.Background.StatusBar}" />
+  <SolidColorBrush x:Key="Editor.Background.Hover" Color="{StaticResource Color.Background.Hover}" />
+  <SolidColorBrush x:Key="Editor.Background.Selection" Color="{StaticResource Color.Background.Selection}" />
+  <SolidColorBrush x:Key="Editor.Border" Color="{StaticResource Color.Border}" />
+  <SolidColorBrush x:Key="Editor.Foreground" Color="{StaticResource Color.Foreground}" />
+  <SolidColorBrush x:Key="Editor.Foreground.Muted" Color="{StaticResource Color.Foreground.Muted}" />
+  <SolidColorBrush x:Key="Editor.Accent" Color="{StaticResource Color.Accent}" />
+  <SolidColorBrush x:Key="Editor.Error" Color="{StaticResource Color.Error}" />
+  <SolidColorBrush x:Key="Editor.Warning" Color="{StaticResource Color.Warning}" />
+
+  <FontFamily x:Key="Font.Ui">fonts:Inter#Inter, $Default</FontFamily>
+  <FontFamily x:Key="Font.Code">JetBrains Mono, Cascadia Code, Menlo, Consolas, DejaVu Sans Mono, monospace</FontFamily>
+  <x:Double x:Key="Font.Size.Ui">13</x:Double>
+  <x:Double x:Key="Font.Size.Small">12</x:Double>
+  <CornerRadius x:Key="Radius.Small">4</CornerRadius>
+</ResourceDictionary>

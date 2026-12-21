@@ -1,0 +1,54 @@
+using CommunityToolkit.Mvvm.ComponentModel;
+using Csharp.Editor.Core.Diagnostics;
+using Csharp.Editor.Core.Text;
+using Csharp.Editor.Core.Workspace;
+
+namespace Csharp.Editor.App.Features.StatusBar;
+
+internal sealed partial class StatusBarViewModel : ObservableObject
+{
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(StatusText), nameof(IsError), nameof(IsBusy))]
+    public partial ServerStatus Status { get; set; }
+
+    [ObservableProperty]
+    public partial string? ProgressText { get; set; }
+
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(CaretText))]
+    public partial TextPosition? Caret { get; set; }
+
+    [ObservableProperty]
+    public partial int ErrorCount { get; set; }
+
+    [ObservableProperty]
+    public partial int WarningCount { get; set; }
+
+    [ObservableProperty]
+    public partial string? IndentationText { get; set; }
+
+    public string StatusText => Status switch
+    {
+        ServerStatus.Starting => "Iniciando",
+        ServerStatus.LoadingProjects => "Carregando projetos",
+        ServerStatus.Ready => "Pronto",
+        ServerStatus.Error => "Erro",
+        _ => "Parado",
+    };
+
+    public bool IsError => Status == ServerStatus.Error;
+
+    public bool IsBusy => Status is ServerStatus.Starting or ServerStatus.LoadingProjects;
+
+    public string CaretText => Caret is { } caret ? $"{caret.Line + 1}:{caret.Character + 1}" : string.Empty;
+
+    public void ApplyProgress(IReadOnlyList<ServerProgress> progress) =>
+        ProgressText = progress.Count == 0
+            ? null
+            : progress[^1] is { } last && last.Message is { Length: > 0 } message && message != last.Title
+                ? $"{last.Title}: {message}"
+                : progress[^1].Title;
+
+    public void ApplyDiagnostics(DiagnosticSummary summary) =>
+        (ErrorCount, WarningCount) = (summary.Errors, summary.Warnings);
+}

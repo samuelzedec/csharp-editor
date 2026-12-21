@@ -1,0 +1,33 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:explorer="using:Csharp.Editor.App.Features.Explorer"
+             x:Class="Csharp.Editor.App.Features.Explorer.ExplorerView"
+             x:DataType="explorer:ExplorerViewModel"
+             x:CompileBindings="True">
+  <DockPanel>
+    <TextBlock DockPanel.Dock="Top"
+               Classes="PanelHeader"
+               Text="{Binding RootName}" />
+    <ListBox Name="Tree"
+             Classes="ExplorerTree"
+             ItemsSource="{Binding Nodes}"
+             SelectedItem="{Binding SelectedNode}"
+             ScrollViewer.HorizontalScrollBarVisibility="Disabled">
+      <ListBox.ItemsPanel>
+        <ItemsPanelTemplate>
+          <VirtualizingStackPanel />
+        </ItemsPanelTemplate>
+      </ListBox.ItemsPanel>
+      <ListBox.ItemTemplate>
+        <DataTemplate x:DataType="explorer:FileTreeNode">
+          <StackPanel Orientation="Horizontal" Spacing="4" Background="Transparent">
+            <Border Width="{Binding IndentWidth}" />
+            <TextBlock Classes="TreeGlyph" Text="{Binding Glyph}" Width="12" />
+            <Image Width="16" Height="16" Source="{Binding Icon, Converter={x:Static explorer:FileIconConverter.Instance}}" />
+            <TextBlock Text="{Binding Name}" Classes.Directory="{Binding IsDirectory}" />
+          </StackPanel>
+        </DataTemplate>
+      </ListBox.ItemTemplate>
+    </ListBox>
+  </DockPanel>
+</UserControl>

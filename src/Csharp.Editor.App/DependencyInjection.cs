@@ -1,0 +1,39 @@
+using Csharp.Editor.App.Features.Explorer;
+using Csharp.Editor.App.Features.Problems;
+using Csharp.Editor.App.Features.Shell;
+using Csharp.Editor.App.Features.StatusBar;
+using Csharp.Editor.App.Infrastructure;
+using Csharp.Editor.App.Infrastructure.Logging;
+using Csharp.Editor.Protocol;
+using Csharp.Editor.Protocol.Roslyn;
+using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Logging;
+
+namespace Csharp.Editor.App;
+
+internal static class DependencyInjection
+{
+    extension(IServiceCollection services)
+    {
+        public IServiceCollection ConfigureAppLayer(AppPaths paths)
+        {
+            services.AddLogging(logging => logging
+                .SetMinimumLevel(LogLevel.Debug)
+                .AddProvider(new FileLoggerProvider(Path.Combine(paths.LogsDirectory, "app.log"), LogLevel.Information)));
+
+            services.ConfigureProtocolLayer(new RoslynServerOptions { LogsDirectory = paths.LogsDirectory });
+
+            services.AddSingleton(paths);
+            services.AddSingleton<IUiDispatcher, AvaloniaUiDispatcher>();
+            services.AddSingleton<StorageDialogService>();
+            services.AddSingleton<IDialogService>(provider => provider.GetRequiredService<StorageDialogService>());
+
+            services.AddSingleton<ExplorerViewModel>();
+            services.AddSingleton<ProblemsViewModel>();
+            services.AddSingleton<StatusBarViewModel>();
+            services.AddSingleton<MainWindowViewModel>();
+            services.AddSingleton<MainWindow>();
+            return services;
+        }
+    }
+}

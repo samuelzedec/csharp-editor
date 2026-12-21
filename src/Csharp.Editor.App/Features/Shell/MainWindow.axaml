@@ -1,10 +1,61 @@
 <Window xmlns="https://github.com/avaloniaui"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
-        xmlns:app="using:Csharp.Editor.App"
-        x:Class="Csharp.Editor.App.MainWindow"
-        x:DataType="app:MainWindow"
+        xmlns:shell="using:Csharp.Editor.App.Features.Shell"
+        xmlns:explorer="using:Csharp.Editor.App.Features.Explorer"
+        xmlns:problems="using:Csharp.Editor.App.Features.Problems"
+        xmlns:status="using:Csharp.Editor.App.Features.StatusBar"
+        x:Class="Csharp.Editor.App.Features.Shell.MainWindow"
+        x:DataType="shell:MainWindowViewModel"
         x:CompileBindings="True"
-        Title="Csharp.Editor"
-        Width="1280"
-        Height="800"
-        WindowStartupLocation="CenterScreen" />
+        Title="{Binding Title}"
+        Width="1400"
+        Height="880"
+        MinWidth="800"
+        MinHeight="500"
+        WindowStartupLocation="CenterScreen"
+        ExtendClientAreaToDecorationsHint="True"
+        ExtendClientAreaTitleBarHeightHint="36"
+        Background="{DynamicResource Editor.Background.Window}">
+  <Grid RowDefinitions="36,*,Auto">
+    <Border Name="TitleBar" Grid.Row="0" Classes="TitleBar">
+      <Grid ColumnDefinitions="Auto,*,Auto">
+        <TextBlock Name="TitleText" Grid.Column="1" Classes="TitleText" Text="{Binding Title}" />
+      </Grid>
+    </Border>
+
+    <ContentControl Grid.Row="1" Name="Body">
+      <Panel>
+        <Grid IsVisible="{Binding IsSolutionOpen}" ColumnDefinitions="280,4,*">
+          <Border Grid.Column="0" Classes="SidePanel">
+            <explorer:ExplorerView DataContext="{Binding Explorer}" />
+          </Border>
+          <GridSplitter Grid.Column="1" Classes="Splitter" ResizeDirection="Columns" />
+          <Grid Grid.Column="2" RowDefinitions="*,4,200">
+            <ContentControl Grid.Row="0" Name="EditorHost">
+              <TextBlock Classes="EmptyHint" Text="Abra um arquivo no explorer" />
+            </ContentControl>
+            <GridSplitter Grid.Row="1" Classes="Splitter" ResizeDirection="Rows" />
+            <Border Grid.Row="2" Classes="BottomPanel">
+              <problems:ProblemsView DataContext="{Binding Problems}" />
+            </Border>
+          </Grid>
+        </Grid>
+
+        <StackPanel Name="EmptyState"
+                    IsVisible="{Binding !IsSolutionOpen}"
+                    HorizontalAlignment="Center"
+                    VerticalAlignment="Center"
+                    Spacing="12">
+          <TextBlock Classes="EmptyTitle" Text="Nenhuma solução aberta" />
+          <StackPanel Orientation="Horizontal" Spacing="8" HorizontalAlignment="Center">
+            <Button Classes="Primary" Content="Abrir solução…" Command="{Binding OpenSolutionDialogCommand}" />
+            <Button Content="Abrir pasta…" Command="{Binding OpenFolderDialogCommand}" />
+          </StackPanel>
+          <TextBlock Classes="ErrorText" Text="{Binding Notification}" IsVisible="{Binding Notification, Converter={x:Static ObjectConverters.IsNotNull}}" />
+        </StackPanel>
+      </Panel>
+    </ContentControl>
+
+    <status:StatusBarView Grid.Row="2" DataContext="{Binding StatusBar}" />
+  </Grid>
+</Window>

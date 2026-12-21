@@ -1,0 +1,99 @@
+<Styles xmlns="https://github.com/avaloniaui"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+  <Style Selector="Window">
+    <Setter Property="FontFamily" Value="{StaticResource Font.Ui}" />
+    <Setter Property="FontSize" Value="{StaticResource Font.Size.Ui}" />
+    <Setter Property="Foreground" Value="{DynamicResource Editor.Foreground}" />
+  </Style>
+
+  <Style Selector="Border.TitleBar">
+    <Setter Property="Background" Value="{DynamicResource Editor.Background.TitleBar}" />
+    <Setter Property="BorderBrush" Value="{DynamicResource Editor.Border}" />
+    <Setter Property="BorderThickness" Value="0,0,0,1" />
+    <Setter Property="Padding" Value="12,0" />
+  </Style>
+  <Style Selector="TextBlock.TitleText">
+    <Setter Property="HorizontalAlignment" Value="Center" />
+    <Setter Property="VerticalAlignment" Value="Center" />
+    <Setter Property="Foreground" Value="{DynamicResource Editor.Foreground.Muted}" />
+    <Setter Property="IsHitTestVisible" Value="False" />
+  </Style>
+
+  <Style Selector="Border.SidePanel, Border.BottomPanel">
+    <Setter Property="Background" Value="{DynamicResource Editor.Background.Panel}" />
+  </Style>
+  <Style Selector="Border.BottomPanel">
+    <Setter Property="BorderBrush" Value="{DynamicResource Editor.Border}" />
+    <Setter Property="BorderThickness" Value="0,1,0,0" />
+  </Style>
+  <Style Selector="GridSplitter.Splitter">
+    <Setter Property="Background" Value="{DynamicResource Editor.Border}" />
+    <Setter Property="MinWidth" Value="1" />
+    <Setter Property="MinHeight" Value="1" />
+  </Style>
+
+  <Style Selector="TextBlock.PanelHeader">
+    <Setter Property="Margin" Value="12,8,12,6" />
+    <Setter Property="FontSize" Value="{StaticResource Font.Size.Small}" />
+    <Setter Property="FontWeight" Value="SemiBold" />
+    <Setter Property="Foreground" Value="{DynamicResource Editor.Foreground.Muted}" />
+  </Style>
+
+  <Style Selector="ListBox.ExplorerTree, ListBox.ProblemsList">
+    <Setter Property="Background" Value="Transparent" />
+  </Style>
+  <Style Selector="ListBox.ExplorerTree ListBoxItem, ListBox.ProblemsList ListBoxItem">
+    <Setter Property="Padding" Value="10,2" />
+    <Setter Property="MinHeight" Value="22" />
+    <Setter Property="FontSize" Value="{StaticResource Font.Size.Ui}" />
+  </Style>
+  <Style Selector="TextBlock.TreeGlyph">
+    <Setter Property="Foreground" Value="{DynamicResource Editor.Foreground.Muted}" />
+  </Style>
+  <Style Selector="TextBlock.Directory">
+    <Setter Property="FontWeight" Value="Medium" />
+  </Style>
+
+  <Style Selector="TextBlock.Muted">
+    <Setter Property="Foreground" Value="{DynamicResource Editor.Foreground.Muted}" />
+  </Style>
+  <Style Selector="TextBlock.SeverityGlyph.Error">
+    <Setter Property="Foreground" Value="{DynamicResource Editor.Error}" />
+  </Style>
+  <Style Selector="TextBlock.SeverityGlyph.Warning">
+    <Setter Property="Foreground" Value="{DynamicResource Editor.Warning}" />
+  </Style>
+
+  <Style Selector="Border.StatusBar">
+    <Setter Property="Background" Value="{DynamicResource Editor.Background.StatusBar}" />
+    <Setter Property="BorderBrush" Value="{DynamicResource Editor.Border}" />
+    <Setter Property="BorderThickness" Value="0,1,0,0" />
+    <Setter Property="Padding" Value="12,3" />
+  </Style>
+  <Style Selector="TextBlock.StatusItem">
+    <Setter Property="FontSize" Value="{StaticResource Font.Size.Small}" />
+    <Setter Property="VerticalAlignment" Value="Center" />
+  </Style>
+  <Style Selector="TextBlock.StatusItem.Error">
+    <Setter Property="Foreground" Value="{DynamicResource Editor.Error}" />
+  </Style>
+  <Style Selector="TextBlock.StatusItem.Busy">
+    <Setter Property="Foreground" Value="{DynamicResource Editor.Accent}" />
+  </Style>
+
+  <Style Selector="TextBlock.EmptyTitle">
+    <Setter Property="FontSize" Value="18" />
+    <Setter Property="HorizontalAlignment" Value="Center" />
+  </Style>
+  <Style Selector="TextBlock.EmptyHint">
+    <Setter Property="HorizontalAlignment" Value="Center" />
+    <Setter Property="VerticalAlignment" Value="Center" />
+    <Setter Property="Foreground" Value="{DynamicResource Editor.Foreground.Muted}" />
+  </Style>
+  <Style Selector="TextBlock.ErrorText">
+    <Setter Property="Foreground" Value="{DynamicResource Editor.Error}" />
+    <Setter Property="TextWrapping" Value="Wrap" />
+    <Setter Property="MaxWidth" Value="520" />
+    <Setter Property="HorizontalAlignment" Value="Center" />
+  </Style>
+</Styles>
