@@ -27,6 +27,8 @@ internal readonly record struct KeyResolution(string? CommandId, bool IsPending)
 /// <summary>
 /// Keymap efetivo (ADR-0009): atalho (com acordes) → id de comando, por contexto de foco.
 /// Atalho do contexto atual vence o atalho global. Nesta fase só o preset padrão, sem sobrescritas.
+/// No terminal, <c>Ctrl+tecla</c> sem Shift é do programa (Ctrl+C, Ctrl+W, Ctrl+R…): atalhos
+/// globais assim não valem ali, só os declarados para o contexto do terminal.
 /// </summary>
 internal sealed class Keymap
 {
@@ -89,6 +91,7 @@ internal sealed class Keymap
         _pending.Add(stroke);
         var candidates = _bindings
             .Where(binding => (binding.Context is null || binding.Context == context) && StartsWith(binding.Strokes, _pending) && isAvailable(binding.CommandId))
+            .Where(binding => !(binding.Context is null && context == CommandContexts.Terminal && IsProgramControlKey(binding.Strokes[0])))
             .ToList();
 
         var exact = candidates
@@ -126,6 +129,9 @@ internal sealed class Keymap
 
         return true;
     }
+
+    private static bool IsProgramControlKey(KeyStroke stroke) =>
+        stroke.Modifiers.HasFlag(KeyModifiers.Control) && !stroke.Modifiers.HasFlag(KeyModifiers.Shift) && !stroke.Modifiers.HasFlag(KeyModifiers.Meta);
 
     private static bool IsModifierOnly(Key key) => key is Key.LeftCtrl or Key.RightCtrl or Key.LeftAlt or Key.RightAlt
         or Key.LeftShift or Key.RightShift or Key.LWin or Key.RWin;

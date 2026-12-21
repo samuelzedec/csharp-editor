@@ -33,6 +33,7 @@ internal static class MainMenu
     {
         [CommandIds.WelcomeRemoveRecent] = "botão de remover em cada recente da tela inicial",
         [CommandIds.MarkdownSetMode] = "botões Editor, Dividido e Pré-visualização no canto da aba Markdown",
+        [CommandIds.TerminalRestart] = "botão Reiniciar no aviso de shell encerrado do painel de terminal",
     };
 
     public static IReadOnlyList<MenuGroup> Build(bool isMacOS)
