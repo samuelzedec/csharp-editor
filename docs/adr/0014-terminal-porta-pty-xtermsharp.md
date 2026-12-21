@@ -1,41 +1,39 @@
-# ADR-0014 — Terminal integrado com Porta.Pty e XtermSharp.Net.Avalonia
+# ADR-0014 — Terminal integrado: PTY com Porta.Pty, emulador e renderização próprios
 
-- **Status:** Proposta
+- **Status:** Aceita
 - **Data:** 2026-12-21
 
 ## Contexto
 A Fase 1C pede um terminal integrado (PTY nativo, emulação VT/xterm, abas e divisões) que funcione
-no binário NativeAOT e não trave a UI. O spike da Etapa 2 testou as duas bibliotecas MIT do
-levantamento numa app Avalonia 12 publicada em NativeAOT (resultados em
-`docs/reports/fase-1c.md`). O PTY e a renderização passaram; o motor de emulação tem um bug que
-desliga a quebra de linha depois de qualquer programa que use a tela alternativa (`vim`, `less`).
+no binário NativeAOT e não trave a UI. O spike da Etapa 2 (`docs/reports/fase-1c.md`) testou
+`Porta.Pty` e `XtermSharp.Net.Avalonia` numa app Avalonia 12 publicada em NativeAOT. O PTY passou
+sem ressalvas. O emulador funcionou, mas é um pacote muito novo (um mantenedor, versão 0.x) e tem um
+bug que desliga a quebra de linha depois de qualquer programa com tela alternativa (`vim`, `less`).
 
 ## Decisão
-- **PTY:** `Porta.Pty` 2.2.6 (MIT). Marcado como trimmable e compatível com AOT, com
-  `libporta_pty` nativa para macOS/Linux e ConPTY no Windows.
-- **Emulação e controle:** `XtermSharp.Net` e `XtermSharp.Net.Avalonia` 0.2.9 (MIT; o motor é um
-  port do XtermSharp/xterm.js, mirando Avalonia 12.2.2), atrás de uma interface nossa, para que a
-  troca não vaze para o resto da App.
-- **Bug do DECAWM:** contornado no nosso transporte (depois de sair da tela alternativa ou de um
-  reset, reativar a quebra de linha com `ESC[?7h`), com teste de regressão que mostra quando a
-  correção chegar ao pacote. A correção (duas linhas em `Terminal.RestoreCursor`) é enviada
-  ao autor do pacote.
-- O tamanho do terminal é avisado ao PTY no momento do `Attach` e a cada redimensionamento; o shell
-  só abre depois do primeiro layout, com o tamanho real.
+- **PTY:** `Porta.Pty` 2.2.6 (MIT), marcado como trimmable e compatível com AOT, com `libporta_pty`
+  nativa para macOS/Linux e ConPTY no Windows.
+- **Emulador próprio**, headless e testável sem UI: decodificação UTF-8, parser de sequências no
+  modelo de máquina de estados do VT500 (ESC, CSI, OSC, DCS ignorado), tela principal e alternativa,
+  scrollback, atributos (16, 256 cores e truecolor), modos usados pelos shells e editores (DECAWM com
+  quebra pendente, DECCKM, bracketed paste, cursor visível, regiões de rolagem), caracteres largos e
+  respostas a DSR/DA. Fica num projeto novo, **`Csharp.Editor.Terminal`**, sem dependência de UI
+  (`App → Terminal → Core`), com o `Porta.Pty` encapsulado ali.
+- **Renderização própria** num controle Avalonia em `App/Features/Terminal`: desenha só as linhas
+  visíveis, agrupando células com o mesmo estilo; fonte e cores do editor; seleção, rolagem e cursor.
+- O shell só abre depois do primeiro layout, com o tamanho real, e cada redimensionamento é
+  repassado ao PTY.
 
 ## Alternativas consideradas
-- Emulador e renderização próprios: controle total, mas é o maior pedaço da fase (parser VT,
-  buffers, reflow, seleção, mouse) e o motor testado já cobre isso.
-- Copiar o código do motor para o repositório (fork MIT) com a correção: fica como plano B se o
-  pacote não for corrigido ou for abandonado. Hoje aumentaria a manutenção sem necessidade.
-- `Porta.Pty` + `XtermSharp.Net` sem a camada Avalonia, com renderização própria: só se a camada de
-  controle não se adaptar ao tema ou aos atalhos.
+- `XtermSharp.Net.Avalonia` 0.2.9 (MIT): funcionou no spike, mas com o bug do DECAWM, um mantenedor
+  e versão 0.x. O autor preferiu não depender dele.
+- PTY próprio: exigiria uma biblioteca nativa em C por plataforma (`fork` direto do .NET não é
+  seguro). O `Porta.Pty` é maduro (~470 mil downloads) e passou no spike.
 
 ## Consequências
-- Dependência de um pacote muito novo (repositório criado em 2026-12-09, um mantenedor, versão
-  0.x). Mitigado pela interface própria, pelos testes de regressão e pelo plano B do fork.
-- `XtermSharp.Net.Avalonia` não se declara compatível com AOT, mas o publish do spike não gerou
-  nenhum warning de trim/AOT. A verificação AOT de cada etapa continua obrigatória.
-- Limitações conhecidas: truecolor é aproximado pela paleta de 256 cores; ideogramas (CJK) sem
-  fonte de reserva aparecem como quadrados.
-- Windows (ConPTY) e Linux não foram testados no spike (só macOS arm64). Testar antes de fechar a fase.
+- O emulador é o maior pedaço da fase. A compatibilidade cresce por testes (sequências reais
+  capturadas de `zsh`, `vim`, `less`, `htop`, `dotnet build`), não por especificação completa.
+- Truecolor nativo e controle total do tema, dos atalhos (keymap) e dos links.
+- Reflow de linhas ao redimensionar, mouse reporting e hyperlinks OSC 8 entram só se fizerem falta
+  nos testes reais; o shell redesenha o prompt sozinho ao receber o novo tamanho.
+- Windows (ConPTY) e Linux precisam ser testados antes de fechar a fase (o spike foi só macOS arm64).

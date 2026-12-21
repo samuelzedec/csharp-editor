@@ -54,4 +54,7 @@ da janela em PNG, timer de 10 ms medindo a maior pausa da UI). macOS arm64, `zsh
 Windows (ConPTY) e Linux; digitação real pelo teclado (o roteiro escreve direto no PTY); seleção,
 cópia e rolagem com o mouse. Ficam para a Etapa 3.
 
-Decisão proposta: ADR-0014.
+### Decisão
+
+O autor preferiu não depender do `XtermSharp.Net.Avalonia`: **PTY com `Porta.Pty`, emulador e
+renderização próprios** (ADR-0014, aceito). O bug do DECAWM vira caso de teste do nosso emulador.

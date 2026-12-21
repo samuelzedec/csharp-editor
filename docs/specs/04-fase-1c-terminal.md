@@ -8,7 +8,7 @@ a Fase 1A (barra lateral e título da janela).
 
 Origem: feedback do autor ao usar a Fase 1A, `docs/reports/fase-1a.md` e `docs/specs/backlog.md`.
 Ordem do roadmap: a 1C vem **antes** da 1B (testes), por decisão do autor.
-ADRs que valem para esta fase: 0001, 0002, 0008, 0009.
+ADRs que valem para esta fase: 0001, 0002, 0008, 0009, 0014.
 
 ## Entregas
 
@@ -31,6 +31,24 @@ ADRs que valem para esta fase: 0001, 0002, 0008, 0009.
   ou `htop`, redimensionamento e saída longa (`dotnet build` de uma solução) sem travar a UI.
 - Saída do spike: resultado anotado no relatório da fase e **ADR** com a escolha. Se nenhuma
   biblioteca servir, parar e propor alternativas antes de seguir.
+
+### E2b — Emulador próprio (ADR-0014)
+
+Decisão do spike: PTY com `Porta.Pty`; emulador e renderização próprios. O emulador fica no projeto
+novo `Csharp.Editor.Terminal`, sem dependência de UI e testável sem janela.
+
+- Decodificação UTF-8 em fluxo (sequência partida entre leituras), caracteres largos e combinantes.
+- Parser na máquina de estados do VT500: C0, ESC, CSI, OSC (título 0/2), DCS e APC ignorados.
+- Tela principal com scrollback e tela alternativa (`?47`, `?1047`, `?1049`).
+- Cursor (CUP, CUU/CUD/CUF/CUB, CHA, VPA, CNL/CPL, DECSC/DECRC), apagar (ED, EL, ECH), inserir e
+  remover (ICH, DCH, IL, DL), rolagem (SU, SD, IND, RI, DECSTBM), tabulação.
+- SGR: negrito, esmaecido, itálico, sublinhado, inverso, tachado, oculto; 16, 256 cores e truecolor.
+- Modos: DECAWM com quebra pendente, DECCKM, DECTCEM, bracketed paste (`?2004`), origem (DECOM).
+- Respostas: DSR (`6n`, `5n`) e DA primário.
+- Teclado → bytes: setas (normal/aplicação), Home/End, PageUp/Down, Delete, F1–F12, Ctrl+letra,
+  Alt como prefixo ESC.
+- Testes com sequências reais capturadas de `zsh`, `vim`, `less`, `htop` e `dotnet build`, e o caso
+  do bug encontrado no spike (quebra de linha depois de sair da tela alternativa).
 
 ### E3 — Painel de terminal
 
@@ -82,7 +100,8 @@ Cada etapa termina com `dotnet format`, build sem warnings, testes verdes, publi
 
 1. **Barra lateral e título** (E1).
 2. **Spike de PTY e emulador** (E2) + ADR. Parar para decisão do autor.
-3. **Painel de terminal com uma aba** (E3).
-4. **Abas e divisões** (E4).
-5. **Links na saída** (E5).
-6. **Relatório** em `docs/reports/fase-1c.md`: o que foi feito, divergências, recomendações.
+3. **Emulador próprio** (E2b), headless, com testes.
+4. **Painel de terminal com uma aba** (E3): sessão PTY, controle de renderização, teclado.
+5. **Abas e divisões** (E4).
+6. **Links na saída** (E5).
+7. **Relatório** em `docs/reports/fase-1c.md`: o que foi feito, divergências, recomendações.
