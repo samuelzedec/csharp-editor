@@ -14,6 +14,8 @@ public sealed class LanguageFeaturesTests(LanguageServerFixture fixture)
     /// <remarks>
     /// O <see cref="DiagnosticsFeature"/> entra de propósito: o completion do Roslyn usa "frozen partial
     /// semantics", e sem nada forçando a compilação em segundo plano o acesso a membro (<c>x.</c>) volta vazio.
+    /// Se o primeiro pedido chega antes dessa compilação, o servidor segue respondendo vazio enquanto o texto não
+    /// muda; por isso cada tentativa apaga e digita o trecho de novo, em vez de só repetir o pedido.
     /// </remarks>
     [Fact(DisplayName = "Deve completar, mostrar hover e ir para definições em código da própria solução")]
     [Trait("Category", "Success")]
@@ -39,16 +41,29 @@ public sealed class LanguageFeaturesTests(LanguageServerFixture fixture)
         var list = lines[listLine].IndexOf("List<", StringComparison.Ordinal) + 1;
 
         // Act: como no editor, o usuário acabou de digitar "_lines." numa linha nova
-        sync.Change(uri, 2, [new TextChange(new TextRange(new TextPosition(addLine, 0), new TextPosition(addLine, 0)), "        _lines.\n")]);
-        var completion = await RetryAsync(() => language.CompletionAsync(uri, new TextPosition(addLine, dot), '.', cancellationToken), result => result.IsSuccess && result.Value.Items.Any(item => item.Label == "Add"), cancellationToken);
+        var version = 1;
+        var typedLine = new TextRange(new TextPosition(addLine, 0), new TextPosition(addLine + 1, 0));
+        void Type() => sync.Change(uri, ++version, [new TextChange(new TextRange(typedLine.Start, typedLine.Start), "        _lines.\n")]);
+        void Erase() => sync.Change(uri, ++version, [new TextChange(typedLine, string.Empty)]);
+        Type();
+        var completion = await RetryAsync(
+            () => language.CompletionAsync(uri, new TextPosition(addLine, dot), '.', cancellationToken),
+            result => result.IsSuccess && result.Value.Items.Any(item => item.Label == "Add"),
+            beforeRetry: () =>
+            {
+                Erase();
+                Type();
+            },
+            cancellationToken);
+        completion.IsSuccess.ShouldBeTrue(completion.IsFailure ? completion.Error.Message : null);
+        completion.Value!.Items.Select(item => item.Label).ShouldContain("Add", fixture.TraceTail());
         var resolved = await language.ResolveAsync(completion.Value!.Items.First(item => item.Label == "Add"), cancellationToken);
-        sync.Change(uri, 3, [new TextChange(new TextRange(new TextPosition(addLine, 0), new TextPosition(addLine + 1, 0)), string.Empty)]);
+        Erase();
         var hover = await language.HoverAsync(uri, new TextPosition(addLine, orderLine), cancellationToken);
         var definition = await language.DefinitionAsync(uri, new TextPosition(addLine, orderLine), cancellationToken);
         var metadata = await language.DefinitionAsync(uri, new TextPosition(listLine, list), cancellationToken);
 
         // Assert
-        completion.Value!.Items.Select(item => item.Label).ShouldContain("Add");
         resolved.IsSuccess.ShouldBeTrue(resolved.IsFailure ? resolved.Error.Message : null);
         (resolved.Value.Detail + resolved.Value.Documentation).ShouldContain("Add");
         hover.Value.ShouldNotBeNull().Text.ShouldContain("OrderLine");
@@ -59,12 +74,13 @@ public sealed class LanguageFeaturesTests(LanguageServerFixture fixture)
         metadata.Value[0].IsMetadata.ShouldBeTrue(metadata.Value[0].Uri.Value);
     }
 
-    private static async Task<T> RetryAsync<T>(Func<Task<T>> action, Func<T, bool> done, CancellationToken cancellationToken)
+    private static async Task<T> RetryAsync<T>(Func<Task<T>> action, Func<T, bool> done, Action beforeRetry, CancellationToken cancellationToken)
     {
         var result = await action();
         for (var attempt = 0; attempt < 20 && !done(result); attempt++)
         {
             await Task.Delay(500, cancellationToken);
+            beforeRetry();
             result = await action();
         }
 
