@@ -24,7 +24,50 @@ internal sealed partial class TerminalInstanceViewModel(ITerminalLauncher launch
     public partial ITerminalSession? Session { get; private set; }
 
     [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(DisplayTitle))]
     public partial string Title { get; private set; } = "Terminal";
+
+    /// <summary>Nome dado pelo usuário; sem ele, o título do shell (ou o que o programa mandou por OSC).</summary>
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(DisplayTitle))]
+    public partial string? CustomTitle { get; set; }
+
+    public string DisplayTitle => CustomTitle ?? Title;
+
+    /// <summary>Terminal focado do painel (destacado na barra de abas).</summary>
+    [ObservableProperty]
+    public partial bool IsActive { get; set; }
+
+    [ObservableProperty]
+    public partial bool IsRenaming { get; private set; }
+
+    [ObservableProperty]
+    public partial string RenameText { get; set; } = string.Empty;
+
+    /// <summary>Botões do chip na barra de abas (selecionar e fechar este terminal).</summary>
+    [ObservableProperty]
+    public partial System.Windows.Input.ICommand? Select { get; set; }
+
+    [ObservableProperty]
+    public partial System.Windows.Input.ICommand? Close { get; set; }
+
+    public void BeginRename()
+    {
+        RenameText = DisplayTitle;
+        IsRenaming = true;
+    }
+
+    /// <summary>Nome vazio volta ao título automático.</summary>
+    public void ConfirmRename()
+    {
+        if (!IsRenaming)
+            return;
+
+        CustomTitle = string.IsNullOrWhiteSpace(RenameText) ? null : RenameText.Trim();
+        IsRenaming = false;
+    }
+
+    public void CancelRename() => IsRenaming = false;
 
     /// <summary>Aviso de shell encerrado ou de falha ao abrir; <c>null</c> com o shell rodando.</summary>
     [ObservableProperty]

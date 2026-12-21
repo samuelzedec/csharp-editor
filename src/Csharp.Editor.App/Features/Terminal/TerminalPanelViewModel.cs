@@ -48,6 +48,9 @@ internal sealed partial class TerminalPanelViewModel(ITerminalLauncher launcher,
     /// <summary>A última aba foi fechada: o painel deve sumir.</summary>
     public event Action? Emptied;
 
+    /// <summary>Começou a renomear um terminal: a view foca o campo do nome dele.</summary>
+    public event Action<TerminalInstanceViewModel>? RenameStarted;
+
     public bool CanSplit => ActiveTab?.CanSplit == true;
 
     /// <summary>Painel ficou visível: garante uma aba e foca o terminal ativo.</summary>
@@ -62,7 +65,7 @@ internal sealed partial class TerminalPanelViewModel(ITerminalLauncher launcher,
     public TerminalInstanceViewModel NewTab()
     {
         var instance = CreateInstance();
-        var tab = new TerminalTabViewModel(instance) { Select = SelectTab, Close = CloseTab };
+        var tab = new TerminalTabViewModel(instance);
         Tabs.Add(tab);
         Activate(tab, instance);
         instance.Show();
@@ -88,31 +91,29 @@ internal sealed partial class TerminalPanelViewModel(ITerminalLauncher launcher,
             Activate(tab, tab.Panes.Contains(Active!) ? Active : tab.Panes[0]);
     }
 
-    /// <summary>Fecha o terminal focado (só o shell dele); a aba some junto com o último terminal.</summary>
-    public async Task CloseActiveAsync()
+    /// <summary>Clique no chip de um terminal: vira o ativo (e a aba dele também).</summary>
+    public void ActivatePane(TerminalInstanceViewModel instance)
     {
-        if (ActiveTab is not { } tab || Active is not { } instance)
+        if (TabOf(instance) is { } tab)
+            Activate(tab, instance);
+    }
+
+    /// <summary>Fecha o terminal focado (só o shell dele); a aba some junto com o último terminal.</summary>
+    public Task CloseActiveAsync() => Active is { } instance ? CloseAsync(instance) : Task.CompletedTask;
+
+    /// <summary>Fecha um terminal (× do chip ou atalho); o outro da divisão continua.</summary>
+    public async Task CloseAsync(TerminalInstanceViewModel instance)
+    {
+        if (TabOf(instance) is not { } tab)
             return;
 
         tab.Remove(instance);
         if (tab.Panes.Count == 0)
             RemoveTab(tab);
-        else
+        else if (ReferenceEquals(Active, instance) || ReferenceEquals(ActiveTab, tab))
             Activate(tab, tab.Panes[0]);
 
         await instance.CloseAsync();
-    }
-
-    /// <summary>Fecha a aba inteira (botão ×), com todos os shells dela.</summary>
-    public async Task CloseTabAsync(TerminalTabViewModel tab)
-    {
-        if (!Tabs.Contains(tab))
-            return;
-
-        var panes = tab.Panes.ToList();
-        RemoveTab(tab);
-        foreach (var pane in panes)
-            await pane.CloseAsync();
     }
 
     /// <summary>Fecha tudo (fechar a solução ou sair).</summary>
@@ -126,9 +127,18 @@ internal sealed partial class TerminalPanelViewModel(ITerminalLauncher launcher,
             await pane.CloseAsync();
     }
 
-    public void BeginRename() => ActiveTab?.BeginRename();
+    public void BeginRename()
+    {
+        if (Active is not { } instance)
+            return;
 
-    public bool IsRenaming => ActiveTab?.IsRenaming == true;
+        instance.BeginRename();
+        RenameStarted?.Invoke(instance);
+    }
+
+    public TerminalInstanceViewModel? Renaming => Tabs.SelectMany(tab => tab.Panes).FirstOrDefault(pane => pane.IsRenaming);
+
+    private TerminalTabViewModel? TabOf(TerminalInstanceViewModel instance) => Tabs.FirstOrDefault(tab => tab.Panes.Contains(instance));
 
     private void RemoveTab(TerminalTabViewModel tab)
     {
@@ -157,6 +167,8 @@ internal sealed partial class TerminalPanelViewModel(ITerminalLauncher launcher,
             FontFamily = FontFamily,
             FontSize = FontSize,
             Restart = Restart,
+            Select = SelectTab,
+            Close = CloseTab,
         };
         instance.Focused += OnInstanceFocused;
         return instance;
@@ -164,14 +176,18 @@ internal sealed partial class TerminalPanelViewModel(ITerminalLauncher launcher,
 
     private void OnInstanceFocused(TerminalInstanceViewModel instance)
     {
-        if (Tabs.FirstOrDefault(tab => tab.Panes.Contains(instance)) is { } tab)
+        if (TabOf(instance) is { } tab)
             Activate(tab, instance, focus: false);
     }
 
     private void Activate(TerminalTabViewModel tab, TerminalInstanceViewModel? instance, bool focus = true)
     {
         foreach (var other in Tabs)
+        {
             other.IsActive = ReferenceEquals(other, tab);
+            foreach (var pane in other.Panes)
+                pane.IsActive = ReferenceEquals(pane, instance);
+        }
 
         ActiveTab = tab;
         Active = instance;

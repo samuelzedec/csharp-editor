@@ -96,11 +96,23 @@
     <Setter Property="BorderThickness" Value="0,0,0,1" />
   </Style>
   <Style Selector="Border.TerminalTab">
-    <Setter Property="Padding" Value="4,0" />
-    <Setter Property="Margin" Value="0,0,2,0" />
+    <Setter Property="Padding" Value="2" />
+    <Setter Property="Margin" Value="0,0,4,0" />
+    <Setter Property="CornerRadius" Value="5" />
+    <Setter Property="BorderThickness" Value="1" />
+    <Setter Property="BorderBrush" Value="Transparent" />
+  </Style>
+  <Style Selector="Border.TerminalTab.Split">
+    <Setter Property="BorderBrush" Value="{DynamicResource Editor.Border}" />
+  </Style>
+  <Style Selector="Border.TerminalTab.Split.Active">
+    <Setter Property="BorderBrush" Value="{DynamicResource Editor.Foreground.Muted}" />
+  </Style>
+  <Style Selector="Border.TerminalChip">
+    <Setter Property="Padding" Value="2,0" />
     <Setter Property="CornerRadius" Value="4" />
   </Style>
-  <Style Selector="Border.TerminalTab.Active">
+  <Style Selector="Border.TerminalTab.Active Border.TerminalChip.Active">
     <Setter Property="Background" Value="{DynamicResource Editor.Background.Hover}" />
   </Style>
   <Style Selector="Button.TerminalTabTitle, Button.TerminalTabClose, Button.TerminalBarButton">
@@ -110,7 +122,7 @@
     <Setter Property="FontSize" Value="{StaticResource Font.Size.Small}" />
     <Setter Property="Foreground" Value="{DynamicResource Editor.Foreground.Muted}" />
   </Style>
-  <Style Selector="Border.TerminalTab.Active Button.TerminalTabTitle">
+  <Style Selector="Border.TerminalTab.Active Border.TerminalChip.Active Button.TerminalTabTitle">
     <Setter Property="Foreground" Value="{DynamicResource Editor.Foreground}" />
   </Style>
   <Style Selector="Button.TerminalTabClose">

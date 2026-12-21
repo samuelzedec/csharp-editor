@@ -22,23 +22,36 @@
           </ItemsControl.ItemsPanel>
           <ItemsControl.ItemTemplate>
             <DataTemplate x:DataType="terminal:TerminalTabViewModel">
-              <Border Classes="TerminalTab" Classes.Active="{Binding IsActive}">
-                <StackPanel Orientation="Horizontal" Spacing="4">
-                  <Button Classes="TerminalTabTitle"
-                          Content="{Binding Title}"
-                          Command="{Binding Select}"
-                          CommandParameter="{Binding}"
-                          IsVisible="{Binding !IsRenaming}" />
-                  <TextBox Classes="TerminalTabRename"
-                           commands:CommandScope.Context="terminalRenameFocus"
-                           Text="{Binding RenameText}"
-                           IsVisible="{Binding IsRenaming}" />
-                  <Button Classes="TerminalTabClose"
-                          Content="×"
-                          Command="{Binding Close}"
-                          CommandParameter="{Binding}"
-                          ToolTip.Tip="Fechar terminal" />
-                </StackPanel>
+              <Border Classes="TerminalTab" Classes.Active="{Binding IsActive}" Classes.Split="{Binding IsSplit}">
+                <ItemsControl ItemsSource="{Binding Panes}">
+                  <ItemsControl.ItemsPanel>
+                    <ItemsPanelTemplate>
+                      <StackPanel Orientation="Horizontal" Spacing="2" />
+                    </ItemsPanelTemplate>
+                  </ItemsControl.ItemsPanel>
+                  <ItemsControl.ItemTemplate>
+                    <DataTemplate x:DataType="terminal:TerminalInstanceViewModel">
+                      <Border Classes="TerminalChip" Classes.Active="{Binding IsActive}">
+                        <StackPanel Orientation="Horizontal" Spacing="2">
+                          <Button Classes="TerminalTabTitle"
+                                  Content="{Binding DisplayTitle}"
+                                  Command="{Binding Select}"
+                                  CommandParameter="{Binding}"
+                                  IsVisible="{Binding !IsRenaming}" />
+                          <TextBox Classes="TerminalTabRename"
+                                   commands:CommandScope.Context="terminalRenameFocus"
+                                   Text="{Binding RenameText}"
+                                   IsVisible="{Binding IsRenaming}" />
+                          <Button Classes="TerminalTabClose"
+                                  Content="×"
+                                  Command="{Binding Close}"
+                                  CommandParameter="{Binding}"
+                                  ToolTip.Tip="Fechar este terminal" />
+                        </StackPanel>
+                      </Border>
+                    </DataTemplate>
+                  </ItemsControl.ItemTemplate>
+                </ItemsControl>
               </Border>
             </DataTemplate>
           </ItemsControl.ItemTemplate>

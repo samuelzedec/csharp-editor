@@ -102,7 +102,7 @@ internal sealed partial class MainWindowViewModel : ObservableObject
         Editor.SetMarkdownMode = _commands.Command(CommandIds.MarkdownSetMode);
         Editor.GoToDefinition = _commands.Command(CommandIds.EditorGoToDefinition);
         Terminal.Restart = _commands.Command(CommandIds.TerminalRestart);
-        Terminal.SelectTab = _commands.Command(CommandIds.TerminalSelectTab);
+        Terminal.SelectTab = _commands.Command(CommandIds.TerminalSelect);
         Terminal.CloseTab = _commands.Command(CommandIds.TerminalClose);
         Terminal.NewCommand = _commands.Command(CommandIds.TerminalNew);
         Terminal.SplitCommand = _commands.Command(CommandIds.TerminalSplit);
@@ -452,36 +452,36 @@ internal sealed partial class MainWindowViewModel : ObservableObject
         _commands.Register(
             CommandIds.TerminalClose,
             "Fechar terminal",
-            parameter => parameter is TerminalTabViewModel tab ? Terminal.CloseTabAsync(tab) : Terminal.CloseActiveAsync(),
-            parameter => parameter is TerminalTabViewModel || (ToolWindows.IsTerminalVisible && Terminal.Active is not null));
+            parameter => parameter is TerminalInstanceViewModel instance ? Terminal.CloseAsync(instance) : Terminal.CloseActiveAsync(),
+            parameter => parameter is TerminalInstanceViewModel || (ToolWindows.IsTerminalVisible && Terminal.Active is not null));
         _commands.Register(
-            CommandIds.TerminalSelectTab,
-            "Selecionar aba do terminal",
+            CommandIds.TerminalSelect,
+            "Selecionar terminal",
             parameter =>
             {
-                if (parameter is TerminalTabViewModel tab)
-                    Terminal.ActivateTab(tab);
+                if (parameter is TerminalInstanceViewModel instance)
+                    Terminal.ActivatePane(instance);
 
                 return Task.CompletedTask;
             },
-            parameter => parameter is TerminalTabViewModel);
+            parameter => parameter is TerminalInstanceViewModel);
         _commands.Register(CommandIds.TerminalRename, "Renomear terminal", _ =>
         {
             Terminal.BeginRename();
             return Task.CompletedTask;
-        }, _ => ToolWindows.IsTerminalVisible && Terminal.ActiveTab is not null);
+        }, _ => ToolWindows.IsTerminalVisible && Terminal.Active is not null);
         _commands.Register(CommandIds.TerminalRenameConfirm, "Confirmar nome do terminal", _ =>
         {
-            Terminal.ActiveTab?.ConfirmRename();
+            Terminal.Renaming?.ConfirmRename();
             Terminal.Active?.RequestFocus();
             return Task.CompletedTask;
-        }, _ => Terminal.IsRenaming);
+        }, _ => Terminal.Renaming is not null);
         _commands.Register(CommandIds.TerminalRenameCancel, "Cancelar nome do terminal", _ =>
         {
-            Terminal.ActiveTab?.CancelRename();
+            Terminal.Renaming?.CancelRename();
             Terminal.Active?.RequestFocus();
             return Task.CompletedTask;
-        }, _ => Terminal.IsRenaming);
+        }, _ => Terminal.Renaming is not null);
         _commands.Register(CommandIds.AppAbout, "Sobre o Csharp.Editor", _ => _dialogs.ShowAboutAsync());
         _commands.Register(CommandIds.AppQuit, "Sair", _ =>
         {
