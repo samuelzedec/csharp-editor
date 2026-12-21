@@ -13,6 +13,7 @@
   </Application.Resources>
   <Application.Styles>
     <semi:SemiTheme />
+    <StyleInclude Source="avares://Semi.Avalonia.AvaloniaEdit/AvaloniaEditSemiTheme.axaml" />
     <StyleInclude Source="avares://Csharp.Editor.App/Theme/Styles.axaml" />
   </Application.Styles>
 </Application>

@@ -1,12 +1,14 @@
 using CommunityToolkit.Mvvm.ComponentModel;
 
 using Csharp.Editor.App.Features.Commands;
+using Csharp.Editor.App.Features.Editor;
 using Csharp.Editor.App.Features.Explorer;
 using Csharp.Editor.App.Features.Problems;
 using Csharp.Editor.App.Features.StatusBar;
 using Csharp.Editor.App.Features.Terminal;
 using Csharp.Editor.App.Features.Welcome;
 using Csharp.Editor.App.Infrastructure;
+using Csharp.Editor.Core.Text;
 using Csharp.Editor.Core.Workspace;
 using Csharp.Editor.Protocol.Roslyn;
 
@@ -32,6 +34,7 @@ internal sealed partial class MainWindowViewModel : ObservableObject
         KeymapProvider keymaps,
         ExternalTerminal terminal,
         WelcomeViewModel welcome,
+        EditorWorkspaceViewModel editor,
         ExplorerViewModel explorer,
         ProblemsViewModel problems,
         StatusBarViewModel statusBar,
@@ -39,7 +42,7 @@ internal sealed partial class MainWindowViewModel : ObservableObject
     {
         (_host, _ui, _dialogs, _logger) = (host, ui, dialogs, logger);
         (_commands, _keymaps, _terminal) = (commands, keymaps, terminal);
-        (Welcome, Explorer, Problems, StatusBar) = (welcome, explorer, problems, statusBar);
+        (Welcome, Editor, Explorer, Problems, StatusBar) = (welcome, editor, explorer, problems, statusBar);
 
         _host.StatusChanged += status => _ui.Post(() => StatusBar.Status = status);
         _host.ProgressChanged += progress => _ui.Post(() => StatusBar.ApplyProgress(progress));
@@ -52,9 +55,58 @@ internal sealed partial class MainWindowViewModel : ObservableObject
         Welcome.OpenRecent = _commands.Command(CommandIds.WelcomeOpenSelected);
         Welcome.RemoveRecent = _commands.Command(CommandIds.WelcomeRemoveRecent);
         Explorer.OpenInTerminal = _commands.Command(CommandIds.TerminalOpenExternal);
+        Editor.CloseTab = _commands.Command(CommandIds.EditorCloseTab);
+
+        Explorer.FileActivated += path => _ = OpenFileAsync(path, position: null);
+        Problems.NavigateRequested += (uri, position) =>
+        {
+            if (uri.ToFilePath() is { IsSuccess: true } file)
+                _ = OpenFileAsync(file.Value, position);
+        };
+        Editor.PropertyChanged += (_, e) =>
+        {
+            if (e.PropertyName == nameof(EditorWorkspaceViewModel.ActiveTab))
+                OnActiveTabChanged();
+        };
+    }
+
+    private EditorDocumentViewModel? _caretSource;
+
+    private async Task OpenFileAsync(string path, TextPosition? position)
+    {
+        try
+        {
+            await Editor.OpenAsync(path, position);
+        }
+        catch (Exception exception) when (exception is not OperationCanceledException)
+        {
+            _logger.LogError(exception, "Falha ao abrir {Path} no editor", path);
+        }
+    }
+
+    private void OnActiveTabChanged()
+    {
+        if (_caretSource is not null)
+            _caretSource.PropertyChanged -= OnCaretSourceChanged;
+
+        _caretSource = Editor.ActiveTab;
+        if (_caretSource is not null)
+            _caretSource.PropertyChanged += OnCaretSourceChanged;
+
+        StatusBar.Caret = _caretSource?.Caret;
+        _commands.RefreshAvailability();
+        if (_caretSource is { } active && IsSolutionOpen)
+            _ = Explorer.RevealAsync(active.FilePath);
+    }
+
+    private void OnCaretSourceChanged(object? sender, System.ComponentModel.PropertyChangedEventArgs e)
+    {
+        if (e.PropertyName == nameof(EditorDocumentViewModel.Caret))
+            StatusBar.Caret = _caretSource?.Caret;
     }
 
     public WelcomeViewModel Welcome { get; }
+    public EditorWorkspaceViewModel Editor { get; }
     public ExplorerViewModel Explorer { get; }
     public ProblemsViewModel Problems { get; }
     public StatusBarViewModel StatusBar { get; }
@@ -87,6 +139,17 @@ internal sealed partial class MainWindowViewModel : ObservableObject
         _commands.Register(CommandIds.SolutionClose, "Fechar solução", _ => CloseSolutionAsync(), _ => IsSolutionOpen);
         _commands.Register(CommandIds.TerminalOpenExternal, "Abrir no terminal", parameter => OpenTerminalAsync(parameter as string));
         _commands.Register(CommandIds.ExplorerToggleView, "Alternar modo do explorer", _ => Explorer.ToggleViewAsync(), _ => IsSolutionOpen);
+        _commands.Register(CommandIds.EditorSave, "Salvar", _ => Editor.SaveAsync(), _ => Editor.ActiveTab is not null);
+        _commands.Register(
+            CommandIds.EditorCloseTab,
+            "Fechar aba",
+            parameter => Editor.CloseAsync(parameter as EditorDocumentViewModel),
+            parameter => parameter is EditorDocumentViewModel || Editor.ActiveTab is not null);
+        _commands.Register(
+            CommandIds.ExplorerRevealActiveFile,
+            "Selecionar arquivo atual no explorer",
+            _ => Editor.ActiveTab is { } active ? Explorer.RevealAsync(active.FilePath) : Task.CompletedTask,
+            _ => IsSolutionOpen && Editor.ActiveTab is not null);
         _commands.Register(CommandIds.ExplorerActivate, "Abrir item do explorer", _ => Explorer.ActivateAsync(null), _ => IsSolutionOpen);
         _commands.Register(
             CommandIds.WelcomeOpenSelected,
@@ -153,6 +216,9 @@ internal sealed partial class MainWindowViewModel : ObservableObject
 
     public async Task CloseSolutionAsync()
     {
+        if (!await Editor.ConfirmCloseAllAsync())
+            return;
+
         await _host.CloseAsync(CancellationToken.None);
         Explorer.Clear();
         Problems.SetRoot(null);
@@ -160,6 +226,9 @@ internal sealed partial class MainWindowViewModel : ObservableObject
         IsSolutionOpen = false;
         StatusBar.Status = ServerStatus.Stopped;
     }
+
+    /// <summary>Antes de sair: confirma arquivos não salvos. Devolve <c>false</c> se o usuário cancelar.</summary>
+    public Task<bool> ConfirmExitAsync() => Editor.ConfirmCloseAllAsync();
 
     public async Task ShutdownAsync() => await _host.DisposeAsync();
 }

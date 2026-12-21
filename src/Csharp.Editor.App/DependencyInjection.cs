@@ -1,4 +1,5 @@
 using Csharp.Editor.App.Features.Commands;
+using Csharp.Editor.App.Features.Editor;
 using Csharp.Editor.App.Features.Explorer;
 using Csharp.Editor.App.Features.Problems;
 using Csharp.Editor.App.Features.Shell;
@@ -41,6 +42,7 @@ internal static class DependencyInjection
             services.AddSingleton(TimeProvider.System);
             services.AddSingleton<IRecentSolutionsStore, RecentSolutionsStore>();
             services.AddSingleton<WelcomeViewModel>();
+            services.AddSingleton<EditorWorkspaceViewModel>();
             services.AddSingleton<IExplorerStateStore, ExplorerStateStore>();
             services.AddSingleton<ExplorerViewModel>();
             services.AddSingleton<ProblemsViewModel>();

@@ -1,0 +1,170 @@
+using System.Collections.ObjectModel;
+
+using CommunityToolkit.Mvvm.ComponentModel;
+
+using Csharp.Editor.App.Infrastructure;
+using Csharp.Editor.Core.Text;
+using Csharp.Editor.Protocol.Lsp.Documents;
+
+using Microsoft.Extensions.Logging;
+using Microsoft.Extensions.Logging.Abstractions;
+
+namespace Csharp.Editor.App.Features.Editor;
+
+/// <summary>Navegação pedida ao editor (abrir arquivo e posicionar o cursor).</summary>
+internal sealed record EditorNavigation(EditorDocumentViewModel Document, TextPosition Position);
+
+/// <summary>
+/// Abas do editor. Abrir lê o arquivo fora da UI thread; arquivos C# são sincronizados com o servidor
+/// pelo <see cref="DocumentSyncFeature"/> (didOpen, didChange incremental, didSave, didClose).
+/// </summary>
+internal sealed partial class EditorWorkspaceViewModel(DocumentSyncFeature sync, IDialogService? dialogs = null, ILogger<EditorWorkspaceViewModel>? logger = null) : ObservableObject
+{
+    private readonly ILogger _logger = logger ?? NullLogger<EditorWorkspaceViewModel>.Instance;
+
+    public ObservableCollection<EditorDocumentViewModel> Tabs { get; } = [];
+
+    /// <summary>Botão de fechar da aba (comando <c>editor.closeTab</c>), ligado pelo shell.</summary>
+    public System.Windows.Input.ICommand? CloseTab { get; set; }
+
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(HasTabs))]
+    public partial EditorDocumentViewModel? ActiveTab { get; set; }
+
+    public bool HasTabs => ActiveTab is not null;
+
+    [ObservableProperty]
+    public partial string? Notice { get; set; }
+
+    /// <summary>Pedido para a view posicionar o cursor (abrir na linha de um problema, por exemplo).</summary>
+    public event Action<EditorNavigation>? NavigationRequested;
+
+    public async Task<EditorDocumentViewModel?> OpenAsync(string filePath, TextPosition? position = null)
+    {
+        var path = Path.GetFullPath(filePath);
+        var document = Tabs.FirstOrDefault(tab => string.Equals(tab.FilePath, path, StringComparison.OrdinalIgnoreCase));
+        if (document is null)
+        {
+            var content = await EditorFile.ReadAsync(path, CancellationToken.None);
+            if (content.IsFailure)
+            {
+                Notice = content.Error.Message;
+                LogOpenFailed(_logger, path, content.Error.Message);
+                return null;
+            }
+
+            document = Tabs.FirstOrDefault(tab => string.Equals(tab.FilePath, path, StringComparison.OrdinalIgnoreCase));
+            if (document is null)
+            {
+                document = new EditorDocumentViewModel(path, content.Value.Text, content.Value.Encoding);
+                document.ChangesReady += OnChangesReady;
+                Tabs.Add(document);
+                if (document.LanguageId is { } languageId)
+                    sync.Open(document.Uri, languageId, document.Document.Text);
+            }
+        }
+
+        Notice = null;
+        ActiveTab = document;
+        if (position is { } target)
+            NavigationRequested?.Invoke(new EditorNavigation(document, target));
+
+        return document;
+    }
+
+    public async Task<bool> SaveAsync(EditorDocumentViewModel? document = null)
+    {
+        document ??= ActiveTab;
+        if (document is null)
+            return false;
+
+        try
+        {
+            await EditorFile.WriteAsync(document.FilePath, document.Document.Text, document.Encoding, CancellationToken.None);
+        }
+        catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
+        {
+            Notice = $"Não foi possível salvar {document.Title}: {exception.Message}";
+            LogSaveFailed(_logger, document.FilePath, exception);
+            return false;
+        }
+
+        document.MarkSaved();
+        if (document.LanguageId is not null)
+            sync.Save(document.Uri);
+
+        return true;
+    }
+
+    /// <summary>Fecha a aba; com alterações não salvas, pergunta se salva, descarta ou cancela.</summary>
+    public async Task<bool> CloseAsync(EditorDocumentViewModel? document = null)
+    {
+        document ??= ActiveTab;
+        if (document is null)
+            return false;
+
+        if (document.IsDirty && dialogs is not null)
+        {
+            var choice = await dialogs.AskSaveChangesAsync($"Salvar as alterações em {document.Title}?");
+            if (choice == SaveChoice.Cancel || (choice == SaveChoice.Save && !await SaveAsync(document)))
+                return false;
+        }
+
+        var index = Tabs.IndexOf(document);
+        Tabs.Remove(document);
+        document.ChangesReady -= OnChangesReady;
+        if (document.LanguageId is not null)
+            sync.Close(document.Uri);
+
+        if (ActiveTab == document)
+            ActiveTab = Tabs.Count == 0 ? null : Tabs[Math.Min(index, Tabs.Count - 1)];
+
+        return true;
+    }
+
+    /// <summary>Antes de fechar a solução ou a janela: pergunta uma vez sobre todos os arquivos não salvos.</summary>
+    public async Task<bool> ConfirmCloseAllAsync()
+    {
+        var dirty = Tabs.Where(tab => tab.IsDirty).ToList();
+        if (dirty.Count > 0 && dialogs is not null)
+        {
+            var choice = await dialogs.AskSaveChangesAsync(dirty.Count == 1
+                ? $"Salvar as alterações em {dirty[0].Title}?"
+                : $"Salvar as alterações em {dirty.Count} arquivos?");
+            if (choice == SaveChoice.Cancel)
+                return false;
+
+            if (choice == SaveChoice.Save)
+            {
+                foreach (var document in dirty)
+                {
+                    if (!await SaveAsync(document))
+                        return false;
+                }
+            }
+        }
+
+        foreach (var document in Tabs.ToList())
+        {
+            document.ChangesReady -= OnChangesReady;
+            if (document.LanguageId is not null)
+                sync.Close(document.Uri);
+        }
+
+        Tabs.Clear();
+        ActiveTab = null;
+        return true;
+    }
+
+    private void OnChangesReady(EditorDocumentViewModel document, int version, IReadOnlyList<TextChange> changes)
+    {
+        if (document.LanguageId is not null)
+            sync.Change(document.Uri, version, changes);
+    }
+
+    [LoggerMessage(Level = LogLevel.Warning, Message = "Não foi possível abrir {Path}: {Reason}")]
+    private static partial void LogOpenFailed(ILogger logger, string path, string reason);
+
+    [LoggerMessage(Level = LogLevel.Error, Message = "Não foi possível salvar {Path}")]
+    private static partial void LogSaveFailed(ILogger logger, string path, Exception exception);
+}

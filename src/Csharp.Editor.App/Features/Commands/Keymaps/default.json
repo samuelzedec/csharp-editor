@@ -12,6 +12,7 @@
     { "key": "F12", "command": "editor.goToDefinition", "when": "editorFocus" },
     { "key": "Mod+B", "command": "editor.goToDefinition", "when": "editorFocus" },
     { "key": "Ctrl+Space", "command": "editor.triggerCompletion", "when": "editorFocus" },
-    { "key": "Mod+W", "command": "editor.closeTab" }
+    { "key": "Mod+W", "command": "editor.closeTab" },
+    { "key": "Mod+S", "command": "editor.save" }
   ]
 }

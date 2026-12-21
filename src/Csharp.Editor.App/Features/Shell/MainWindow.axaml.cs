@@ -42,6 +42,9 @@ internal sealed partial class MainWindow : Window
             return;
 
         e.Cancel = true;
+        if (!await viewModel.ConfirmExitAsync())
+            return;
+
         await viewModel.ShutdownAsync();
         _shutdownCompleted = true;
         Close();

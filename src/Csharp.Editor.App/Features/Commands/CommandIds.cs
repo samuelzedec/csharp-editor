@@ -18,6 +18,7 @@ internal static class CommandIds
     public const string EditorGoToDefinition = "editor.goToDefinition";
     public const string EditorTriggerCompletion = "editor.triggerCompletion";
     public const string EditorCloseTab = "editor.closeTab";
+    public const string EditorSave = "editor.save";
     public const string ViewToggleWhitespace = "view.toggleWhitespace";
 }
 

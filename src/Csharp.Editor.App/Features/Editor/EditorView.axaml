@@ -1,0 +1,55 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:editor="using:Csharp.Editor.App.Features.Editor"
+             xmlns:explorer="using:Csharp.Editor.App.Features.Explorer"
+             xmlns:commands="using:Csharp.Editor.App.Features.Commands"
+             xmlns:ae="https://github.com/avaloniaui/avaloniaedit"
+             x:Class="Csharp.Editor.App.Features.Editor.EditorView"
+             x:DataType="editor:EditorWorkspaceViewModel"
+             x:CompileBindings="True">
+  <DockPanel>
+    <ListBox DockPanel.Dock="Top"
+             Name="TabStrip"
+             Classes="EditorTabs"
+             ItemsSource="{Binding Tabs}"
+             SelectedItem="{Binding ActiveTab}"
+             IsVisible="{Binding HasTabs}"
+             ScrollViewer.HorizontalScrollBarVisibility="Auto"
+             ScrollViewer.VerticalScrollBarVisibility="Disabled">
+      <ListBox.ItemsPanel>
+        <ItemsPanelTemplate>
+          <StackPanel Orientation="Horizontal" />
+        </ItemsPanelTemplate>
+      </ListBox.ItemsPanel>
+      <ListBox.ItemTemplate>
+        <DataTemplate x:DataType="editor:EditorDocumentViewModel">
+          <StackPanel Orientation="Horizontal" Spacing="6" ToolTip.Tip="{Binding FilePath}">
+            <Image Width="14" Height="14" Source="{Binding Icon, Converter={x:Static explorer:FileIconConverter.Instance}}" />
+            <TextBlock Text="{Binding DisplayTitle}" VerticalAlignment="Center" />
+            <Button Classes="TabClose"
+                    Content="×"
+                    ToolTip.Tip="Fechar"
+                    Command="{Binding $parent[ListBox].((editor:EditorWorkspaceViewModel)DataContext).CloseTab}"
+                    CommandParameter="{Binding}" />
+          </StackPanel>
+        </DataTemplate>
+      </ListBox.ItemTemplate>
+    </ListBox>
+    <TextBlock DockPanel.Dock="Top"
+               Classes="ExplorerNotice"
+               Text="{Binding Notice}"
+               IsVisible="{Binding Notice, Converter={x:Static ObjectConverters.IsNotNull}}" />
+    <Panel>
+      <ae:TextEditor Name="Editor"
+                     Classes="CodeEditor"
+                     commands:CommandScope.Context="editorFocus"
+                     IsVisible="{Binding HasTabs}"
+                     ShowLineNumbers="True"
+                     FontFamily="{StaticResource Font.Code}"
+                     FontSize="13"
+                     HorizontalScrollBarVisibility="Auto"
+                     VerticalScrollBarVisibility="Auto" />
+      <TextBlock Classes="EmptyHint" Text="Abra um arquivo no explorer" IsVisible="{Binding !HasTabs}" />
+    </Panel>
+  </DockPanel>
+</UserControl>
