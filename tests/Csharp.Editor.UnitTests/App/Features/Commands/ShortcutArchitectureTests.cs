@@ -16,9 +16,17 @@ public sealed class ShortcutArchitectureTests
                 && !path.Contains($"{Path.DirectorySeparatorChar}bin{Path.DirectorySeparatorChar}", StringComparison.Ordinal))
             .Where(path => Path.GetFileName(path) != "KeyboardRouter.cs");
 
+        // MenuBuilder só converte o atalho do keymap em KeyGesture para exibir no menu. No macOS o menu
+        // nativo também o usa como key equivalent, mas executa o mesmo comando pelo registro.
+        var allowed = new Dictionary<string, string>(StringComparer.Ordinal)
+        {
+            [Path.Combine("Features", "Menu", "MenuBuilder.cs")] = "KeyGesture",
+        };
+
         // Act
         var offenders = sources
-            .SelectMany(path => Forbidden.Where(term => File.ReadAllText(path).Contains(term, StringComparison.Ordinal)).Select(term => $"{Path.GetRelativePath(appDirectory, path)}: {term}"))
+            .SelectMany(path => Forbidden.Where(term => File.ReadAllText(path).Contains(term, StringComparison.Ordinal)).Where(term => !(allowed.TryGetValue(Path.GetRelativePath(appDirectory, path), out var exception) && exception == term))
+                .Select(term => $"{Path.GetRelativePath(appDirectory, path)}: {term}"))
             .ToList();
 
         // Assert
