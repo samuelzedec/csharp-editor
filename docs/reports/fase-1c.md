@@ -1,6 +1,17 @@
 # Relatório — Fase 1C (Terminal integrado)
 
-> Em andamento. Este relatório é preenchido etapa a etapa.
+## Resultado
+
+Terminal integrado entregue: emulador VT/xterm próprio (projeto `Csharp.Editor.Terminal`, sem UI)
+sobre PTY do `Porta.Pty`, renderizado pelo nosso controle no painel de baixo, com abas, divisão
+lado a lado e links clicáveis para arquivos e URLs. Também mudaram a barra lateral e o título da
+janela. Fechamento: 507 testes verdes (unitários e integração), zero warnings, publish NativeAOT
+sem warnings de trim/AOT. A Fase 1B (testes) vem em seguida.
+
+Etapas: [1](#etapa-1--barra-lateral-e-título) · [2](#etapa-2--spike-de-pty-e-emulador) ·
+[3](#etapa-3--emulador-próprio) · [4](#etapa-4--painel-de-terminal-com-uma-aba) ·
+[5](#etapa-5--abas-e-divisões) · [6](#etapa-6--links-na-saída) ·
+[critérios](#critérios-de-aceite) · [recomendações](#recomendações-para-as-próximas-fases)
 
 ## Etapa 1 — Barra lateral e título
 
@@ -199,3 +210,60 @@ fica para depois, se fizer falta.
   fechado, passou, e a suíte inteira (507) também. Fica a anotação: esse teste é sensível a carga.
 - Havia três processos `BuildHost` do Roslyn órfãos, de horas antes. Vale conferir se fechar o app
   à força (sinal, sem passar pelo `ShutdownAsync`) deixa o `BuildHost` para trás.
+
+## Critérios de aceite
+
+Legenda: **auto** = coberto por teste automatizado; **manual** = conferido pelo autor na tela;
+**pendente** = falta a conferência na tela.
+
+| Critério | Situação |
+| --- | --- |
+| format, build e test verdes, zero warnings | auto (fim de cada etapa; 507 testes no fechamento) |
+| Publish NativeAOT sem warnings, terminal funcionando no binário AOT | auto (publish sem `IL*`, `libporta_pty.dylib` no pacote; o spike rodou o PTY em AOT) + **pendente** (abrir o terminal no binário AOT da IDE) |
+| Explorer em cima; Problemas e Terminal embaixo; engrenagem no canto superior direito | auto (`ToolWindowsTests`) + manual |
+| Com a solução `Lup` aberta, o título é `Lup` | auto (título = nome da solução, `Workspace` sem nada aberto) |
+| `Alt+F12` abre o terminal na raiz da solução; `dotnet build` com cores, sem travar a UI | auto (comando, pasta inicial; gravação real de `dotnet build`) + manual (prompt na raiz e build com links clicáveis, conferidos pelo autor) |
+| `vim` abre, redimensionar reflete no programa, sair devolve o prompt | auto (gravações de `vim`, `less` e `top`; integração com `stty size` depois de redimensionar) + **pendente** (vim na IDE) |
+| Duas abas e uma divisão ao mesmo tempo; fechar uma encerra só o shell dela | auto (`TerminalTabsTests`) + manual |
+| `Mod+clique` em `Program.cs(12,5)` abre o arquivo na linha 12, coluna 5 | auto (`TerminalLinksTests`) + manual |
+
+## Divergências em relação à spec
+
+- **Emulador próprio em vez do `XtermSharp`** (ADR-0014): decisão do autor depois do spike. O nome
+  do arquivo do ADR ainda cita o XtermSharp porque ADR não é renomeado; o conteúdo diz a decisão.
+- **Atalhos `Mod+Shift+T/D/W`** em vez de `Cmd+T/D/W`: o keymap não tem atalho por plataforma e
+  `Ctrl+W` é do shell no Windows e no Linux.
+- **Chips por terminal na barra de abas** (pedido do autor na Etapa 5): fechar e renomear valem
+  para cada lado da divisão, não para a aba inteira.
+- **Fora do pedido original, a pedido do autor:** o código ficou mais perto da numeração de linhas
+  no editor.
+
+## ADRs da fase
+
+- **ADR-0014** (novo, Aceita): PTY com `Porta.Pty`, emulador e renderização próprios; regras de
+  teclado do terminal.
+
+## Pacotes adicionados
+
+- `Porta.Pty` 2.2.6 (MIT), com a `libporta_pty` nativa (macOS e Linux; ConPTY no Windows).
+
+## Pendências
+
+1. **Windows e Linux:** nada foi rodado fora do macOS arm64. Conferir ConPTY, a escolha do shell
+   (PowerShell 7, Windows PowerShell, `cmd`), `Ctrl+C/V` e os atalhos `Ctrl+Shift`.
+2. **Conferências na tela** marcadas como pendentes acima (terminal no binário AOT; `vim` na IDE).
+3. **Processos `BuildHost` órfãos:** apareceram três, de horas antes. Ver se fechar o app à força
+   deixa o `BuildHost` do Roslyn para trás e, se deixar, encerrá-lo junto.
+4. **Testes sensíveis a carga:** `FileWatchingTests.SampleSolution_NewFileOnDisk_ShouldReachServer`
+   (90 s) e `MarkdownPreviewTests.Typing_ShouldDebounceAndRenderOffUiThread`. Tratar na 1B.
+
+## Recomendações para as próximas fases
+
+1. **Fase 1B (testes):** começar pelos dois testes instáveis acima, para a suíte ficar confiável
+   antes de crescer.
+2. **Fase 1E (executar e depurar):** a barra de executar/depurar no lugar da engrenagem, que desce
+   para a barra lateral (pedido do autor, no backlog). O terminal integrado já serve de saída do
+   `dotnet run`.
+3. **Terminal, se fizer falta:** acompanhar a pasta atual do shell (OSC 7) para links relativos
+   depois de `cd`; busca na saída; fonte de reserva para ideogramas; reflow ao redimensionar.
+
