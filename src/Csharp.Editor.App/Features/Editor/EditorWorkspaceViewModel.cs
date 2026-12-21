@@ -35,8 +35,10 @@ internal sealed partial class EditorWorkspaceViewModel : ObservableObject
         IDialogService? dialogs = null,
         ILogger<EditorWorkspaceViewModel>? logger = null,
         SettingsService? settings = null,
-        LanguageFeatures? language = null)
+        LanguageFeatures? language = null,
+        Infrastructure.Metrics.MetricsLog? metrics = null)
     {
+        Metrics = metrics;
         _language = language;
         this.sync = sync;
         this.dialogs = dialogs;
@@ -49,6 +51,9 @@ internal sealed partial class EditorWorkspaceViewModel : ObservableObject
     /// <summary>Configurações atuais do editor; a view reage a mudanças nesta propriedade.</summary>
     [ObservableProperty]
     public partial UserSettings Settings { get; private set; }
+
+    /// <summary>Métricas (latência tecla → frame), quando registradas.</summary>
+    public Infrastructure.Metrics.MetricsLog? Metrics { get; }
 
     /// <summary>Ir para definição (comando <c>editor.goToDefinition</c>), ligado pelo shell; parâmetro opcional: posição.</summary>
     public System.Windows.Input.ICommand? GoToDefinition { get; set; }

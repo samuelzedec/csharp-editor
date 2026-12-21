@@ -27,6 +27,8 @@ internal sealed partial class MainWindowViewModel : ObservableObject
     private readonly KeymapProvider _keymaps;
     private readonly ExternalTerminal _terminal;
     private readonly SettingsService _settings;
+    private readonly Infrastructure.Metrics.MetricsLog _metrics;
+    private long? _openTimestamp;
     private readonly SettingsViewModel _settingsPanel;
 
     public MainWindowViewModel(
@@ -38,6 +40,7 @@ internal sealed partial class MainWindowViewModel : ObservableObject
         ExternalTerminal terminal,
         SettingsService settings,
         Csharp.Editor.Protocol.Lsp.Diagnostics.DiagnosticsFeature diagnostics,
+        Infrastructure.Metrics.MetricsLog metrics,
         SettingsViewModel settingsPanel,
         WelcomeViewModel welcome,
         EditorWorkspaceViewModel editor,
@@ -52,12 +55,20 @@ internal sealed partial class MainWindowViewModel : ObservableObject
         settings.Changed += ApplySettings;
         (Welcome, Editor, Explorer, Problems, StatusBar) = (welcome, editor, explorer, problems, statusBar);
 
+        _metrics = metrics;
         _host.StatusChanged += status => _ui.Post(() => StatusBar.Status = status);
+        _host.ProjectsInitialized += elapsed =>
+        {
+            metrics.Record("solution.projects_initialized", elapsed.TotalMilliseconds, "ms");
+            _ = SampleMemoryAsync();
+        };
         _host.ProgressChanged += progress => _ui.Post(() => StatusBar.ApplyProgress(progress));
         Problems.SummaryChanged += StatusBar.ApplyDiagnostics;
         diagnostics.DiagnosticsChanged += (uri, items) => _ui.Post(() =>
         {
             Problems.Apply(uri, items);
+            if (_openTimestamp is { } openedAt && items.Any(item => item.Severity != Csharp.Editor.Core.Diagnostics.DiagnosticSeverity.Hint))
+                _metrics.RecordElapsedOnce($"first-diagnostic:{openedAt}", "solution.first_diagnostic_shown", openedAt);
             Editor.ApplyDiagnostics(uri, items);
         });
 
@@ -240,9 +251,17 @@ internal sealed partial class MainWindowViewModel : ObservableObject
 
     public string Title => SolutionName is null ? "Csharp.Editor" : $"{SolutionName} — Csharp.Editor";
 
+    /// <summary>Memória da UI com a solução aberta, depois de a carga assentar.</summary>
+    private async Task SampleMemoryAsync()
+    {
+        await Task.Delay(TimeSpan.FromSeconds(5));
+        _metrics.RecordWorkingSet("memory.working_set_solution_open");
+    }
+
     public async Task OpenAsync(string path)
     {
         Welcome.Notification = null;
+        _openTimestamp = System.Diagnostics.Stopwatch.GetTimestamp();
         var opened = await _host.OpenAsync(path, CancellationToken.None);
         if (opened.IsFailure)
         {
@@ -287,5 +306,9 @@ internal sealed partial class MainWindowViewModel : ObservableObject
     /// <summary>Antes de sair: confirma arquivos não salvos. Devolve <c>false</c> se o usuário cancelar.</summary>
     public Task<bool> ConfirmExitAsync() => Editor.ConfirmCloseAllAsync();
 
-    public async Task ShutdownAsync() => await _host.DisposeAsync();
+    public async Task ShutdownAsync()
+    {
+        await _host.DisposeAsync();
+        await _metrics.DisposeAsync();
+    }
 }

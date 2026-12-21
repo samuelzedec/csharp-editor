@@ -156,6 +156,12 @@ internal sealed partial class EditorView : UserControl
     /// <summary>Gatilhos de completion: <c>.</c> e o primeiro caractere de um identificador.</summary>
     private void OnTextEntered(object? sender, Avalonia.Input.TextInputEventArgs e)
     {
+        if (_viewModel?.Metrics is { } metrics && TopLevel.GetTopLevel(this) is { } topLevel)
+        {
+            var typedAt = System.Diagnostics.Stopwatch.GetTimestamp();
+            topLevel.RequestAnimationFrame(_ => metrics.AddKeystroke(System.Diagnostics.Stopwatch.GetElapsedTime(typedAt).TotalMilliseconds));
+        }
+
         if (e.Text is not { Length: 1 } text || _completionWindow is not null)
             return;
 

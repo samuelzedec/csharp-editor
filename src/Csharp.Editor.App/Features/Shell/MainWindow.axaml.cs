@@ -18,11 +18,15 @@ internal sealed partial class MainWindow : Window
             TitleBar.Padding = new Thickness(78, 0, 12, 0);
     }
 
-    public MainWindow(MainWindowViewModel viewModel, KeyboardRouter keyboard) : this()
+    public MainWindow(MainWindowViewModel viewModel, KeyboardRouter keyboard, Infrastructure.Metrics.MetricsLog metrics) : this()
     {
         DataContext = viewModel;
         keyboard.Attach(this);
-        Opened += async (_, _) => await viewModel.InitializeAsync();
+        Opened += async (_, _) =>
+        {
+            RequestAnimationFrame(_ => metrics.RecordElapsed("startup.window_visible", Infrastructure.Metrics.MetricsLog.ProcessStart));
+            await viewModel.InitializeAsync();
+        };
     }
 
     private void OnTitleBarPointerPressed(object? sender, PointerPressedEventArgs e)

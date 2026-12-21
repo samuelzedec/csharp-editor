@@ -31,6 +31,7 @@ internal static class DependencyInjection
             services.ConfigureProtocolLayer(new RoslynServerOptions { LogsDirectory = paths.LogsDirectory });
 
             services.AddSingleton(paths);
+            services.AddSingleton<Infrastructure.Metrics.MetricsLog>();
             services.AddSingleton<IUiDispatcher, AvaloniaUiDispatcher>();
             services.AddSingleton<StorageDialogService>();
             services.AddSingleton<IDialogService>(provider => provider.GetRequiredService<StorageDialogService>());
