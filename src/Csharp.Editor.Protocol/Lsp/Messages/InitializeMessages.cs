@@ -87,6 +87,7 @@ public sealed class TextDocumentClientCapabilities
     public HoverCapabilities? Hover { get; init; }
     public DefinitionCapabilities? Definition { get; init; }
     public FormattingCapabilities? Formatting { get; init; }
+    public CodeActionCapabilities? CodeAction { get; init; }
     public FormattingCapabilities? RangeFormatting { get; init; }
     public PublishDiagnosticsCapabilities? PublishDiagnostics { get; init; }
     public DiagnosticCapabilities? Diagnostic { get; init; }

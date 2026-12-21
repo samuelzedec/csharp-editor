@@ -11,6 +11,11 @@ using Csharp.Editor.Protocol.Lsp.Messages;
 
 namespace Csharp.Editor.Protocol.Lsp.Language;
 
+public static class CodeActionCodes
+{
+    public const string NoEdit = "code_action.no_edit";
+}
+
 public static class LanguageCodes
 {
     public const string Unavailable = "language_server_unavailable";
@@ -103,6 +108,61 @@ public sealed class LanguageFeatures(DocumentSyncFeature documents) : ILanguageS
 
         return response.IsFailure ? response.Error : Editing.WorkspaceEditMapper.ToTextChanges(response.Value);
     }
+
+    /// <summary>
+    /// Ações rápidas para <paramref name="range"/>, já ordenadas (correções, depois refatorações). Os
+    /// diagnostics do trecho vão no contexto; o Roslyn também calcula os dele.
+    /// </summary>
+    public async Task<Result<IReadOnlyList<CodeActionEntry>>> CodeActionsAsync(
+        DocumentUri uri,
+        TextRange range,
+        IReadOnlyList<Csharp.Editor.Core.Diagnostics.EditorDiagnostic> diagnostics,
+        CancellationToken cancellationToken)
+    {
+        var response = await RequestAsync(
+            LspMethods.CodeAction,
+            new CodeActionParams
+            {
+                TextDocument = new TextDocumentIdentifier { Uri = uri.Value },
+                Range = LspRange.From(range),
+                Context = new CodeActionContext { Diagnostics = [.. diagnostics.Select(ToLsp)], TriggerKind = 1 },
+            },
+            LspJsonContext.Default.CodeActionParams,
+            cancellationToken).ConfigureAwait(false);
+
+        return response.IsFailure ? response.Error : Result<IReadOnlyList<CodeActionEntry>>.Success(CodeActionMapper.ToEntries(response.Value));
+    }
+
+    /// <summary>A edição da ação: a que já veio, ou pedida agora por <c>codeAction/resolve</c>.</summary>
+    public async Task<Result<Csharp.Editor.Core.Editing.WorkspaceChange>> ResolveCodeActionAsync(CodeActionEntry action, CancellationToken cancellationToken)
+    {
+        if (action.Edit is { } edit)
+            return edit;
+
+        if (action.ResolveHandle is not JsonElement handle)
+            return Error.Validation($"A ação \"{action.Title}\" não tem edição.", CodeActionCodes.NoEdit);
+
+        var response = await RequestAsync(LspMethods.CodeActionResolve, handle, LspJsonContext.Default.JsonElement, cancellationToken).ConfigureAwait(false);
+        if (response.IsFailure)
+            return response.Error;
+
+        if (response.Value.ValueKind != JsonValueKind.Object || !response.Value.TryGetProperty("edit", out var editElement))
+            return Error.Validation($"A ação \"{action.Title}\" precisa de uma etapa interativa que a IDE ainda não tem.", CodeActionCodes.NoEdit);
+
+        return Editing.WorkspaceEditMapper.ToChange(editElement);
+    }
+
+    private static JsonElement ToLsp(Csharp.Editor.Core.Diagnostics.EditorDiagnostic diagnostic) =>
+        JsonSerializer.SerializeToElement(
+            new LspDiagnosticOut
+            {
+                Range = LspRange.From(diagnostic.Range),
+                Severity = (int)diagnostic.Severity,
+                Code = diagnostic.Code,
+                Source = diagnostic.Source,
+                Message = diagnostic.Message,
+            },
+            LspJsonContext.Default.LspDiagnosticOut);
 
     private static TextDocumentPositionParams Position(DocumentUri uri, TextPosition position) =>
         new() { TextDocument = new TextDocumentIdentifier { Uri = uri.Value }, Position = LspPosition.From(position) };

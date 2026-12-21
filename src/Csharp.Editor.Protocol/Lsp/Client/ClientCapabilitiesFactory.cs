@@ -49,6 +49,18 @@ public static class ClientCapabilitiesFactory
             Hover = new HoverCapabilities { DynamicRegistration = false, ContentFormat = ["markdown", "plaintext"] },
             Definition = new DefinitionCapabilities { DynamicRegistration = false, LinkSupport = false },
             Formatting = new FormattingCapabilities { DynamicRegistration = false },
+            CodeAction = new CodeActionCapabilities
+            {
+                DynamicRegistration = false,
+                CodeActionLiteralSupport = new CodeActionLiteralSupport
+                {
+                    CodeActionKind = new CodeActionKindValueSet { ValueSet = ["", "quickfix", "refactor", "refactor.extract", "refactor.inline", "refactor.rewrite", "source", "source.organizeImports"] },
+                },
+                IsPreferredSupport = true,
+                DisabledSupport = true,
+                DataSupport = true,
+                ResolveSupport = new ResolveSupportCapabilities { Properties = ["edit"] },
+            },
             RangeFormatting = new FormattingCapabilities { DynamicRegistration = false },
             PublishDiagnostics = new PublishDiagnosticsCapabilities { RelatedInformation = false, VersionSupport = true },
             Diagnostic = new DiagnosticCapabilities { DynamicRegistration = true, RelatedDocumentSupport = false },

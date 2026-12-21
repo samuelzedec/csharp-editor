@@ -24,6 +24,8 @@ public static class LspMethods
     public const string Hover = "textDocument/hover";
     public const string Definition = "textDocument/definition";
     public const string Formatting = "textDocument/formatting";
+    public const string CodeAction = "textDocument/codeAction";
+    public const string CodeActionResolve = "codeAction/resolve";
     public const string RangeFormatting = "textDocument/rangeFormatting";
 }
 

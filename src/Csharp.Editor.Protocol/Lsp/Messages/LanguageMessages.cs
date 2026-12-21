@@ -42,3 +42,45 @@ public sealed class FormattingCapabilities
 {
     public bool? DynamicRegistration { get; init; }
 }
+public sealed class CodeActionParams
+{
+    public required TextDocumentIdentifier TextDocument { get; init; }
+    public required LspRange Range { get; init; }
+    public required CodeActionContext Context { get; init; }
+}
+
+public sealed class CodeActionContext
+{
+    public IReadOnlyList<System.Text.Json.JsonElement> Diagnostics { get; init; } = [];
+    public int? TriggerKind { get; init; }
+}
+
+public sealed class CodeActionCapabilities
+{
+    public bool? DynamicRegistration { get; init; }
+    public CodeActionLiteralSupport? CodeActionLiteralSupport { get; init; }
+    public bool? IsPreferredSupport { get; init; }
+    public bool? DisabledSupport { get; init; }
+    public bool? DataSupport { get; init; }
+    public ResolveSupportCapabilities? ResolveSupport { get; init; }
+}
+
+public sealed class CodeActionLiteralSupport
+{
+    public required CodeActionKindValueSet CodeActionKind { get; init; }
+}
+
+public sealed class CodeActionKindValueSet
+{
+    public required IReadOnlyList<string> ValueSet { get; init; }
+}
+
+/// <summary>Diagnostic enviado ao servidor no contexto de <c>textDocument/codeAction</c>.</summary>
+public sealed class LspDiagnosticOut
+{
+    public required LspRange Range { get; init; }
+    public int Severity { get; init; }
+    public string? Code { get; init; }
+    public string? Source { get; init; }
+    public string Message { get; init; } = string.Empty;
+}
