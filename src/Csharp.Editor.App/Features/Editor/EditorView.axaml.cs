@@ -53,7 +53,7 @@ internal sealed partial class EditorView : UserControl
         ApplyThemeColors();
         InstallIndentBackspace();
         Editor.TextArea.Caret.PositionChanged += (_, _) => PushCaret();
-        Editor.TextArea.LeftMargins.Add(_lightbulb);
+        PlaceLightbulb();
         _lightbulb.Clicked += () =>
         {
             Editor.Focus();
@@ -72,7 +72,7 @@ internal sealed partial class EditorView : UserControl
         Editor.LineNumbersForeground = CodeTheme.Brush("editorLineNumber.foreground") ?? Editor.LineNumbersForeground;
         Editor.TextArea.SelectionBrush = CodeTheme.Brush("editor.selectionBackground") ?? Editor.TextArea.SelectionBrush;
         Editor.TextArea.CaretBrush = CodeTheme.Brush("editorCursor.foreground") ?? Editor.TextArea.CaretBrush;
-        Editor.TextArea.TextView.Margin = new Avalonia.Thickness(0);
+        Editor.TextArea.TextView.Margin = new Avalonia.Thickness(6, 0, 0, 0);
         Editor.TextArea.TextView.CurrentLineBackground = CodeTheme.Brush("editor.lineHighlightBackground");
         Editor.TextArea.TextView.CurrentLineBorder = new Pen(Brushes.Transparent);
         Editor.Options.HighlightCurrentLine = true;
@@ -86,6 +86,18 @@ internal sealed partial class EditorView : UserControl
         Editor.Options.ShowTabsGlyph = "→";
     }
 
+    /// <summary>
+    /// A lâmpada fica junto da numeração, antes da linha pontilhada, para o código começar logo
+    /// depois da linha. Ligar a numeração recoloca número e linha no começo da lista de margens,
+    /// então a posição é refeita a cada mudança.
+    /// </summary>
+    private void PlaceLightbulb()
+    {
+        var margins = Editor.TextArea.LeftMargins;
+        margins.Remove(_lightbulb);
+        margins.Insert(Editor.ShowLineNumbers ? Math.Min(1, margins.Count) : 0, _lightbulb);
+    }
+
     private void ApplySettings(UserSettings settings)
     {
         var options = Editor.Options;
@@ -93,6 +105,7 @@ internal sealed partial class EditorView : UserControl
         _selectionWhitespace.IsEnabled = settings.Whitespace == WhitespaceMode.Selection;
         options.HighlightCurrentLine = settings.HighlightCurrentLine;
         Editor.ShowLineNumbers = settings.ShowLineNumbers;
+        PlaceLightbulb();
         if (settings.ShowLineNumbers && Editor.TextArea.LeftMargins is [var lineNumbers, ..])
             lineNumbers.Margin = new Avalonia.Thickness(8, 0, 4, 0);
 
