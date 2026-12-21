@@ -41,7 +41,7 @@ public sealed class RoslynLanguageServerHost(
 
     public async Task<Result> OpenAsync(string path, CancellationToken cancellationToken)
     {
-        var target = SolutionTarget.Resolve(path);
+        var target = await Task.Run(() => SolutionTarget.Resolve(path), cancellationToken).ConfigureAwait(false);
         if (target.IsFailure)
             return target.Error;
 

@@ -17,6 +17,7 @@ public static class DefaultServerRequestHandlers
     public const string WorkDoneProgressCreate = "window/workDoneProgress/create";
     public const string WorkspaceConfiguration = "workspace/configuration";
     public const string ShowMessageRequest = "window/showMessageRequest";
+    public const string DiagnosticRefresh = "workspace/diagnostic/refresh";
 
     public static void Register(JsonRpcConnection connection, Action<RegistrationParams>? onRegisterCapability = null)
     {
@@ -32,6 +33,7 @@ public static class DefaultServerRequestHandlers
         connection.AddRequestHandler(UnregisterCapability, Null);
         connection.AddRequestHandler(WorkDoneProgressCreate, Null);
         connection.AddRequestHandler(ShowMessageRequest, Null);
+        connection.AddRequestHandler(DiagnosticRefresh, Null);
         connection.AddRequestHandler(WorkspaceConfiguration, (parameters, _) =>
             ValueTask.FromResult(ConfigurationDefaults(parameters)));
     }
