@@ -49,6 +49,7 @@ public static class ClientCapabilitiesFactory
             Hover = new HoverCapabilities { DynamicRegistration = false, ContentFormat = ["markdown", "plaintext"] },
             Definition = new DefinitionCapabilities { DynamicRegistration = false, LinkSupport = false },
             Formatting = new FormattingCapabilities { DynamicRegistration = false },
+            Rename = new RenameCapabilities { DynamicRegistration = false, PrepareSupport = true },
             CodeAction = new CodeActionCapabilities
             {
                 DynamicRegistration = false,

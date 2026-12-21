@@ -84,3 +84,15 @@ public sealed class LspDiagnosticOut
     public string? Source { get; init; }
     public string Message { get; init; } = string.Empty;
 }
+public sealed class RenameParams
+{
+    public required TextDocumentIdentifier TextDocument { get; init; }
+    public required LspPosition Position { get; init; }
+    public required string NewName { get; init; }
+}
+
+public sealed class RenameCapabilities
+{
+    public bool? DynamicRegistration { get; init; }
+    public bool? PrepareSupport { get; init; }
+}

@@ -25,6 +25,8 @@ public static class LspMethods
     public const string Definition = "textDocument/definition";
     public const string Formatting = "textDocument/formatting";
     public const string CodeAction = "textDocument/codeAction";
+    public const string PrepareRename = "textDocument/prepareRename";
+    public const string Rename = "textDocument/rename";
     public const string CodeActionResolve = "codeAction/resolve";
     public const string RangeFormatting = "textDocument/rangeFormatting";
 }

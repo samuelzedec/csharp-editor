@@ -14,6 +14,7 @@ namespace Csharp.Editor.Protocol.Lsp.Language;
 public static class CodeActionCodes
 {
     public const string NoEdit = "code_action.no_edit";
+    public const string CannotRename = "rename.not_allowed";
 }
 
 public static class LanguageCodes
@@ -151,6 +152,59 @@ public sealed class LanguageFeatures(DocumentSyncFeature documents) : ILanguageS
 
         return Editing.WorkspaceEditMapper.ToChange(editElement);
     }
+
+    /// <summary>
+    /// O símbolo em <paramref name="position"/> pode ser renomeado? Devolve o trecho do nome e o texto
+    /// inicial. <paramref name="text"/> serve quando o servidor responde só o range (ou <c>defaultBehavior</c>).
+    /// </summary>
+    public async Task<Result<RenameTarget>> PrepareRenameAsync(DocumentUri uri, TextPosition position, DocumentText text, CancellationToken cancellationToken)
+    {
+        var response = await RequestAsync(LspMethods.PrepareRename, Position(uri, position), LspJsonContext.Default.TextDocumentPositionParams, cancellationToken).ConfigureAwait(false);
+        if (response.IsFailure)
+            return response.Error.Type == ErrorType.Protocol ? CannotRenameError(response.Error.Message) : response.Error;
+
+        var value = response.Value;
+        if (value.ValueKind != JsonValueKind.Object)
+            return CannotRenameError(null);
+
+        if (value.TryGetProperty("range", out var rangeElement) && rangeElement.Deserialize(LspJsonContext.Default.LspRange) is { } withPlaceholder)
+        {
+            var range = withPlaceholder.ToTextRange();
+            return new RenameTarget(range, LspLanguageMapper.String(value, "placeholder") ?? Slice(text, range));
+        }
+
+        if (value.TryGetProperty("start", out _) && value.Deserialize(LspJsonContext.Default.LspRange) is { } plain)
+        {
+            var range = plain.ToTextRange();
+            return new RenameTarget(range, Slice(text, range));
+        }
+
+        return CannotRenameError(null);
+    }
+
+    /// <summary>Edição de workspace que renomeia o símbolo em todos os arquivos.</summary>
+    public async Task<Result<Csharp.Editor.Core.Editing.WorkspaceChange>> RenameAsync(DocumentUri uri, TextPosition position, string newName, CancellationToken cancellationToken)
+    {
+        var response = await RequestAsync(
+            LspMethods.Rename,
+            new RenameParams { TextDocument = new TextDocumentIdentifier { Uri = uri.Value }, Position = LspPosition.From(position), NewName = newName },
+            LspJsonContext.Default.RenameParams,
+            cancellationToken).ConfigureAwait(false);
+
+        if (response.IsFailure)
+            return response.Error.Type == ErrorType.Protocol ? CannotRenameError(response.Error.Message) : response.Error;
+
+        return Editing.WorkspaceEditMapper.ToChange(response.Value);
+    }
+
+    private static string Slice(DocumentText text, TextRange range)
+    {
+        var start = text.ToOffset(range.Start);
+        return text.Content[start..Math.Max(start, text.ToOffset(range.End))];
+    }
+
+    private static Error CannotRenameError(string? detail) =>
+        Error.Validation(detail is { Length: > 0 } ? $"Não é possível renomear aqui: {detail}" : "Não é possível renomear este elemento.", CodeActionCodes.CannotRename);
 
     private static JsonElement ToLsp(Csharp.Editor.Core.Diagnostics.EditorDiagnostic diagnostic) =>
         JsonSerializer.SerializeToElement(

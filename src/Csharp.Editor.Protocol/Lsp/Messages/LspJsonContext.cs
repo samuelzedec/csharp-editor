@@ -7,6 +7,7 @@ namespace Csharp.Editor.Protocol.Lsp.Messages;
     DefaultIgnoreCondition = JsonIgnoreCondition.WhenWritingNull)]
 [JsonSerializable(typeof(ConfigurationParams))]
 [JsonSerializable(typeof(CodeActionParams))]
+[JsonSerializable(typeof(RenameParams))]
 [JsonSerializable(typeof(LspDiagnosticOut))]
 [JsonSerializable(typeof(DocumentFormattingParams))]
 [JsonSerializable(typeof(DocumentRangeFormattingParams))]
