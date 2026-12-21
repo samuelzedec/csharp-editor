@@ -223,7 +223,7 @@ Legenda: **auto** = coberto por teste automatizado; **manual** = conferido pelo 
 | Explorer em cima; Problemas e Terminal embaixo; engrenagem no canto superior direito | auto (`ToolWindowsTests`) + manual |
 | Com a solução `Lup` aberta, o título é `Lup` | auto (título = nome da solução, `Workspace` sem nada aberto) |
 | `Alt+F12` abre o terminal na raiz da solução; `dotnet build` com cores, sem travar a UI | auto (comando, pasta inicial; gravação real de `dotnet build`) + manual (prompt na raiz e build com links clicáveis, conferidos pelo autor) |
-| `vim` abre, redimensionar reflete no programa, sair devolve o prompt | auto (gravações de `vim`, `less` e `top`; integração com `stty size` depois de redimensionar) + **pendente** (vim na IDE) |
+| `vim` abre, redimensionar reflete no programa, sair devolve o prompt | auto (gravações de `vim`, `less` e `top`; integração com `stty size` depois de redimensionar) + manual (`vim` na IDE: desenho, redimensionar, sair e quebra de linha depois, conferidos pelo autor) |
 | Duas abas e uma divisão ao mesmo tempo; fechar uma encerra só o shell dela | auto (`TerminalTabsTests`) + manual |
 | `Mod+clique` em `Program.cs(12,5)` abre o arquivo na linha 12, coluna 5 | auto (`TerminalLinksTests`) + manual |
 
@@ -251,7 +251,7 @@ Legenda: **auto** = coberto por teste automatizado; **manual** = conferido pelo 
 
 1. **Windows e Linux:** nada foi rodado fora do macOS arm64. Conferir ConPTY, a escolha do shell
    (PowerShell 7, Windows PowerShell, `cmd`), `Ctrl+C/V` e os atalhos `Ctrl+Shift`.
-2. **Conferências na tela** marcadas como pendentes acima (terminal no binário AOT; `vim` na IDE).
+2. **Conferência na tela** pendente acima: terminal no binário AOT.
 3. **Processos `BuildHost` órfãos:** apareceram três, de horas antes. Ver se fechar o app à força
    deixa o `BuildHost` do Roslyn para trás e, se deixar, encerrá-lo junto.
 4. **Testes sensíveis a carga:** `FileWatchingTests.SampleSolution_NewFileOnDisk_ShouldReachServer`
