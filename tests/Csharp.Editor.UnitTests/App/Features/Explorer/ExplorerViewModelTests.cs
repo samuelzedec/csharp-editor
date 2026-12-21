@@ -77,6 +77,41 @@ public sealed class ExplorerViewModelTests : IDisposable
         viewModel.Nodes[0].IsExpanded.ShouldBeFalse();
     }
 
+    [Theory(DisplayName = "Deve abrir a pasta com um clique no modo padrão e com dois no modo duplo clique")]
+    [InlineData(false, true, false)]
+    [InlineData(true, false, true)]
+    [Trait("Category", "Success")]
+    public async Task Click_Folder_ShouldRespectFolderClickMode(bool doubleClickMode, bool expandedAfterClick, bool expandedAfterDoubleClick)
+    {
+        // Arrange
+        Touch("src", "Program.cs");
+        var viewModel = new ExplorerViewModel { FolderClickMode = doubleClickMode ? FolderClickMode.DoubleClick : FolderClickMode.SingleClick };
+        await viewModel.LoadRootAsync(_root);
+        var folder = viewModel.Nodes[0];
+
+        // Act
+        await viewModel.OnClickedAsync(folder);
+        var afterClick = folder.IsExpanded;
+        if (folder.IsExpanded)
+            await viewModel.ToggleAsync(folder);
+        await viewModel.OnDoubleClickedAsync(folder);
+
+        // Assert
+        afterClick.ShouldBe(expandedAfterClick);
+        folder.IsExpanded.ShouldBe(expandedAfterDoubleClick);
+    }
+
+    [Fact(DisplayName = "Deve usar clique simples nas pastas por padrão")]
+    [Trait("Category", "Success")]
+    public void FolderClickMode_Default_ShouldBeSingleClick()
+    {
+        // Act
+        var viewModel = new ExplorerViewModel();
+
+        // Assert
+        viewModel.FolderClickMode.ShouldBe(FolderClickMode.SingleClick);
+    }
+
     [Fact(DisplayName = "Deve avisar a ativação quando um arquivo for ativado")]
     [Trait("Category", "Success")]
     public async Task ActivateAsync_File_ShouldRaiseFileActivated()
