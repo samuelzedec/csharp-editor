@@ -1,0 +1,66 @@
+<Window xmlns="https://github.com/avaloniaui"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:settings="using:Csharp.Editor.App.Features.Settings"
+        x:Class="Csharp.Editor.App.Features.Settings.SettingsWindow"
+        x:DataType="settings:SettingsViewModel"
+        x:CompileBindings="True"
+        Title="Configurações"
+        Width="560" Height="620"
+        WindowStartupLocation="CenterOwner"
+        ShowInTaskbar="False"
+        Background="{DynamicResource Editor.Background.Panel}">
+  <ScrollViewer>
+    <StackPanel Margin="24" Spacing="18">
+      <StackPanel Spacing="10">
+        <TextBlock Classes="SettingsSection" Text="Editor" />
+        <CheckBox Content="Tab insere espaços" IsChecked="{Binding InsertSpaces}" />
+        <Grid ColumnDefinitions="200,*">
+          <TextBlock Text="Tamanho da indentação" VerticalAlignment="Center" />
+          <NumericUpDown Grid.Column="1" Minimum="1" Maximum="16" Increment="1" FormatString="0" Width="120" HorizontalAlignment="Left" Value="{Binding IndentSize}" />
+        </Grid>
+        <TextBlock Classes="SettingsNotice" Text="{Binding EditorConfigNotice}" IsVisible="{Binding EditorConfigNotice, Converter={x:Static ObjectConverters.IsNotNull}}" />
+        <Grid ColumnDefinitions="200,*">
+          <TextBlock Text="Mostrar espaços em branco" VerticalAlignment="Center" />
+          <ComboBox Grid.Column="1" Width="200" ItemsSource="{Binding WhitespaceModes}" SelectedItem="{Binding Whitespace}">
+          </ComboBox>
+        </Grid>
+        <CheckBox Content="Números de linha" IsChecked="{Binding ShowLineNumbers}" />
+        <CheckBox Content="Destacar linha atual" IsChecked="{Binding HighlightCurrentLine}" />
+        <CheckBox Content="Quebra de linha automática" IsChecked="{Binding WordWrap}" />
+      </StackPanel>
+
+      <StackPanel Spacing="10">
+        <TextBlock Classes="SettingsSection" Text="Fonte" />
+        <Grid ColumnDefinitions="200,*">
+          <TextBlock Text="Família da fonte de código" VerticalAlignment="Center" />
+          <TextBox Grid.Column="1" Text="{Binding FontFamily}" />
+        </Grid>
+        <Grid ColumnDefinitions="200,*">
+          <TextBlock Text="Tamanho da fonte" VerticalAlignment="Center" />
+          <NumericUpDown Grid.Column="1" Minimum="8" Maximum="40" Increment="1" FormatString="0" Width="120" HorizontalAlignment="Left" Value="{Binding FontSize}" />
+        </Grid>
+        <CheckBox Content="Ligaduras" IsChecked="{Binding Ligatures}" />
+        <TextBlock Classes="SettingsNotice" Text="Desligar ligaduras ainda não é suportado pelo editor (AvaloniaEdit 12)." />
+      </StackPanel>
+
+      <StackPanel Spacing="10">
+        <TextBlock Classes="SettingsSection" Text="Terminal" />
+        <Grid ColumnDefinitions="200,*">
+          <TextBlock Text="App de terminal externo" VerticalAlignment="Center" />
+          <TextBox Grid.Column="1" PlaceholderText="Padrão do sistema" Text="{Binding TerminalApplication}" />
+        </Grid>
+      </StackPanel>
+
+      <StackPanel Spacing="10">
+        <TextBlock Classes="SettingsSection" Text="Explorer" />
+        <Grid ColumnDefinitions="200,*">
+          <TextBlock Text="Abrir pastas com" VerticalAlignment="Center" />
+          <ComboBox Grid.Column="1" Width="200" ItemsSource="{Binding FolderClickModes}" SelectedItem="{Binding FolderClickMode}">
+          </ComboBox>
+        </Grid>
+      </StackPanel>
+
+      <TextBlock Classes="SettingsNotice" Text="{Binding SettingsFilePath, StringFormat='Salvo em {0}'}" TextWrapping="Wrap" />
+    </StackPanel>
+  </ScrollViewer>
+</Window>

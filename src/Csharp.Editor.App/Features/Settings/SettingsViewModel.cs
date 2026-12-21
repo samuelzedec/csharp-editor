@@ -1,0 +1,142 @@
+using CommunityToolkit.Mvvm.ComponentModel;
+
+using Csharp.Editor.App.Features.Editor;
+
+namespace Csharp.Editor.App.Features.Settings;
+
+/// <summary>Opção de ComboBox: o texto exibido vem de <see cref="ToString"/>.</summary>
+internal sealed record Choice<T>(T Value, string Title)
+{
+    public override string ToString() => Title;
+}
+
+/// <summary>
+/// Painel de configurações básicas: cada campo vale na hora e é salvo em <c>settings.json</c>.
+/// Campos de indentação mostram "Definido pelo .editorconfig" quando o arquivo atual tem um.
+/// </summary>
+internal sealed partial class SettingsViewModel : ObservableObject
+{
+    private readonly SettingsService _settings;
+    private readonly EditorWorkspaceViewModel? _editor;
+    private bool _loading;
+
+    public SettingsViewModel(SettingsService settings, EditorWorkspaceViewModel? editor = null)
+    {
+        _settings = settings;
+        _editor = editor;
+        Load(settings.Current);
+        settings.Changed += Load;
+        if (editor is not null)
+            editor.PropertyChanged += (_, e) =>
+            {
+                if (e.PropertyName == nameof(EditorWorkspaceViewModel.ActiveTab))
+                    OnPropertyChanged(nameof(EditorConfigNotice));
+            };
+    }
+
+    public IReadOnlyList<Choice<WhitespaceMode>> WhitespaceModes { get; } =
+    [
+        new(WhitespaceMode.Off, "Nunca"),
+        new(WhitespaceMode.Always, "Sempre"),
+        new(WhitespaceMode.Selection, "Só na seleção"),
+    ];
+
+    public IReadOnlyList<Choice<Explorer.FolderClickMode>> FolderClickModes { get; } =
+    [
+        new(Explorer.FolderClickMode.SingleClick, "Um clique"),
+        new(Explorer.FolderClickMode.DoubleClick, "Dois cliques"),
+    ];
+
+    [ObservableProperty]
+    public partial bool InsertSpaces { get; set; }
+
+    [ObservableProperty]
+    public partial decimal IndentSize { get; set; }
+
+    [ObservableProperty]
+    public partial Choice<WhitespaceMode>? Whitespace { get; set; }
+
+    [ObservableProperty]
+    public partial bool ShowLineNumbers { get; set; }
+
+    [ObservableProperty]
+    public partial bool HighlightCurrentLine { get; set; }
+
+    [ObservableProperty]
+    public partial bool WordWrap { get; set; }
+
+    [ObservableProperty]
+    public partial string FontFamily { get; set; } = string.Empty;
+
+    [ObservableProperty]
+    public partial decimal FontSize { get; set; }
+
+    [ObservableProperty]
+    public partial bool Ligatures { get; set; }
+
+    [ObservableProperty]
+    public partial string? TerminalApplication { get; set; }
+
+    [ObservableProperty]
+    public partial Choice<Explorer.FolderClickMode>? FolderClickMode { get; set; }
+
+    /// <summary>Aviso quando o arquivo atual tem indentação vinda do <c>.editorconfig</c>.</summary>
+    public string? EditorConfigNotice => _editor?.ActiveTab?.Indentation is { FromEditorConfig: true } indentation
+        ? $"Definido pelo .editorconfig neste arquivo ({indentation.DisplayText})"
+        : null;
+
+    public string SettingsFilePath => _settings.FilePath;
+
+    private void Load(UserSettings settings)
+    {
+        _loading = true;
+        try
+        {
+            InsertSpaces = settings.InsertSpaces;
+            IndentSize = settings.IndentSize;
+            Whitespace = WhitespaceModes.First(choice => choice.Value == settings.Whitespace);
+            ShowLineNumbers = settings.ShowLineNumbers;
+            HighlightCurrentLine = settings.HighlightCurrentLine;
+            WordWrap = settings.WordWrap;
+            FontFamily = settings.FontFamily;
+            FontSize = (decimal)settings.FontSize;
+            Ligatures = settings.Ligatures;
+            TerminalApplication = settings.TerminalApplication;
+            FolderClickMode = FolderClickModes.First(choice => choice.Value == settings.FolderClickMode);
+        }
+        finally
+        {
+            _loading = false;
+        }
+
+        OnPropertyChanged(nameof(EditorConfigNotice));
+    }
+
+    /// <summary>Monta as configurações a partir dos campos atuais.</summary>
+    public UserSettings ToSettings(UserSettings current) => current with
+    {
+        InsertSpaces = InsertSpaces,
+        IndentSize = (int)IndentSize,
+        Whitespace = Whitespace?.Value ?? current.Whitespace,
+        ShowLineNumbers = ShowLineNumbers,
+        HighlightCurrentLine = HighlightCurrentLine,
+        WordWrap = WordWrap,
+        FontFamily = FontFamily,
+        FontSize = (double)FontSize,
+        Ligatures = Ligatures,
+        TerminalApplication = TerminalApplication,
+        FolderClickMode = FolderClickMode?.Value ?? current.FolderClickMode,
+    };
+
+    /// <summary>Última gravação disparada (os testes aguardam por ela).</summary>
+    public Task Saving { get; private set; } = Task.CompletedTask;
+
+    protected override void OnPropertyChanged(System.ComponentModel.PropertyChangedEventArgs e)
+    {
+        base.OnPropertyChanged(e);
+        if (_loading || e.PropertyName is nameof(EditorConfigNotice) or nameof(Saving))
+            return;
+
+        Saving = _settings.UpdateAsync(ToSettings, CancellationToken.None);
+    }
+}

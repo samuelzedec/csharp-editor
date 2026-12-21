@@ -4,6 +4,7 @@ using Csharp.Editor.App.Features.Commands;
 using Csharp.Editor.App.Features.Editor;
 using Csharp.Editor.App.Features.Explorer;
 using Csharp.Editor.App.Features.Problems;
+using Csharp.Editor.App.Features.Settings;
 using Csharp.Editor.App.Features.StatusBar;
 using Csharp.Editor.App.Features.Terminal;
 using Csharp.Editor.App.Features.Welcome;
@@ -25,6 +26,8 @@ internal sealed partial class MainWindowViewModel : ObservableObject
     private readonly CommandRegistry _commands;
     private readonly KeymapProvider _keymaps;
     private readonly ExternalTerminal _terminal;
+    private readonly SettingsService _settings;
+    private readonly SettingsViewModel _settingsPanel;
 
     public MainWindowViewModel(
         ILanguageServerHost host,
@@ -33,6 +36,8 @@ internal sealed partial class MainWindowViewModel : ObservableObject
         CommandRegistry commands,
         KeymapProvider keymaps,
         ExternalTerminal terminal,
+        SettingsService settings,
+        SettingsViewModel settingsPanel,
         WelcomeViewModel welcome,
         EditorWorkspaceViewModel editor,
         ExplorerViewModel explorer,
@@ -42,6 +47,8 @@ internal sealed partial class MainWindowViewModel : ObservableObject
     {
         (_host, _ui, _dialogs, _logger) = (host, ui, dialogs, logger);
         (_commands, _keymaps, _terminal) = (commands, keymaps, terminal);
+        (_settings, _settingsPanel) = (settings, settingsPanel);
+        settings.Changed += ApplySettings;
         (Welcome, Editor, Explorer, Problems, StatusBar) = (welcome, editor, explorer, problems, statusBar);
 
         _host.StatusChanged += status => _ui.Post(() => StatusBar.Status = status);
@@ -94,6 +101,7 @@ internal sealed partial class MainWindowViewModel : ObservableObject
             _caretSource.PropertyChanged += OnCaretSourceChanged;
 
         StatusBar.Caret = _caretSource?.Caret;
+        StatusBar.IndentationText = _caretSource?.Indentation.DisplayText;
         _commands.RefreshAvailability();
         if (_caretSource is { } active && IsSolutionOpen)
             _ = Explorer.RevealAsync(active.FilePath);
@@ -103,6 +111,8 @@ internal sealed partial class MainWindowViewModel : ObservableObject
     {
         if (e.PropertyName == nameof(EditorDocumentViewModel.Caret))
             StatusBar.Caret = _caretSource?.Caret;
+        else if (e.PropertyName == nameof(EditorDocumentViewModel.Indentation))
+            StatusBar.IndentationText = _caretSource?.Indentation.DisplayText;
     }
 
     public WelcomeViewModel Welcome { get; }
@@ -126,14 +136,40 @@ internal sealed partial class MainWindowViewModel : ObservableObject
     /// <summary>Carrega keymap e recentes e abre <see cref="InitialPath"/>; chamado quando a janela abre.</summary>
     public async Task InitializeAsync()
     {
+        await _settings.LoadAsync(CancellationToken.None);
         await _keymaps.LoadAsync(CancellationToken.None);
         await Welcome.LoadAsync(CancellationToken.None);
         if (InitialPath is { } path)
             await OpenAsync(path);
     }
 
+    private void ApplySettings(UserSettings settings)
+    {
+        Explorer.FolderClickMode = settings.FolderClickMode;
+        _terminal.Application = settings.TerminalApplication;
+    }
+
+    private Task ToggleWhitespaceAsync() =>
+        _settings.UpdateAsync(
+            current => current with
+            {
+                Whitespace = current.Whitespace switch
+                {
+                    WhitespaceMode.Off => WhitespaceMode.Always,
+                    WhitespaceMode.Always => WhitespaceMode.Selection,
+                    _ => WhitespaceMode.Off,
+                },
+            },
+            CancellationToken.None);
+
     private void RegisterCommands()
     {
+        _commands.Register(CommandIds.SettingsOpen, "Configurações", _ =>
+        {
+            _dialogs.ShowSettings(_settingsPanel);
+            return Task.CompletedTask;
+        });
+        _commands.Register(CommandIds.ViewToggleWhitespace, "Alternar espaços em branco (nunca, sempre, seleção)", _ => ToggleWhitespaceAsync());
         _commands.Register(CommandIds.SolutionOpen, "Abrir solução…", _ => OpenSolutionDialogAsync());
         _commands.Register(CommandIds.SolutionOpenFolder, "Abrir pasta…", _ => OpenFolderDialogAsync());
         _commands.Register(CommandIds.SolutionClose, "Fechar solução", _ => CloseSolutionAsync(), _ => IsSolutionOpen);

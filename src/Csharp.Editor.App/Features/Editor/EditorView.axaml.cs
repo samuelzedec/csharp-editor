@@ -4,6 +4,7 @@ using Avalonia.Threading;
 
 using AvaloniaEdit.TextMate;
 
+using Csharp.Editor.App.Features.Settings;
 using Csharp.Editor.Core.Text;
 
 namespace Csharp.Editor.App.Features.Editor;
@@ -16,13 +17,23 @@ internal sealed partial class EditorView : UserControl
 {
     private static readonly EditorTheme CodeTheme = new();
     private readonly TextMate.Installation _textMate;
+    private readonly SelectionWhitespaceRenderer _selectionWhitespace;
     private EditorWorkspaceViewModel? _viewModel;
+    private EditorDocumentViewModel? _shownDocument;
 
     public EditorView()
     {
         InitializeComponent();
         _textMate = Editor.InstallTextMate(CodeTheme);
+        _selectionWhitespace = new SelectionWhitespaceRenderer(Editor.TextArea);
+        Editor.TextArea.TextView.BackgroundRenderers.Add(_selectionWhitespace);
+        Editor.TextArea.SelectionChanged += (_, _) =>
+        {
+            if (_selectionWhitespace.IsEnabled)
+                Editor.TextArea.TextView.InvalidateLayer(_selectionWhitespace.Layer);
+        };
         ApplyThemeColors();
+        InstallIndentBackspace();
         Editor.TextArea.Caret.PositionChanged += (_, _) => PushCaret();
         DataContextChanged += (_, _) => Attach(DataContext as EditorWorkspaceViewModel);
     }
@@ -40,6 +51,92 @@ internal sealed partial class EditorView : UserControl
         Editor.Options.HighlightCurrentLine = true;
         if (Editor.TextArea.LeftMargins is [var lineNumbers, ..])
             lineNumbers.Margin = new Avalonia.Thickness(8, 0, 12, 0);
+
+        var whitespace = CodeTheme.Brush("editorWhitespace.foreground") ?? Brushes.Gray;
+        Editor.TextArea.TextView.NonPrintableCharacterBrush = whitespace;
+        _selectionWhitespace.Brush = whitespace;
+        Editor.Options.ShowSpacesGlyph = "·";
+        Editor.Options.ShowTabsGlyph = "→";
+    }
+
+    private void ApplySettings(UserSettings settings)
+    {
+        var options = Editor.Options;
+        options.ShowSpaces = options.ShowTabs = settings.Whitespace == WhitespaceMode.Always;
+        _selectionWhitespace.IsEnabled = settings.Whitespace == WhitespaceMode.Selection;
+        options.HighlightCurrentLine = settings.HighlightCurrentLine;
+        Editor.ShowLineNumbers = settings.ShowLineNumbers;
+        if (settings.ShowLineNumbers && Editor.TextArea.LeftMargins is [var lineNumbers, ..])
+            lineNumbers.Margin = new Avalonia.Thickness(8, 0, 12, 0);
+
+        Editor.WordWrap = settings.WordWrap;
+        Editor.FontFamily = new FontFamily(settings.FontFamily);
+        Editor.FontSize = settings.FontSize;
+        Editor.TextArea.TextView.InvalidateLayer(_selectionWhitespace.Layer);
+    }
+
+    private void ApplyIndentation(Indentation indentation)
+    {
+        Editor.Options.ConvertTabsToSpaces = indentation.InsertSpaces;
+        Editor.Options.IndentationSize = indentation.InsertSpaces ? indentation.Size : indentation.TabWidth;
+    }
+
+    /// <summary>
+    /// Troca o binding de Backspace do AvaloniaEdit: numa indentação só de espaços apaga um nível inteiro.
+    /// O primeiro binding do comando consome a tecla mesmo sem tratar, então o caso comum é refeito aqui.
+    /// </summary>
+    private void InstallIndentBackspace()
+    {
+        var bindings = Editor.TextArea.DefaultInputHandler.Editing.CommandBindings;
+        if (bindings.FirstOrDefault(binding => binding.Command == AvaloniaEdit.EditingCommands.Backspace) is { } original)
+            bindings.Remove(original);
+
+        bindings.Add(new AvaloniaEdit.RoutedCommandBinding(
+            AvaloniaEdit.EditingCommands.Backspace,
+            (_, e) =>
+            {
+                Backspace();
+                e.Handled = true;
+            },
+            (_, e) =>
+            {
+                e.CanExecute = !Editor.IsReadOnly;
+                e.Handled = true;
+            }));
+    }
+
+    private void Backspace()
+    {
+        var area = Editor.TextArea;
+        var document = area.Document;
+        if (document is null)
+            return;
+
+        if (!area.Selection.IsEmpty)
+        {
+            area.Selection.ReplaceSelectionWithText(string.Empty);
+            return;
+        }
+
+        var offset = area.Caret.Offset;
+        if (offset == 0)
+            return;
+
+        var line = document.GetLineByOffset(offset);
+        if (offset == line.Offset && line.PreviousLine is { } previous)
+        {
+            document.Remove(previous.EndOffset, previous.DelimiterLength);
+            return;
+        }
+
+        var indentation = _shownDocument?.Indentation ?? Indentation.FromSettings(UserSettings.Default);
+        var length = indentation.BackspaceLength(document.GetText(line.Offset, offset - line.Offset));
+        if (length == 0)
+            length = offset - AvaloniaEdit.Document.TextUtilities.GetNextCaretPosition(
+                document, offset, AvaloniaEdit.Document.LogicalDirection.Backward, AvaloniaEdit.Document.CaretPositioningMode.Normal);
+
+        if (length > 0)
+            document.Remove(offset - length, length);
     }
 
     private void Attach(EditorWorkspaceViewModel? viewModel)
@@ -56,6 +153,7 @@ internal sealed partial class EditorView : UserControl
 
         viewModel.PropertyChanged += OnViewModelPropertyChanged;
         viewModel.NavigationRequested += OnNavigationRequested;
+        ApplySettings(viewModel.Settings);
         ShowDocument(viewModel.ActiveTab);
     }
 
@@ -63,10 +161,31 @@ internal sealed partial class EditorView : UserControl
     {
         if (e.PropertyName == nameof(EditorWorkspaceViewModel.ActiveTab))
             ShowDocument(_viewModel?.ActiveTab);
+        else if (e.PropertyName == nameof(EditorWorkspaceViewModel.Settings) && _viewModel is not null)
+            ApplySettings(_viewModel.Settings);
+    }
+
+    private void OnShownDocumentPropertyChanged(object? sender, System.ComponentModel.PropertyChangedEventArgs e)
+    {
+        if (e.PropertyName == nameof(EditorDocumentViewModel.Indentation) && _shownDocument is { } document)
+            ApplyIndentation(document.Indentation);
     }
 
     private void ShowDocument(EditorDocumentViewModel? document)
     {
+        if (!ReferenceEquals(_shownDocument, document))
+        {
+            if (_shownDocument is not null)
+                _shownDocument.PropertyChanged -= OnShownDocumentPropertyChanged;
+
+            _shownDocument = document;
+            if (document is not null)
+            {
+                document.PropertyChanged += OnShownDocumentPropertyChanged;
+                ApplyIndentation(document.Indentation);
+            }
+        }
+
         if (document is null)
         {
             Editor.Document = new AvaloniaEdit.Document.TextDocument();

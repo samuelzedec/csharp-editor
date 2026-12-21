@@ -2,6 +2,7 @@ using System.Collections.ObjectModel;
 
 using CommunityToolkit.Mvvm.ComponentModel;
 
+using Csharp.Editor.App.Features.Settings;
 using Csharp.Editor.App.Infrastructure;
 using Csharp.Editor.Core.Text;
 using Csharp.Editor.Protocol.Lsp.Documents;
@@ -18,9 +19,37 @@ internal sealed record EditorNavigation(EditorDocumentViewModel Document, TextPo
 /// Abas do editor. Abrir lê o arquivo fora da UI thread; arquivos C# são sincronizados com o servidor
 /// pelo <see cref="DocumentSyncFeature"/> (didOpen, didChange incremental, didSave, didClose).
 /// </summary>
-internal sealed partial class EditorWorkspaceViewModel(DocumentSyncFeature sync, IDialogService? dialogs = null, ILogger<EditorWorkspaceViewModel>? logger = null) : ObservableObject
+internal sealed partial class EditorWorkspaceViewModel : ObservableObject
 {
-    private readonly ILogger _logger = logger ?? NullLogger<EditorWorkspaceViewModel>.Instance;
+    private readonly DocumentSyncFeature sync;
+    private readonly IDialogService? dialogs;
+    private readonly ILogger _logger;
+
+    public EditorWorkspaceViewModel(
+        DocumentSyncFeature sync,
+        IDialogService? dialogs = null,
+        ILogger<EditorWorkspaceViewModel>? logger = null,
+        SettingsService? settings = null)
+    {
+        this.sync = sync;
+        this.dialogs = dialogs;
+        _logger = logger ?? NullLogger<EditorWorkspaceViewModel>.Instance;
+        Settings = settings?.Current ?? UserSettings.Default;
+        if (settings is not null)
+            settings.Changed += updated => _ = ApplySettingsAsync(updated);
+    }
+
+    /// <summary>Configurações atuais do editor; a view reage a mudanças nesta propriedade.</summary>
+    [ObservableProperty]
+    public partial UserSettings Settings { get; private set; }
+
+    /// <summary>Aplica configurações novas e recalcula a indentação efetiva de cada aba aberta.</summary>
+    public async Task ApplySettingsAsync(UserSettings settings)
+    {
+        Settings = settings;
+        foreach (var tab in Tabs.ToList())
+            tab.Indentation = await Indentation.ResolveAsync(tab.FilePath, settings, CancellationToken.None);
+    }
 
     public ObservableCollection<EditorDocumentViewModel> Tabs { get; } = [];
 
@@ -53,10 +82,11 @@ internal sealed partial class EditorWorkspaceViewModel(DocumentSyncFeature sync,
                 return null;
             }
 
+            var indentation = await Indentation.ResolveAsync(path, Settings, CancellationToken.None);
             document = Tabs.FirstOrDefault(tab => string.Equals(tab.FilePath, path, StringComparison.OrdinalIgnoreCase));
             if (document is null)
             {
-                document = new EditorDocumentViewModel(path, content.Value.Text, content.Value.Encoding);
+                document = new EditorDocumentViewModel(path, content.Value.Text, content.Value.Encoding) { Indentation = indentation };
                 document.ChangesReady += OnChangesReady;
                 Tabs.Add(document);
                 if (document.LanguageId is { } languageId)

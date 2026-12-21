@@ -19,6 +19,9 @@ internal interface IDialogService
 
     /// <summary>Pergunta se salva as alterações antes de fechar: Salvar, Não salvar ou Cancelar.</summary>
     Task<SaveChoice> AskSaveChangesAsync(string message);
+
+    /// <summary>Mostra o painel de configurações (uma janela só; se já estiver aberta, traz para frente).</summary>
+    void ShowSettings(Features.Settings.SettingsViewModel settings);
 }
 
 /// <summary>Diálogos nativos de abrir, a partir da janela principal.</summary>
@@ -50,6 +53,25 @@ internal sealed class StorageDialogService : IDialogService
 
         var folders = await storage.OpenFolderPickerAsync(new FolderPickerOpenOptions { Title = "Abrir pasta", AllowMultiple = false });
         return folders is [var folder, ..] ? folder.TryGetLocalPath() : null;
+    }
+
+    private Features.Settings.SettingsWindow? _settingsWindow;
+
+    public void ShowSettings(Features.Settings.SettingsViewModel settings)
+    {
+        if (_settingsWindow is { } open)
+        {
+            open.Activate();
+            return;
+        }
+
+        var window = new Features.Settings.SettingsWindow { DataContext = settings };
+        window.Closed += (_, _) => _settingsWindow = null;
+        _settingsWindow = window;
+        if (Owner is Window owner)
+            window.Show(owner);
+        else
+            window.Show();
     }
 
     public async Task<SaveChoice> AskSaveChangesAsync(string message)
