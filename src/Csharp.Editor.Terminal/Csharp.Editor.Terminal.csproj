@@ -12,4 +12,8 @@
     <InternalsVisibleTo Include="Csharp.Editor.UnitTests" />
   </ItemGroup>
 
+  <ItemGroup>
+    <PackageReference Include="Porta.Pty" />
+  </ItemGroup>
+
 </Project>

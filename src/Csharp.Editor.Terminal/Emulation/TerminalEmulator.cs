@@ -104,6 +104,39 @@ public sealed class TerminalEmulator : IVtHandler
         return string.Join('\n', lines).TrimEnd('\n');
     }
 
+    /// <summary>Total de linhas (histórico + tela).</summary>
+    public int LineCount => ScrollbackCount + Rows;
+
+    /// <summary>
+    /// Texto entre duas posições, as duas inclusive (a ordem não importa). Linhas quebradas pela
+    /// largura voltam unidas; as demais, separadas por <c>\n</c>, sem os espaços do fim.
+    /// </summary>
+    public string GetText(TerminalPosition start, TerminalPosition end)
+    {
+        if (start > end)
+            (start, end) = (end, start);
+
+        var first = Math.Clamp(start.Line, 0, LineCount - 1);
+        var last = Math.Clamp(end.Line, 0, LineCount - 1);
+        var builder = new StringBuilder();
+        for (var index = first; index <= last; index++)
+        {
+            var line = GetLine(index);
+            var from = index == start.Line ? Math.Clamp(start.Column, 0, line.Length) : 0;
+            var to = index == end.Line ? Math.Clamp(end.Column + 1, 0, line.Length) : line.Length;
+            var text = new StringBuilder();
+            for (var column = from; column < to; column++)
+                text.Append(line[column].Text);
+
+            var wrapped = line.IsWrapped && index < last && to == line.Length;
+            builder.Append(wrapped ? text.ToString() : text.ToString().TrimEnd());
+            if (index < last && !wrapped)
+                builder.Append('\n');
+        }
+
+        return builder.ToString();
+    }
+
     public void Feed(ReadOnlySpan<byte> data)
     {
         foreach (var value in data)
