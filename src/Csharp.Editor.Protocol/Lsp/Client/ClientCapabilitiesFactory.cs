@@ -1,0 +1,48 @@
+using Csharp.Editor.Protocol.Lsp.Messages;
+
+namespace Csharp.Editor.Protocol.Lsp.Client;
+
+/// <summary>
+/// Capabilities que o cliente realmente implementa nesta fase. Anunciar algo que não suportamos
+/// faz o servidor mandar requests que ficariam sem resposta.
+/// </summary>
+public static class ClientCapabilitiesFactory
+{
+    public static ClientCapabilities Create() => new()
+    {
+        General = new GeneralClientCapabilities { PositionEncodings = ["utf-16"] },
+        Window = new WindowClientCapabilities { WorkDoneProgress = true },
+        Workspace = new WorkspaceClientCapabilities
+        {
+            ApplyEdit = false,
+            Configuration = true,
+            WorkspaceFolders = true,
+            DidChangeConfiguration = new DidChangeConfigurationCapabilities { DynamicRegistration = false },
+            Diagnostics = new RefreshCapabilities { RefreshSupport = true },
+        },
+        TextDocument = new TextDocumentClientCapabilities
+        {
+            Synchronization = new SynchronizationCapabilities { DynamicRegistration = false, DidSave = true, WillSave = false, WillSaveWaitUntil = false },
+            Completion = new CompletionCapabilities
+            {
+                DynamicRegistration = false,
+                ContextSupport = true,
+                CompletionItem = new CompletionItemCapabilities
+                {
+                    SnippetSupport = false,
+                    CommitCharactersSupport = false,
+                    DocumentationFormat = ["plaintext", "markdown"],
+                    DeprecatedSupport = true,
+                    InsertReplaceSupport = false,
+                    LabelDetailsSupport = false,
+                    ResolveSupport = new ResolveSupportCapabilities { Properties = ["documentation", "detail"] },
+                },
+                CompletionList = new CompletionListCapabilities { ItemDefaults = ["commitCharacters", "editRange", "insertTextFormat", "data"] },
+            },
+            Hover = new HoverCapabilities { DynamicRegistration = false, ContentFormat = ["markdown", "plaintext"] },
+            Definition = new DefinitionCapabilities { DynamicRegistration = false, LinkSupport = false },
+            PublishDiagnostics = new PublishDiagnosticsCapabilities { RelatedInformation = false, VersionSupport = true },
+            Diagnostic = new DiagnosticCapabilities { DynamicRegistration = true, RelatedDocumentSupport = false },
+        },
+    };
+}

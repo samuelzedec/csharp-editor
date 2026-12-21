@@ -45,11 +45,12 @@ public sealed class FileProtocolTrace : IProtocolTrace, IAsyncDisposable
     {
         await using var stream = new FileStream(FilePath, FileMode.Append, FileAccess.Write, FileShare.ReadWrite, 4096, useAsync: true);
         await using var writer = new StreamWriter(stream, new UTF8Encoding(false));
-        await foreach (var line in _lines.Reader.ReadAllAsync().ConfigureAwait(false))
+        while (await _lines.Reader.WaitToReadAsync().ConfigureAwait(false))
         {
-            await writer.WriteLineAsync(line).ConfigureAwait(false);
-            if (_lines.Reader.Count == 0)
-                await writer.FlushAsync().ConfigureAwait(false);
+            while (_lines.Reader.TryRead(out var line))
+                await writer.WriteLineAsync(line).ConfigureAwait(false);
+
+            await writer.FlushAsync().ConfigureAwait(false);
         }
     }
 
