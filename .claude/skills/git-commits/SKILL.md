@@ -41,6 +41,19 @@ Nunca adicionar `Co-Authored-By` ou qualquer trailer à mensagem.
 
 `chore` sem escopo para arquivos da raiz (`Directory.*.props`, `global.json`, `.editorconfig`, `.slnx`).
 
+## Antes de qualquer commit ou push
+
+```bash
+dotnet format
+dotnet format --verify-no-changes
+dotnet build
+dotnet test
+```
+
+Se `--verify-no-changes` falhar, corrija o que o format não resolveu sozinho. Mudanças feitas pelo
+format entram no commit da mesma intenção; formatação de arquivos que não tinham relação com a
+tarefa vai num commit separado `chore: aplica dotnet format`.
+
 ## Como organizar
 
 1. `git status` e `git diff HEAD --stat`.
@@ -72,4 +85,5 @@ docs(docs): registra ADR sobre cliente JSON-RPC próprio
 
 - Descrição em português, imperativo presente ("adiciona", "remove", "corrige")
 - Sem ponto final, sem trailers, sem `--no-verify`
+- Nunca commitar nem fazer push sem `dotnet format` e `dotnet format --verify-no-changes` passando
 - Hook falhou → corrigir, re-stagear e criar novo commit; nunca `--amend` em commit publicado

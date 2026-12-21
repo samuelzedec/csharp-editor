@@ -16,7 +16,9 @@ rodando **fora do processo** da UI, com um engine de análise estilo ReSharper n
 1. Antes de codar, leia a spec da fase atual e os ADRs citados nela.
 2. Apresente um plano curto (etapas + pacotes) e espere aprovação antes de começar uma etapa nova.
 3. Trabalhe **uma etapa por vez**, na ordem da spec. Cada etapa termina com:
-   `dotnet build` sem warnings → `dotnet test` verde → commit (skill `git-commits`).
+   `dotnet format` → `dotnet build` sem warnings → `dotnet test` verde → commit (skill `git-commits`).
+   **Nunca faça commit ou push sem rodar `dotnet format` na solução antes**, mesmo que os hooks já
+   tenham formatado os arquivos: o hook só cobre o que foi editado pelo Claude.
 4. **Escopo é lei.** O que está em "Fora de escopo" na spec não é implementado, nem "de brinde".
 5. **Não decida arquitetura em silêncio.** Se algo da spec não funcionar como descrito (API diferente,
    pacote incompatível com AOT, protocolo diferente do esperado), pare, explique o que encontrou e
@@ -29,6 +31,8 @@ rodando **fora do processo** da UI, com um engine de análise estilo ReSharper n
 ## Build & Test
 
 ```bash
+dotnet format          # sempre antes de commit/push
+dotnet format --verify-no-changes   # deve passar sem alterações
 dotnet build
 dotnet test
 dotnet run --project src/Csharp.Editor.App -- samples/SampleSolution/SampleSolution.slnx
