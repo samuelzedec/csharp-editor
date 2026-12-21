@@ -96,7 +96,7 @@ internal sealed partial class EditorView : UserControl
             lineNumbers.Margin = new Avalonia.Thickness(8, 0, 12, 0);
 
         Editor.WordWrap = settings.WordWrap;
-        Editor.FontFamily = new FontFamily(settings.FontFamily);
+        Editor.FontFamily = new FontFamily(Infrastructure.CodeFonts.Resolve(settings.FontFamily));
         Editor.FontSize = settings.FontSize;
         Editor.TextArea.TextView.InvalidateLayer(_selectionWhitespace.Layer);
     }

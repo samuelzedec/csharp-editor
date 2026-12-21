@@ -33,6 +33,11 @@
   </ItemGroup>
 
   <ItemGroup>
+    <!-- JetBrains Mono 2.304 (SIL OFL 1.1), licença junto dos arquivos e em THIRD-PARTY-NOTICES.md. -->
+    <AvaloniaResource Include="Assets/Fonts/JetBrainsMono/*.ttf" />
+  </ItemGroup>
+
+  <ItemGroup>
     <InternalsVisibleTo Include="Csharp.Editor.UnitTests" />
   </ItemGroup>
 

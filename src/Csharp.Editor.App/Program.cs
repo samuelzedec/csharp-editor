@@ -15,5 +15,8 @@ internal static class Program
         AppBuilder.Configure<App>()
             .UsePlatformDetect()
             .WithInterFont()
+            .ConfigureFonts(fonts => fonts.AddFontCollection(new Avalonia.Media.Fonts.EmbeddedFontCollection(
+                Infrastructure.CodeFonts.CollectionKey,
+                new Uri("avares://Csharp.Editor.App/Assets/Fonts/JetBrainsMono", UriKind.Absolute))))
             .LogToTrace();
 }
