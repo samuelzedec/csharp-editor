@@ -3,7 +3,7 @@
   <!-- Tokens da identidade visual (tema escuro). Estilos referenciam estes tokens, nunca cores soltas. -->
   <Color x:Key="Color.Background.Window">#FF17181B</Color>
   <Color x:Key="Color.Background.Panel">#FF1C1D21</Color>
-  <Color x:Key="Color.Background.Editor">#FF191A1D</Color>
+  <Color x:Key="Color.Background.Editor">#FF181818</Color>
   <Color x:Key="Color.Background.TitleBar">#FF141518</Color>
   <Color x:Key="Color.Background.StatusBar">#FF141518</Color>
   <Color x:Key="Color.Background.Hover">#FF26282D</Color>

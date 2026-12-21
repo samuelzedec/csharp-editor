@@ -1,11 +1,10 @@
 using Avalonia.Controls;
+using Avalonia.Media;
 using Avalonia.Threading;
 
 using AvaloniaEdit.TextMate;
 
 using Csharp.Editor.Core.Text;
-
-using TextMateSharp.Grammars;
 
 namespace Csharp.Editor.App.Features.Editor;
 
@@ -15,16 +14,32 @@ namespace Csharp.Editor.App.Features.Editor;
 /// </summary>
 internal sealed partial class EditorView : UserControl
 {
-    private static readonly RegistryOptions Registry = new(ThemeName.DarkPlus);
+    private static readonly EditorTheme CodeTheme = new();
     private readonly TextMate.Installation _textMate;
     private EditorWorkspaceViewModel? _viewModel;
 
     public EditorView()
     {
         InitializeComponent();
-        _textMate = Editor.InstallTextMate(Registry);
+        _textMate = Editor.InstallTextMate(CodeTheme);
+        ApplyThemeColors();
         Editor.TextArea.Caret.PositionChanged += (_, _) => PushCaret();
         DataContextChanged += (_, _) => Attach(DataContext as EditorWorkspaceViewModel);
+    }
+
+    /// <summary>Fundo, texto, seleção, cursor e números de linha vêm das cores do próprio tema.</summary>
+    private void ApplyThemeColors()
+    {
+        Editor.Background = CodeTheme.Brush("editor.background") ?? Editor.Background;
+        Editor.Foreground = CodeTheme.Brush("editor.foreground") ?? Editor.Foreground;
+        Editor.LineNumbersForeground = CodeTheme.Brush("editorLineNumber.foreground") ?? Editor.LineNumbersForeground;
+        Editor.TextArea.SelectionBrush = CodeTheme.Brush("editor.selectionBackground") ?? Editor.TextArea.SelectionBrush;
+        Editor.TextArea.CaretBrush = CodeTheme.Brush("editorCursor.foreground") ?? Editor.TextArea.CaretBrush;
+        Editor.TextArea.TextView.CurrentLineBackground = CodeTheme.Brush("editor.lineHighlightBackground");
+        Editor.TextArea.TextView.CurrentLineBorder = new Pen(Brushes.Transparent);
+        Editor.Options.HighlightCurrentLine = true;
+        if (Editor.TextArea.LeftMargins is [var lineNumbers, ..])
+            lineNumbers.Margin = new Avalonia.Thickness(8, 0, 12, 0);
     }
 
     private void Attach(EditorWorkspaceViewModel? viewModel)
@@ -62,8 +77,7 @@ internal sealed partial class EditorView : UserControl
             return;
 
         Editor.Document = document.Document;
-        var language = Registry.GetLanguageByExtension(document.Extension);
-        _textMate.SetGrammar(language is null ? null : Registry.GetScopeByLanguageId(language.Id));
+        _textMate.SetGrammar(CodeTheme.ScopeForExtension(document.Extension));
         var caret = document.Caret;
         Editor.TextArea.Caret.Position = new AvaloniaEdit.TextViewPosition(caret.Line + 1, caret.Character + 1);
         Dispatcher.UIThread.Post(() => Editor.Focus(), DispatcherPriority.Input);

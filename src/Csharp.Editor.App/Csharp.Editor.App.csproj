@@ -27,6 +27,7 @@
 
   <ItemGroup>
     <EmbeddedResource Include="Features/Commands/Keymaps/default.json" LogicalName="Csharp.Editor.App.Keymaps.default.json" />
+    <EmbeddedResource Include="Theme/csharp-editor-dark.json" LogicalName="Csharp.Editor.App.Theme.csharp-editor-dark.json" />
   </ItemGroup>
 
   <ItemGroup>
