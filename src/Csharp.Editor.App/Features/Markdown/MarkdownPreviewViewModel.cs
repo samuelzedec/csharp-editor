@@ -31,10 +31,10 @@ internal sealed partial class MarkdownPreviewViewModel : ObservableObject
     {
         _document = document;
         _render = render ?? (text => MarkdownParser.Parse(text, CodeHighlighter.Shared.Highlight));
+
+        // Com a pré-visualização visível, a mudança de modo já começa a primeira conversão.
         Mode = mode;
         document.ChangesReady += OnChangesReady;
-        if (IsPreviewVisible)
-            Refresh = RenderAsync(TimeSpan.Zero);
     }
 
     public static bool Supports(string extension) => extension is ".md" or ".markdown";
