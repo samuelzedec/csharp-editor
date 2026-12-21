@@ -6,6 +6,7 @@
         xmlns:status="using:Csharp.Editor.App.Features.StatusBar"
         xmlns:welcome="using:Csharp.Editor.App.Features.Welcome"
         xmlns:editor="using:Csharp.Editor.App.Features.Editor"
+        xmlns:layout="using:Csharp.Editor.App.Features.Layout"
         x:Class="Csharp.Editor.App.Features.Shell.MainWindow"
         x:DataType="shell:MainWindowViewModel"
         x:CompileBindings="True"
@@ -18,6 +19,13 @@
         ExtendClientAreaToDecorationsHint="True"
         ExtendClientAreaTitleBarHeightHint="36"
         Background="{DynamicResource Editor.Background.Window}">
+  <Window.Resources>
+    <DataTemplate x:Key="SideBarButton" x:DataType="layout:SideBarItem">
+      <Button Classes="SideBarButton" Classes.Active="{Binding IsActive}" Command="{Binding Command}" ToolTip.Tip="{Binding ToolTip}" ToolTip.Placement="Right">
+        <Image Width="18" Height="18" Source="{Binding Icon, Converter={x:Static explorer:FileIconConverter.Instance}}" />
+      </Button>
+    </DataTemplate>
+  </Window.Resources>
   <Grid RowDefinitions="36,*,Auto">
     <Border Name="TitleBar" Grid.Row="0" Classes="TitleBar">
       <Grid ColumnDefinitions="Auto,*,Auto">
@@ -28,15 +36,21 @@
 
     <ContentControl Grid.Row="1" Name="Body">
       <Panel>
-        <Grid IsVisible="{Binding IsSolutionOpen}" ColumnDefinitions="280,4,*">
-          <Border Grid.Column="0" Classes="SidePanel">
+        <Grid Name="Workbench" IsVisible="{Binding IsSolutionOpen}" ColumnDefinitions="40,280,4,*">
+          <Border Grid.Column="0" Classes="SideBar">
+            <DockPanel>
+              <ItemsControl DockPanel.Dock="Bottom" ItemsSource="{Binding SideBarBottom}" ItemTemplate="{StaticResource SideBarButton}" />
+              <ItemsControl ItemsSource="{Binding SideBarTop}" ItemTemplate="{StaticResource SideBarButton}" />
+            </DockPanel>
+          </Border>
+          <Border Name="ExplorerPane" Grid.Column="1" Classes="SidePanel">
             <explorer:ExplorerView DataContext="{Binding Explorer}" />
           </Border>
-          <GridSplitter Grid.Column="1" Classes="Splitter" ResizeDirection="Columns" />
-          <Grid Grid.Column="2" RowDefinitions="*,4,200">
+          <GridSplitter Name="ExplorerSplitter" Grid.Column="2" Classes="Splitter" ResizeDirection="Columns" />
+          <Grid Name="CenterArea" Grid.Column="3" RowDefinitions="*,4,200">
             <editor:EditorView Grid.Row="0" DataContext="{Binding Editor}" />
-            <GridSplitter Grid.Row="1" Classes="Splitter" ResizeDirection="Rows" />
-            <Border Grid.Row="2" Classes="BottomPanel">
+            <GridSplitter Name="BottomSplitter" Grid.Row="1" Classes="Splitter" ResizeDirection="Rows" />
+            <Border Name="BottomPane" Grid.Row="2" Classes="BottomPanel">
               <problems:ProblemsView DataContext="{Binding Problems}" />
             </Border>
           </Grid>

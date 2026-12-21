@@ -27,6 +27,9 @@
     },
     "net-csproj": {
       "iconPath": "./files/net-csproj.svg"
+    },
+    "tool-problems": {
+      "iconPath": "./files/tool-problems.svg"
     }
   },
   "folderExpanded": "folder-open",

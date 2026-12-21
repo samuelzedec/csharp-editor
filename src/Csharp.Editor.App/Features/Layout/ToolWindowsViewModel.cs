@@ -1,0 +1,94 @@
+using CommunityToolkit.Mvvm.ComponentModel;
+
+namespace Csharp.Editor.App.Features.Layout;
+
+/// <summary>
+/// Painéis de ferramenta (explorer, problemas): aberto/fechado e tamanho. Cada mudança é salva em
+/// <c>layout.json</c> com debounce, para arrastar um divisor não gravar a cada pixel.
+/// </summary>
+internal sealed partial class ToolWindowsViewModel(ILayoutStore store, TimeSpan? saveDelay = null) : ObservableObject
+{
+    private readonly TimeSpan _saveDelay = saveDelay ?? TimeSpan.FromMilliseconds(400);
+    private CancellationTokenSource? _pendingSave;
+    private bool _loading;
+
+    [ObservableProperty]
+    public partial bool IsExplorerVisible { get; set; } = LayoutState.Default.ExplorerVisible;
+
+    [ObservableProperty]
+    public partial double ExplorerWidth { get; set; } = LayoutState.Default.ExplorerWidth;
+
+    [ObservableProperty]
+    public partial bool IsProblemsVisible { get; set; } = LayoutState.Default.ProblemsVisible;
+
+    [ObservableProperty]
+    public partial double BottomHeight { get; set; } = LayoutState.Default.BottomHeight;
+
+    /// <summary>Última gravação agendada (os testes aguardam por ela).</summary>
+    public Task Saving { get; private set; } = Task.CompletedTask;
+
+    public LayoutState State => new LayoutState
+    {
+        ExplorerVisible = IsExplorerVisible,
+        ExplorerWidth = ExplorerWidth,
+        ProblemsVisible = IsProblemsVisible,
+        BottomHeight = BottomHeight,
+    }.Normalize();
+
+    public async Task LoadAsync(CancellationToken cancellationToken)
+    {
+        var state = await store.LoadAsync(cancellationToken);
+        _loading = true;
+        try
+        {
+            (IsExplorerVisible, ExplorerWidth) = (state.ExplorerVisible, state.ExplorerWidth);
+            (IsProblemsVisible, BottomHeight) = (state.ProblemsVisible, state.BottomHeight);
+        }
+        finally
+        {
+            _loading = false;
+        }
+    }
+
+    public void ToggleExplorer() => IsExplorerVisible = !IsExplorerVisible;
+
+    public void ToggleProblems() => IsProblemsVisible = !IsProblemsVisible;
+
+    /// <summary>Tamanho vindo do divisor; ignorado se o painel estiver escondido ou o valor for inválido.</summary>
+    public void ResizeExplorer(double width)
+    {
+        if (IsExplorerVisible && width > 0)
+            ExplorerWidth = Math.Clamp(width, LayoutState.MinExplorerWidth, LayoutState.MaxExplorerWidth);
+    }
+
+    public void ResizeBottom(double height)
+    {
+        if (IsProblemsVisible && height > 0)
+            BottomHeight = Math.Clamp(height, LayoutState.MinBottomHeight, LayoutState.MaxBottomHeight);
+    }
+
+    protected override void OnPropertyChanged(System.ComponentModel.PropertyChangedEventArgs e)
+    {
+        base.OnPropertyChanged(e);
+        if (_loading || e.PropertyName is nameof(Saving) or nameof(State))
+            return;
+
+        _pendingSave?.Cancel();
+        _pendingSave = new CancellationTokenSource();
+        Saving = SaveLaterAsync(State, _pendingSave.Token);
+    }
+
+    private async Task SaveLaterAsync(LayoutState state, CancellationToken cancellationToken)
+    {
+        try
+        {
+            if (_saveDelay > TimeSpan.Zero)
+                await Task.Delay(_saveDelay, cancellationToken);
+
+            await store.SaveAsync(state, cancellationToken);
+        }
+        catch (OperationCanceledException)
+        {
+        }
+    }
+}

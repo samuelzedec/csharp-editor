@@ -3980,6 +3980,16 @@
       </DrawingGroup>
     </DrawingImage.Drawing>
   </DrawingImage>
+  <DrawingImage x:Key="FileIcon.tool-problems" Viewbox="0,0,24,24">
+    <DrawingImage.Drawing>
+      <DrawingGroup ClipGeometry="M0,0 H24 V24 H0 Z">
+        <GeometryDrawing Brush="Transparent"><GeometryDrawing.Geometry><RectangleGeometry Rect="0,0,24,24" /></GeometryDrawing.Geometry></GeometryDrawing>
+        <GeometryDrawing><GeometryDrawing.Geometry><StreamGeometry>F1 M10.2679 4.0003C11.0377 2.66697 12.9623 2.66697 13.7321 4.0003L20.6603 16.0003C21.4301 17.3336 20.4678 19.0003 18.9282 19.0003H5.07181C3.53221 19.0003 2.56996 17.3336 3.33976 16.0003L10.2679 4.0003Z</StreamGeometry></GeometryDrawing.Geometry><GeometryDrawing.Pen><Pen Brush="#64748B" Thickness="2" LineCap="Flat" LineJoin="Round"></Pen></GeometryDrawing.Pen></GeometryDrawing>
+        <GeometryDrawing><GeometryDrawing.Geometry><StreamGeometry>F1 M12 9V12.5</StreamGeometry></GeometryDrawing.Geometry><GeometryDrawing.Pen><Pen Brush="#E5666A" Thickness="2" LineCap="Round" LineJoin="Miter"></Pen></GeometryDrawing.Pen></GeometryDrawing>
+        <GeometryDrawing Brush="#E5666A"><GeometryDrawing.Geometry><StreamGeometry>F1 M10.75,15.75 A1.25,1.25 0 1 0 13.25,15.75 A1.25,1.25 0 1 0 10.75,15.75 Z</StreamGeometry></GeometryDrawing.Geometry></GeometryDrawing>
+      </DrawingGroup>
+    </DrawingImage.Drawing>
+  </DrawingImage>
   <DrawingImage x:Key="FileIcon.ts" Viewbox="0,0,24,24">
     <DrawingImage.Drawing>
       <DrawingGroup ClipGeometry="M0,0 H24 V24 H0 Z">

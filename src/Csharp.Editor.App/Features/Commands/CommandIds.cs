@@ -30,6 +30,9 @@ internal static class CommandIds
     public const string EditCopy = "edit.copy";
     public const string EditPaste = "edit.paste";
     public const string ViewToggleWhitespace = "view.toggleWhitespace";
+    public const string ViewToggleExplorer = "view.toggleExplorer";
+    public const string ViewToggleProblems = "view.toggleProblems";
+    public const string ViewToggleTerminal = "view.toggleTerminal";
 }
 
 /// <summary>Contextos de foco em que um atalho vale (ADR-0009).</summary>

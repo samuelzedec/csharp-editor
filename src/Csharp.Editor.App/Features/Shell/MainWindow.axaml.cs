@@ -9,6 +9,10 @@ namespace Csharp.Editor.App.Features.Shell;
 
 internal sealed partial class MainWindow : Window
 {
+    private const int ExplorerColumn = 1;
+    private const int BottomRow = 2;
+    private const double SplitterSize = 4;
+
     private bool _shutdownCompleted;
     private NativeMenu? _appMenu;
     private NativeMenu? _windowMenu;
@@ -26,6 +30,10 @@ internal sealed partial class MainWindow : Window
         DataContext = viewModel;
         keyboard.Attach(this);
         viewModel.QuitRequested += Close;
+        viewModel.ToolWindows.PropertyChanged += (_, _) => ApplyLayout(viewModel.ToolWindows);
+        ExplorerSplitter.DragCompleted += (_, _) => viewModel.ToolWindows.ResizeExplorer(Workbench.ColumnDefinitions[ExplorerColumn].ActualWidth);
+        BottomSplitter.DragCompleted += (_, _) => viewModel.ToolWindows.ResizeBottom(CenterArea.RowDefinitions[BottomRow].ActualHeight);
+        ApplyLayout(viewModel.ToolWindows);
         viewModel.Welcome.RecentsChanged += () => BuildMenus(menus);
         Opened += async (_, _) =>
         {
@@ -67,6 +75,20 @@ internal sealed partial class MainWindow : Window
             MenuBar.Items.Add(item);
 
         MenuBar.IsVisible = true;
+    }
+
+    /// <summary>Mostra/esconde os painéis e aplica os tamanhos salvos; o divisor some junto com o painel.</summary>
+    private void ApplyLayout(Features.Layout.ToolWindowsViewModel layout)
+    {
+        var columns = Workbench.ColumnDefinitions;
+        columns[ExplorerColumn].Width = new GridLength(layout.IsExplorerVisible ? layout.ExplorerWidth : 0);
+        columns[ExplorerColumn + 1].Width = new GridLength(layout.IsExplorerVisible ? SplitterSize : 0);
+        ExplorerPane.IsVisible = ExplorerSplitter.IsVisible = layout.IsExplorerVisible;
+
+        var rows = CenterArea.RowDefinitions;
+        rows[BottomRow].Height = new GridLength(layout.IsProblemsVisible ? layout.BottomHeight : 0);
+        rows[BottomRow - 1].Height = new GridLength(layout.IsProblemsVisible ? SplitterSize : 0);
+        BottomPane.IsVisible = BottomSplitter.IsVisible = layout.IsProblemsVisible;
     }
 
     /// <summary>O exportador nativo do macOS exige a mesma instância de menu: só os itens são trocados.</summary>

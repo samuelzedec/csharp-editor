@@ -50,8 +50,11 @@ internal sealed partial class MainWindowViewModel : ObservableObject
         ProblemsViewModel problems,
         StatusBarViewModel statusBar,
         ILogger<MainWindowViewModel> logger,
+        Layout.ToolWindowsViewModel toolWindows,
         IFocusedText? focusedText = null)
     {
+        ToolWindows = toolWindows;
+        toolWindows.PropertyChanged += (_, _) => SyncSideBar();
         _focusedText = focusedText;
         (_host, _ui, _dialogs, _logger) = (host, ui, dialogs, logger);
         (_commands, _keymaps, _terminal) = (commands, keymaps, terminal);
@@ -163,6 +166,8 @@ internal sealed partial class MainWindowViewModel : ObservableObject
     {
         await _settings.LoadAsync(CancellationToken.None);
         await _keymaps.LoadAsync(CancellationToken.None);
+        await ToolWindows.LoadAsync(CancellationToken.None);
+        BuildSideBar();
         await Welcome.LoadAsync(CancellationToken.None);
 
         var (initialPath, behavior, recents) = (InitialPath, _settings.Current.OnStartup, Welcome.Recents);
@@ -192,6 +197,45 @@ internal sealed partial class MainWindowViewModel : ObservableObject
             },
             CancellationToken.None);
 
+    public Layout.ToolWindowsViewModel ToolWindows { get; }
+
+    /// <summary>Botões da barra lateral: painéis em cima, configurações embaixo (estilo Rider).</summary>
+    public System.Collections.ObjectModel.ObservableCollection<Layout.SideBarItem> SideBarTop { get; } = [];
+
+    public System.Collections.ObjectModel.ObservableCollection<Layout.SideBarItem> SideBarBottom { get; } = [];
+
+    /// <summary>Monta a barra lateral depois do keymap, para o tooltip mostrar o atalho efetivo.</summary>
+    private void BuildSideBar()
+    {
+        Layout.SideBarItem Item(string id, string icon)
+        {
+            var title = _commands.TitleOf(id) ?? id;
+            var gesture = _keymaps.Current?.GestureFor(id) is [var stroke] ? $" ({stroke.ToDisplayString(OperatingSystem.IsMacOS())})" : string.Empty;
+            return new Layout.SideBarItem(id, icon, _commands.Command(id), title + gesture);
+        }
+
+        SideBarTop.Clear();
+        SideBarTop.Add(Item(CommandIds.ViewToggleExplorer, "folder"));
+        SideBarTop.Add(Item(CommandIds.ViewToggleProblems, "tool-problems"));
+        SideBarTop.Add(Item(CommandIds.ViewToggleTerminal, "shell"));
+        SideBarBottom.Clear();
+        SideBarBottom.Add(Item(CommandIds.SettingsOpen, "gear"));
+        SyncSideBar();
+    }
+
+    private void SyncSideBar()
+    {
+        foreach (var item in SideBarTop)
+        {
+            item.IsActive = item.CommandId switch
+            {
+                CommandIds.ViewToggleExplorer => ToolWindows.IsExplorerVisible,
+                CommandIds.ViewToggleProblems => ToolWindows.IsProblemsVisible,
+                _ => false,
+            };
+        }
+    }
+
     /// <summary>Pedido de sair (menu ou <c>Mod+Q</c>); a janela fecha pelo caminho normal, com confirmação.</summary>
     public event Action? QuitRequested;
 
@@ -208,6 +252,17 @@ internal sealed partial class MainWindowViewModel : ObservableObject
 
     private void RegisterCommands()
     {
+        _commands.Register(CommandIds.ViewToggleExplorer, "Explorer", _ =>
+        {
+            ToolWindows.ToggleExplorer();
+            return Task.CompletedTask;
+        }, _ => IsSolutionOpen);
+        _commands.Register(CommandIds.ViewToggleProblems, "Problemas", _ =>
+        {
+            ToolWindows.ToggleProblems();
+            return Task.CompletedTask;
+        }, _ => IsSolutionOpen);
+        _commands.Register(CommandIds.ViewToggleTerminal, "Terminal", _ => OpenTerminalAsync(null));
         _commands.Register(CommandIds.AppAbout, "Sobre o Csharp.Editor", _ => _dialogs.ShowAboutAsync());
         _commands.Register(CommandIds.AppQuit, "Sair", _ =>
         {

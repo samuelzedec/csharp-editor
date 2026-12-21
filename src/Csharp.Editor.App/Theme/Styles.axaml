@@ -28,6 +28,32 @@
     <Setter Property="Foreground" Value="{DynamicResource Editor.Foreground.Muted}" />
   </Style>
 
+  <Style Selector="Border.SideBar">
+    <Setter Property="Background" Value="{DynamicResource Editor.Background.TitleBar}" />
+    <Setter Property="BorderBrush" Value="{DynamicResource Editor.Border}" />
+    <Setter Property="BorderThickness" Value="0,0,1,0" />
+    <Setter Property="Padding" Value="0,6" />
+  </Style>
+  <Style Selector="Button.SideBarButton">
+    <Setter Property="Width" Value="32" />
+    <Setter Property="Height" Value="32" />
+    <Setter Property="Margin" Value="4,2" />
+    <Setter Property="Padding" Value="0" />
+    <Setter Property="HorizontalContentAlignment" Value="Center" />
+    <Setter Property="VerticalContentAlignment" Value="Center" />
+    <Setter Property="Background" Value="Transparent" />
+    <Setter Property="BorderThickness" Value="0" />
+    <Setter Property="CornerRadius" Value="6" />
+    <Setter Property="Opacity" Value="0.75" />
+  </Style>
+  <Style Selector="Button.SideBarButton:pointerover">
+    <Setter Property="Opacity" Value="1" />
+  </Style>
+  <Style Selector="Button.SideBarButton.Active">
+    <Setter Property="Background" Value="{DynamicResource Editor.Background.Selection}" />
+    <Setter Property="Opacity" Value="1" />
+  </Style>
+
   <Style Selector="Border.SidePanel, Border.BottomPanel">
     <Setter Property="Background" Value="{DynamicResource Editor.Background.Panel}" />
   </Style>

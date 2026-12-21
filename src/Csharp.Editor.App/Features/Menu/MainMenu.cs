@@ -80,6 +80,10 @@ internal static class MainMenu
             ]),
             new MenuGroup("Exibir",
             [
+                Item(CommandIds.ViewToggleExplorer),
+                Item(CommandIds.ViewToggleProblems),
+                Item(CommandIds.ViewToggleTerminal),
+                separator,
                 Item(CommandIds.ViewToggleWhitespace),
                 Item(CommandIds.ExplorerToggleView),
                 Item(CommandIds.ExplorerRevealActiveFile),
