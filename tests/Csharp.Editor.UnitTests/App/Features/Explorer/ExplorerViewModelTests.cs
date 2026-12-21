@@ -1,0 +1,113 @@
+using Csharp.Editor.App.Features.Explorer;
+
+namespace Csharp.Editor.UnitTests.App.Features.Explorer;
+
+public sealed class ExplorerViewModelTests : IDisposable
+{
+    private readonly string _root = Path.Combine(Path.GetTempPath(), $"explorer-{Guid.NewGuid():N}");
+
+    public ExplorerViewModelTests() => Directory.CreateDirectory(_root);
+
+    private void Touch(params string[] relative)
+    {
+        var path = Path.Combine([_root, .. relative]);
+        Directory.CreateDirectory(Path.GetDirectoryName(path)!);
+        File.WriteAllText(path, string.Empty);
+    }
+
+    [Fact(DisplayName = "Deve listar pastas antes de arquivos e ignorar bin, obj, .git, .vs e .idea")]
+    [Trait("Category", "Success")]
+    public async Task LoadRootAsync_MixedEntries_ShouldOrderAndSkipIgnored()
+    {
+        // Arrange
+        Touch("b.cs");
+        Touch("A.cs");
+        Touch("src", "x.cs");
+        Touch("bin", "y.dll");
+        Touch("obj", "z.json");
+        Touch(".git", "HEAD");
+        Touch(".vs", "a");
+        Touch(".idea", "b");
+        var viewModel = new ExplorerViewModel();
+
+        // Act
+        await viewModel.LoadRootAsync(_root);
+
+        // Assert
+        viewModel.Nodes.Select(node => node.Name).ShouldBe(["src", "A.cs", "b.cs"]);
+        viewModel.Nodes.ShouldAllBe(node => node.Depth == 0);
+    }
+
+    [Fact(DisplayName = "Deve inserir os filhos logo abaixo da pasta quando ela for expandida")]
+    [Trait("Category", "Success")]
+    public async Task ToggleAsync_CollapsedFolder_ShouldInsertChildrenBelow()
+    {
+        // Arrange
+        Touch("src", "Inner", "deep.cs");
+        Touch("src", "Program.cs");
+        Touch("z.cs");
+        var viewModel = new ExplorerViewModel();
+        await viewModel.LoadRootAsync(_root);
+
+        // Act
+        await viewModel.ToggleAsync(viewModel.Nodes[0]);
+
+        // Assert
+        viewModel.Nodes.Select(node => (node.Name, node.Depth)).ShouldBe([("src", 0), ("Inner", 1), ("Program.cs", 1), ("z.cs", 0)]);
+        viewModel.Nodes[0].IsExpanded.ShouldBeTrue();
+    }
+
+    [Fact(DisplayName = "Deve remover todos os descendentes quando a pasta for recolhida")]
+    [Trait("Category", "Success")]
+    public async Task ToggleAsync_ExpandedFolder_ShouldRemoveDescendants()
+    {
+        // Arrange
+        Touch("src", "Inner", "deep.cs");
+        Touch("z.cs");
+        var viewModel = new ExplorerViewModel();
+        await viewModel.LoadRootAsync(_root);
+        await viewModel.ToggleAsync(viewModel.Nodes[0]);
+        await viewModel.ToggleAsync(viewModel.Nodes[1]);
+
+        // Act
+        await viewModel.ToggleAsync(viewModel.Nodes[0]);
+
+        // Assert
+        viewModel.Nodes.Select(node => node.Name).ShouldBe(["src", "z.cs"]);
+        viewModel.Nodes[0].IsExpanded.ShouldBeFalse();
+    }
+
+    [Fact(DisplayName = "Deve avisar a ativação quando um arquivo for ativado")]
+    [Trait("Category", "Success")]
+    public async Task ActivateAsync_File_ShouldRaiseFileActivated()
+    {
+        // Arrange
+        Touch("Program.cs");
+        var viewModel = new ExplorerViewModel();
+        await viewModel.LoadRootAsync(_root);
+        string? activated = null;
+        viewModel.FileActivated += path => activated = path;
+
+        // Act
+        await viewModel.ActivateAsync(viewModel.Nodes[0]);
+
+        // Assert
+        activated.ShouldBe(Path.Combine(_root, "Program.cs"));
+    }
+
+    [Fact(DisplayName = "Deve ficar vazio quando a pasta raiz não existir")]
+    [Trait("Category", "Failed")]
+    public async Task LoadRootAsync_MissingDirectory_ShouldBeEmpty()
+    {
+        // Arrange
+        var viewModel = new ExplorerViewModel();
+
+        // Act
+        await viewModel.LoadRootAsync(Path.Combine(_root, "nao-existe"));
+
+        // Assert
+        viewModel.Nodes.ShouldBeEmpty();
+    }
+
+    public void Dispose() => Directory.Delete(_root, recursive: true);
+}

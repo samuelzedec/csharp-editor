@@ -13,6 +13,7 @@ public sealed class DefaultServerRequestHandlersTests
     [InlineData(DefaultServerRequestHandlers.UnregisterCapability, """{"unregisterations":[]}""")]
     [InlineData(DefaultServerRequestHandlers.WorkDoneProgressCreate, """{"token":"abc"}""")]
     [InlineData(DefaultServerRequestHandlers.ShowMessageRequest, """{"type":1,"message":"x","actions":[]}""")]
+    [InlineData(DefaultServerRequestHandlers.DiagnosticRefresh, "null")]
     [Trait("Category", "Success")]
     public async Task Handle_KnownRequest_ShouldRespondNull(string method, string parameters)
     {
