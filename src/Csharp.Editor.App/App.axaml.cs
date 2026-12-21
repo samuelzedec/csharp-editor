@@ -1,8 +1,10 @@
 using Avalonia;
 using Avalonia.Controls.ApplicationLifetimes;
 using Avalonia.Markup.Xaml;
+
 using Csharp.Editor.App.Features.Shell;
 using Csharp.Editor.App.Infrastructure;
+
 using Microsoft.Extensions.DependencyInjection;
 
 namespace Csharp.Editor.App;

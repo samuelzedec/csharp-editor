@@ -1,4 +1,5 @@
 using Csharp.Editor.Protocol.Roslyn;
+
 using Microsoft.Extensions.DependencyInjection;
 
 namespace Csharp.Editor.Protocol;

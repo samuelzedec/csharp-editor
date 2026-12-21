@@ -1,6 +1,8 @@
 using System.Collections.ObjectModel;
+
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
+
 using Csharp.Editor.Core.Diagnostics;
 using Csharp.Editor.Core.Text;
 

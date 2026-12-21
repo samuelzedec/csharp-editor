@@ -1,11 +1,13 @@
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
+
 using Csharp.Editor.App.Features.Explorer;
 using Csharp.Editor.App.Features.Problems;
 using Csharp.Editor.App.Features.StatusBar;
 using Csharp.Editor.App.Infrastructure;
 using Csharp.Editor.Core.Workspace;
 using Csharp.Editor.Protocol.Roslyn;
+
 using Microsoft.Extensions.Logging;
 
 namespace Csharp.Editor.App.Features.Shell;

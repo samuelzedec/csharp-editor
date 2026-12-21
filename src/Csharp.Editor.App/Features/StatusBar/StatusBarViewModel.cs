@@ -1,4 +1,5 @@
 using CommunityToolkit.Mvvm.ComponentModel;
+
 using Csharp.Editor.Core.Diagnostics;
 using Csharp.Editor.Core.Text;
 using Csharp.Editor.Core.Workspace;

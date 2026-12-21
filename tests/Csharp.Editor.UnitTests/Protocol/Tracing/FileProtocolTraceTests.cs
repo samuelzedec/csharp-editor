@@ -1,4 +1,5 @@
 using System.Text;
+
 using Csharp.Editor.Protocol.Tracing;
 
 namespace Csharp.Editor.UnitTests.Protocol.Tracing;

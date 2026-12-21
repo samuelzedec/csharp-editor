@@ -6,6 +6,7 @@ using Csharp.Editor.App.Infrastructure;
 using Csharp.Editor.App.Infrastructure.Logging;
 using Csharp.Editor.Protocol;
 using Csharp.Editor.Protocol.Roslyn;
+
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
 

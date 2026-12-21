@@ -1,6 +1,7 @@
 using System.Globalization;
 using System.Text;
 using System.Threading.Channels;
+
 using Microsoft.Extensions.Logging;
 
 namespace Csharp.Editor.App.Infrastructure.Logging;
