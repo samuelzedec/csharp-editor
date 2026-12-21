@@ -78,8 +78,34 @@ ADRs que valem para esta fase: 0001, 0002, 0003, 0004, 0005, 0008, 0009.
 - Janela com barra de título própria (`ExtendClientAreaToDecorationsHint`), tema **escuro** Semi,
   fonte de UI Inter, fonte de código JetBrains Mono → Cascadia Code → monospace do sistema.
 - Layout: explorer à esquerda, abas de editor no centro, painel de problemas embaixo, status bar.
-- Explorer: árvore da pasta da solução, **virtualizada**, ignorando `bin/`, `obj/`, `.git/`, `.vs/`,
-  `.idea/`. Carregamento preguiçoso por pasta.
+- **Explorer com dois modos** (como no Rider), alternados por um seletor no topo do painel e pelo
+  comando `explorer.toggleView`; o modo escolhido é persistido:
+  - **Solução:** nó raiz da solução → projetos (na ordem e nas pastas de solução do `.sln`/`.slnx`)
+    → conteúdo de cada projeto. Ler o arquivo de solução com a biblioteca oficial
+    `Microsoft.VisualStudio.SolutionPersistence` (lê `.sln` e `.slnx`), não com parser próprio.
+    Nesta fase o conteúdo do projeto é a pasta dele **filtrada** (sem `bin/`, `obj/`), com aninhamento
+    simples por nome (`appsettings.Development.json` sob `appsettings.json`, `X.axaml.cs` sob
+    `X.axaml`). Fidelidade total ao MSBuild (itens linkados, `Compile Remove`, nó Dependencies) fica
+    para a Fase 2 — ver backlog.
+  - **Sistema de arquivos:** árvore da pasta raiz como está no disco, ignorando só `.git/`, `bin/`,
+    `obj/`, `.vs/`, `.idea/`.
+  - Nos dois modos: **virtualizada**, carregamento preguiçoso por pasta, atualização por
+    `FileSystemWatcher` com debounce, e o arquivo da aba ativa fica selecionado na árvore
+    (comando `explorer.revealActiveFile`).
+- **Ícones de arquivos e pastas: tema Symbols** (Miguel Solorio, licença MIT,
+  `github.com/miguelsolorio/vscode-symbols`):
+  - copiar os SVGs usados para `src/Csharp.Editor.App/Assets/Icons/Symbols/`, junto com a licença;
+    criar `THIRD-PARTY-NOTICES.md` na raiz com a atribuição;
+  - mapear ícone por nome exato de arquivo, depois por extensão, depois ícone genérico, a partir do
+    mapeamento do próprio tema (o JSON do tema VS Code), convertido para uma tabela C# gerada;
+  - ícones específicos do ecossistema .NET quando o tema tiver: `.cs`, `.csproj`, `.sln`/`.slnx`,
+    `.props`/`.targets`, `appsettings*.json`, `.editorconfig`, `global.json`, `nuget.config`;
+  - pastas com ícone de fechada/aberta e associações por nome (`src`, `tests`, `docs`…);
+  - renderização compatível com AOT: preferir converter os SVGs em geometria Avalonia
+    (`StreamGeometry`) em tempo de build; se usar uma biblioteca de SVG em runtime, confirmar AOT e
+    registrar no relatório.
+  - Ícones de **tipos de símbolo de código** (classe, método, propriedade) na completion não fazem
+    parte do Symbols: usar um conjunto simples próprio nesta fase.
 - Status bar: estado do servidor (`Iniciando`, `Carregando projetos`, `Pronto`, `Erro`), linha:coluna,
   contagem de erros/avisos.
 - Abrir solução: argumento de linha de comando e diálogo "Abrir" (`.sln`, `.slnx` ou pasta).
@@ -194,6 +220,9 @@ ADRs que valem para esta fase: 0001, 0002, 0003, 0004, 0005, 0008, 0009.
       efetiva é 2, e a status bar e o painel indicam isso.
 - [ ] Painel de configurações abre com `Mod+,`, aplica mudanças na hora e as mantém entre execuções.
 - [ ] Nenhum atalho tratado fora do registro de comandos (verificado por busca no código).
+- [ ] Explorer alterna entre os modos Solução e Sistema de arquivos; na `SampleSolution`, o modo
+      Solução mostra os 3 projetos e o modo Sistema de arquivos mostra também os arquivos da raiz.
+- [ ] Arquivos e pastas exibem os ícones do Symbols; `THIRD-PARTY-NOTICES.md` com a atribuição.
 - [ ] Digitar rápido num arquivo de 2.000+ linhas não trava a UI (nenhuma chamada síncrona ao
       servidor na UI thread; verificado em code review e pelas métricas).
 - [ ] Matar o processo do servidor manualmente → status `Erro` → reinício automático → `Pronto`.
@@ -237,7 +266,8 @@ Cada etapa termina com build sem warnings, testes verdes e commit.
 4. **Samples:** `SampleSolution` e `BrokenSolution` com `EXPECTED.md`; conferir com `dotnet build`.
 5. **Roslyn:** instalação, ciclo de vida, handshake, restore; teste de integração
    "abre `SampleSolution` e recebe fim de carga".
-6. **Shell:** layout, explorer virtualizado, status bar, abrir solução.
+6. **Shell:** layout, explorer com modos Solução e Sistema de arquivos, ícones Symbols, status bar,
+   abrir solução.
 7. **Comandos e tela inicial:** registro de comandos, keymap padrão, recentes persistidos.
 8. **Editor:** AvaloniaEdit + TextMate, abas, sincronização de documentos.
 9. **Tema, indentação e configurações:** paleta própria (aprovação por captura), pontos de espaço,

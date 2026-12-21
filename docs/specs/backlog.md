@@ -45,6 +45,14 @@ A Fase 0 entrega um painel básico (indentação, espaços em branco, fonte). Na
 - Tema claro equivalente ao escuro.
 - Espaços em branco: modo `Boundary` (só início e fim de linha), além de `Off`/`Always`/`Selection`.
 
+## Explorer de solução fiel ao MSBuild — Fase 2
+
+- Conteúdo de cada projeto vindo da avaliação do MSBuild (backend próprio): itens linkados,
+  `Compile Remove`/`Include`, arquivos gerados, `DependentUpon`.
+- Nó **Dependencies**: pacotes NuGet (com versão efetiva do CPM), referências de projeto,
+  frameworks e analyzers/source generators.
+- Ações do Rider no modo Solução: adicionar projeto, adicionar referência, "Show in File System".
+
 ## Tela inicial — Fase 1
 
 - Fixar soluções, agrupar por pasta, clonar repositório git, mostrar branch atual de cada solução.
