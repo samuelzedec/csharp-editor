@@ -12,6 +12,9 @@ public sealed class EditorThemeTests
     [InlineData("api.dockerfile", "source.dockerfile")]
     [InlineData("Makefile", "source.makefile")]
     [InlineData("Program.cs", "source.cs")]
+    [InlineData("main.tf", "source.hcl.terraform")]
+    [InlineData("terraform.tfvars", "source.hcl.terraform")]
+    [InlineData(".terraform.lock.hcl", "source.hcl")]
     [Trait("Category", "Success")]
     public void ScopeForFile_KnownNames_ShouldResolveGrammar(string fileName, string expected)
     {
@@ -20,6 +23,19 @@ public sealed class EditorThemeTests
 
         // Assert
         scope.ShouldBe(expected);
+    }
+
+    [Theory(DisplayName = "Deve carregar as gramáticas embutidas de Terraform e HCL")]
+    [InlineData("source.hcl.terraform")]
+    [InlineData("source.hcl")]
+    [Trait("Category", "Success")]
+    public void GetGrammar_EmbeddedGrammar_ShouldLoad(string scope)
+    {
+        // Act
+        var grammar = _theme.GetGrammar(scope);
+
+        // Assert
+        grammar.GetScopeName().ShouldBe(scope);
     }
 
     [Fact(DisplayName = "Deve ficar sem gramática para nome desconhecido sem extensão")]
