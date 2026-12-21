@@ -1,0 +1,14 @@
+[1m[7m%[27m[1m[0m                                                                                                    [0m[27m[24m[Jhost% [K[?2004hPPS1="$ "[?2004l
+[1m[7m%[27m[1m[0m                                                                                                    [0m[27m[24m[J$ [K[?2004hccd bproj && dotnet build -tl:off[?2004l
+[?1h=[?1h=  Determining projects to restore...
+  Restored /work/bproj/b.csproj (in 7 ms).
+[31;1m/work/bproj/C.cs(1,30): error CS0029: Cannot implicitly convert type 'string' to 'int' [/work/bproj/b.csproj]
+[m
+Build FAILED.
+[m
+[31;1m/work/bproj/C.cs(1,30): error CS0029: Cannot implicitly convert type 'string' to 'int' [/work/bproj/b.csproj]
+[m    0 Warning(s)
+[m[31;1m    1 Error(s)
+[m
+Time Elapsed 00:00:00.11
+[1m[7m%[27m[1m[0m                                                                                                    [0m[27m[24m[J$ [K[?2004heexit[?2004l

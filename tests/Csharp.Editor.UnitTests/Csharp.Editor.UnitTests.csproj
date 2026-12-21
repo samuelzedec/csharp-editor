@@ -4,6 +4,11 @@
     <ProjectReference Include="..\..\src\Csharp.Editor.Core\Csharp.Editor.Core.csproj" />
     <ProjectReference Include="..\..\src\Csharp.Editor.Protocol\Csharp.Editor.Protocol.csproj" />
     <ProjectReference Include="..\..\src\Csharp.Editor.App\Csharp.Editor.App.csproj" />
+    <ProjectReference Include="..\..\src\Csharp.Editor.Terminal\Csharp.Editor.Terminal.csproj" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <None Include="Terminal/Emulation/Recordings/*.rec" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>
 
   <ItemGroup>
