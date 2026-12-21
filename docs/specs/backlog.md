@@ -19,7 +19,7 @@ A Fase 0 só abre o terminal externo do sistema na pasta certa. Na Fase 1:
   Começar a fase por um spike de AOT com o `Porta.Pty` e pela decisão entre o emulador pronto e um
   próprio (ADR).
 
-## Conexões SSH salvas — Fase 1C
+## Conexões SSH salvas — depois do terminal integrado (fase a definir)
 
 - Perfis com nome, host, porta, usuário, caminho da chave, pasta inicial e cor/etiqueta.
 - Importar hosts do `~/.ssh/config`.
