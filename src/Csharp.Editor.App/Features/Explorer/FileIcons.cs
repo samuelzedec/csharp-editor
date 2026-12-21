@@ -1,63 +1,47 @@
 namespace Csharp.Editor.App.Features.Explorer;
 
 /// <summary>
-/// Escolhe o ícone (tema Symbols) de cada entrada do explorer, seguindo o mapeamento do
-/// <c>symbol-icon-theme.json</c> original. Chave do recurso: <c>FileIcon.{id}</c>.
+/// Escolhe o ícone de cada entrada do explorer a partir das tabelas geradas do tema Symbols
+/// (<see cref="SymbolsIconMap"/>): nome exato, prefixo de nome, extensão (da mais longa para a mais
+/// curta, como <c>d.ts</c> antes de <c>ts</c>) e por fim o ícone genérico. Chave do recurso: <c>FileIcon.{id}</c>.
 /// </summary>
 internal static class FileIcons
 {
-    public const string Folder = "folder";
-    public const string FolderOpen = "folder-open";
-    public const string Default = "document";
+    public const string Folder = SymbolsIconMap.DefaultFolder;
+    public const string FolderOpen = SymbolsIconMap.DefaultFolderExpanded;
+    public const string Default = SymbolsIconMap.DefaultFile;
 
-    private static readonly Dictionary<string, string> ByFileName = new(StringComparer.OrdinalIgnoreCase)
-    {
-        [".gitignore"] = "git",
-        [".gitattributes"] = "git",
-        [".editorconfig"] = "editorconfig",
-    };
-
-    private static readonly Dictionary<string, string> ByExtension = new(StringComparer.OrdinalIgnoreCase)
-    {
-        [".cs"] = "csharp",
-        [".csx"] = "csharp",
-        [".csproj"] = "visual-studio",
-        [".sln"] = "visual-studio",
-        [".slnx"] = "visual-studio",
-        [".props"] = "xml",
-        [".targets"] = "xml",
-        [".config"] = "xml",
-        [".xml"] = "xml",
-        [".axaml"] = "xml",
-        [".xaml"] = "xml",
-        [".json"] = "brackets-yellow",
-        [".md"] = "markdown",
-        [".yml"] = "yaml",
-        [".yaml"] = "yaml",
-        [".html"] = "code-orange",
-        [".css"] = "brackets-purple",
-        [".js"] = "js",
-        [".ts"] = "ts",
-        [".png"] = "image",
-        [".jpg"] = "image",
-        [".jpeg"] = "image",
-        [".gif"] = "image",
-        [".webp"] = "image",
-        [".ico"] = "image",
-        [".svg"] = "image",
-        [".txt"] = "text",
-        [".log"] = "text",
-        [".editorconfig"] = "editorconfig",
-    };
-
-    public static string For(string name, bool isDirectory, bool isExpanded)
+    public static string For(string name, bool isDirectory, bool isExpanded, bool isRoot = false)
     {
         if (isDirectory)
-            return isExpanded ? FolderOpen : Folder;
+            return ForFolder(name, isExpanded, isRoot);
 
-        if (ByFileName.TryGetValue(name, out var byName))
+        if (SymbolsIconMap.FileNames.TryGetValue(name, out var byName))
             return byName;
 
-        return ByExtension.TryGetValue(Path.GetExtension(name), out var byExtension) ? byExtension : Default;
+        foreach (var (prefix, id) in SymbolsIconMap.FileNamePrefixes)
+        {
+            if (name.StartsWith(prefix, StringComparison.OrdinalIgnoreCase))
+                return id;
+        }
+
+        for (var dot = name.Length > 1 ? name.IndexOf('.', 1) : -1; dot >= 0; dot = name.IndexOf('.', dot + 1))
+        {
+            if (SymbolsIconMap.FileExtensions.TryGetValue(name[(dot + 1)..], out var byExtension))
+                return byExtension;
+        }
+
+        return name.StartsWith('.') && SymbolsIconMap.FileExtensions.TryGetValue(name[1..], out var dotFile) ? dotFile : Default;
+    }
+
+    private static string ForFolder(string name, bool isExpanded, bool isRoot)
+    {
+        if (isRoot)
+            return SymbolsIconMap.RootFolderNames.TryGetValue(name, out var rootId) ? rootId : isExpanded ? FolderOpen : SymbolsIconMap.DefaultRootFolder;
+
+        if (SymbolsIconMap.FolderNames.TryGetValue(name, out var id))
+            return id;
+
+        return isExpanded ? FolderOpen : Folder;
     }
 }

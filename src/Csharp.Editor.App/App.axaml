@@ -7,7 +7,7 @@
     <ResourceDictionary>
       <ResourceDictionary.MergedDictionaries>
         <ResourceInclude Source="avares://Csharp.Editor.App/Theme/Tokens.axaml" />
-        <ResourceInclude Source="avares://Csharp.Editor.App/Theme/FileIcons.axaml" />
+        <ResourceInclude Source="avares://Csharp.Editor.App/Theme/SymbolsIcons.axaml" />
       </ResourceDictionary.MergedDictionaries>
     </ResourceDictionary>
   </Application.Resources>

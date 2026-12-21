@@ -1,0 +1,72 @@
+{
+  "$comment": "Complemento do tema Symbols com o ecossistema .NET. Entradas aqui têm precedência sobre o symbol-icon-theme.json. iconPath relativo a esta pasta; ícones net-* são próprios do Csharp.Editor.",
+  "iconDefinitions": {
+    "net-package": { "iconPath": "./files/net-package.svg" },
+    "net-msbuild": { "iconPath": "./files/net-msbuild.svg" },
+    "net-sdk": { "iconPath": "./files/net-sdk.svg" },
+    "net-launch": { "iconPath": "./files/net-launch.svg" },
+    "net-test-result": { "iconPath": "./files/net-test-result.svg" },
+    "net-key": { "iconPath": "./files/net-key.svg" },
+    "folder-open": { "iconPath": "../Symbols/folders/folder-open.svg" }
+  },
+  "folderExpanded": "folder-open",
+  "fileNames": {
+    "global.json": "net-sdk",
+    "dotnet-tools.json": "net-package",
+    "nuget.config": "net-package",
+    "packages.lock.json": "net-package",
+    "directory.packages.props": "net-package",
+    "directory.build.props": "net-msbuild",
+    "directory.build.targets": "net-msbuild",
+    "directory.build.rsp": "net-msbuild",
+    "launchsettings.json": "net-launch",
+    "appsettings.json": "gear",
+    "third-party-notices.md": "license",
+    ".dockerignore": "ignore"
+  },
+  "fileNamePrefixes": {
+    "appsettings.": "gear"
+  },
+  "fileExtensions": {
+    "props": "net-msbuild",
+    "targets": "net-msbuild",
+    "nupkg": "net-package",
+    "snupkg": "net-package",
+    "nuspec": "net-package",
+    "trx": "net-test-result",
+    "snk": "net-key",
+    "pfx": "net-key",
+    "axaml": "code-purple",
+    "xaml": "code-purple",
+    "razor": "razor",
+    "dll": "puzzle",
+    "vbproj": "visual-studio",
+    "config": "gear",
+    "user": "gear",
+    "globalconfig": "editorconfig",
+    "log": "text",
+    "binlog": "text",
+    "cache": "ignore"
+  },
+  "folderNames": {
+    "samples": "folder-yellow-code",
+    "sample": "folder-yellow-code",
+    "properties": "folder-config",
+    "theme": "folder-pink",
+    "themes": "folder-pink",
+    "features": "folder-components",
+    "infrastructure": "folder-build",
+    "common": "folder-shared",
+    "adr": "folder-documents",
+    "reports": "folder-documents",
+    "patterns": "folder-documents",
+    "fixtures": "folder-red-outline",
+    "icons": "folder-images",
+    "wwwroot": "folder-globe",
+    "migrations": "folder-database",
+    "controllers": "folder-router",
+    "views": "folder-layout",
+    "bin": "folder-gray",
+    "obj": "folder-gray"
+  }
+}
