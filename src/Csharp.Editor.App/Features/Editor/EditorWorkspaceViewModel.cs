@@ -180,6 +180,28 @@ internal sealed partial class EditorWorkspaceViewModel : ObservableObject
         return document;
     }
 
+    /// <summary>Salva todas as abas com alterações; para no primeiro erro (o aviso já fica em <see cref="Notice"/>).</summary>
+    public async Task<bool> SaveAllAsync()
+    {
+        foreach (var document in Tabs.Where(tab => tab.IsDirty).ToList())
+        {
+            if (!await SaveAsync(document))
+                return false;
+        }
+
+        return true;
+    }
+
+    /// <summary>Comenta ou descomenta as linhas da seleção na aba ativa, se o formato tiver comentário de linha.</summary>
+    public bool ToggleComment(Infrastructure.EditorSelection selection)
+    {
+        if (ActiveTab is not { } tab || !ReferenceEquals(tab.Document, selection.Document) || CommentSyntax.ForExtension(tab.Extension) is not { } syntax)
+            return false;
+
+        LineComment.Toggle(tab.Document, selection.Start, selection.Length, syntax);
+        return true;
+    }
+
     public async Task<bool> SaveAsync(EditorDocumentViewModel? document = null)
     {
         document ??= ActiveTab;
