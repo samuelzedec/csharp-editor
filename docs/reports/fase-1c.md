@@ -99,3 +99,43 @@ terceiros, incluindo PTY e desenho).
 - Correção fora do terminal: o teste de modo do Markdown (Fase 1A) falhava às vezes porque a
   gravação das configurações, disparada sem `await`, ainda escrevia quando o teste apagava a pasta.
   `SettingsService.FlushAsync` espera as gravações pendentes e o teste chama antes de conferir.
+
+## Etapa 4 — Painel de terminal com uma aba
+
+- **Sessão PTY** (`Csharp.Editor.Terminal/Sessions`): `Porta.Pty` 2.2.6; shell do `$SHELL` (login no
+  macOS), PowerShell 7, Windows PowerShell ou `cmd` no Windows; `TERM=xterm-256color`,
+  `COLORTERM=truecolor`; o ambiente do processo é herdado. Leitura e escrita em tarefas fora da UI
+  thread, o emulador sob lock; respostas do emulador (DSR/DA) voltam ao shell pela fila de escrita.
+  Fechar mata a árvore de processos (`Process.Kill(entireProcessTree)`) e o PTY.
+- **Painel:** Problemas e Terminal dividem o painel de baixo; `Alt+F12` e o ícone `>_` da barra
+  lateral alternam. O shell só abre com o painel visível e o tamanho real medido pela view; cada
+  redimensionamento vai ao PTY. Shell encerrado mostra aviso com **Reiniciar** (`terminal.restart`).
+  Fechar a solução ou sair encerra o shell.
+- **Desenho** (`TerminalView`): só as linhas visíveis, células de mesmo estilo juntas, caracteres
+  não ASCII posicionados um a um na coluna deles; cores ANSI do tema; negrito, itálico, sublinhado,
+  tachado, inverso, esmaecido; cursor em bloco (vazado sem foco); seleção com o mouse e duplo clique
+  por palavra; roda do mouse rola o histórico (na tela alternativa vira setas). Saída nova só agenda
+  um redesenho na UI thread (vários pedidos viram um).
+- **Teclado:** `terminal.copy` (`Mod+C`) e `terminal.paste` (`Mod+V`) no contexto `terminalFocus`;
+  colagem com bracketed paste. `Shift+PageUp/PageDown` rola o histórico.
+
+### Decisões (registradas no ADR-0014)
+
+- O `TerminalView` usa `OnKeyDown` como entrada de texto do shell; o teste de arquitetura de atalhos
+  ganhou essa exceção, com justificativa.
+- No `terminalFocus`, atalho global com `Ctrl+tecla` sem Shift não vale (seria roubado do shell no
+  Windows e no Linux, onde `Mod` é Ctrl). No macOS nada muda (`Mod` é Cmd).
+- O layout salvo não guarda o terminal aberto: abrir o terminal abre um shell.
+
+### Testes
+
+Unitários: painel (abrir só com tamanho, redimensionar, saída do shell e reinício, falha ao abrir,
+teclado, copiar e colar), comandos pelo shell da janela, regra do keymap no terminal, texto da
+seleção e localização do shell. Integração (macOS/Linux): shell real com tamanho, pasta, cores e
+redimensionamento conferidos por `stty size`; código de saída e processos filhos mortos ao fechar.
+Visual: conferido no app pelo autor (prompt colorido, `ls` em colunas, cursor).
+
+### Observação
+
+Um teste antigo do Markdown (`Typing_ShouldDebounceAndRenderOffUiThread`) falhou uma vez em
+paralelo com o resto da suíte e passou em todas as rodadas seguintes; fica anotado para a 1B.

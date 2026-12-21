@@ -37,3 +37,8 @@ bug que desliga a quebra de linha depois de qualquer programa com tela alternati
 - Reflow de linhas ao redimensionar, mouse reporting e hyperlinks OSC 8 entram só se fizerem falta
   nos testes reais; o shell redesenha o prompt sozinho ao receber o novo tamanho.
 - Windows (ConPTY) e Linux precisam ser testados antes de fechar a fase (o spike foi só macOS arm64).
+- Teclado no terminal (complemento ao ADR-0009, Etapa 4): o `TerminalView` trata `OnKeyDown` como
+  **entrada de texto** para o shell (setas, Enter, Ctrl+letra viram bytes do PTY), depois do
+  roteador de atalhos, que continua rodando antes na fase túnel. No contexto `terminalFocus`, atalho
+  global com `Ctrl+tecla` sem Shift não vale (é do programa: Ctrl+C, Ctrl+W, Ctrl+R); `Mod+C` e
+  `Mod+V` do terminal só copiam e colam quando há seleção e shell, senão a tecla vai ao programa.
