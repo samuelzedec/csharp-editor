@@ -139,3 +139,26 @@ Visual: conferido no app pelo autor (prompt colorido, `ls` em colunas, cursor).
 
 Um teste antigo do Markdown (`Typing_ShouldDebounceAndRenderOffUiThread`) falhou uma vez em
 paralelo com o resto da suíte e passou em todas as rodadas seguintes; fica anotado para a 1B.
+
+## Etapa 5 — Abas e divisões
+
+- Painel com abas (`TerminalPanelViewModel` → `TerminalTabViewModel` → `TerminalInstanceViewModel`):
+  cada terminal tem o seu shell; a aba pode ser dividida uma vez, lado a lado, com divisor
+  arrastável. O terminal focado é o ativo: copiar, colar, fechar e reiniciar valem para ele.
+- Barra de abas com título (automático pelo shell ou pelo OSC, ou o nome dado pelo usuário), `×`
+  por aba, `+` e dividir. Fechar o último terminal esconde o painel.
+- Comandos: `terminal.new` (`Mod+Shift+T`), `terminal.split` (`Mod+Shift+D`), `terminal.close`
+  (`Mod+Shift+W` no terminal; o `×` fecha a aba inteira), `terminal.rename` (menu), confirmar e
+  cancelar o nome com Enter/Escape (contexto `terminalRenameFocus`), `terminal.selectTab` (clique na
+  aba). Menu novo **Terminal** com novo, dividir, renomear, reiniciar e fechar.
+
+### Divergência do plano
+
+O plano sugeria `Cmd+T`/`Cmd+D`/`Cmd+W` no macOS e `Ctrl+Shift+…` nos demais. O keymap não tem
+atalho por plataforma, e `Mod+W` no terminal roubaria o `Ctrl+W` do shell no Windows e no Linux:
+ficaram `Mod+Shift+T/D/W` nas duas.
+
+### Ajuste pedido pelo autor
+
+Editor: o espaço entre a numeração e o código caiu de ~4 para ~2 caracteres (margem direita da
+numeração 12 → 4, coluna da lâmpada 16 → 14, margem do texto 4 → 0).
