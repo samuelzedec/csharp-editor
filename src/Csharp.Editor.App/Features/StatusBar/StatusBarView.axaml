@@ -14,8 +14,8 @@
         <TextBlock Classes="StatusItem Muted" Text="{Binding ProgressText}" />
       </StackPanel>
       <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" Spacing="16">
-        <TextBlock Classes="StatusItem" Text="{Binding ErrorCount, StringFormat='Erros: {0}'}" />
-        <TextBlock Classes="StatusItem" Text="{Binding WarningCount, StringFormat='Avisos: {0}'}" />
+        <TextBlock Classes="StatusItem" Text="{Binding ErrorText}" />
+        <TextBlock Classes="StatusItem" Text="{Binding WarningText}" />
         <Button Classes="StatusButton"
                 Content="{Binding IndentationText}"
                 Command="{Binding OpenIndentationSettings}"

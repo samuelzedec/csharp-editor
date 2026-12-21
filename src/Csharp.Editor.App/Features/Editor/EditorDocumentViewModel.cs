@@ -61,7 +61,11 @@ internal sealed partial class EditorDocumentViewModel : ObservableObject
 
     /// <summary>Diagnostics atuais do servidor para este arquivo.</summary>
     [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(HasErrors))]
     public partial IReadOnlyList<Csharp.Editor.Core.Diagnostics.EditorDiagnostic> Diagnostics { get; set; } = [];
+
+    /// <summary>Arquivo com ao menos um erro: o título da aba ganha sublinhado ondulado (avisos não).</summary>
+    public bool HasErrors => Diagnostics.Any(diagnostic => diagnostic.Severity == Csharp.Editor.Core.Diagnostics.DiagnosticSeverity.Error);
 
     /// <summary>Indentação efetiva deste arquivo (usuário ou <c>.editorconfig</c>).</summary>
     [ObservableProperty]

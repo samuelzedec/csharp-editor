@@ -34,6 +34,8 @@ internal sealed partial class ExplorerViewModel : ObservableObject, IDisposable
 
     public ObservableCollection<FileTreeNode> Nodes { get; } = [];
 
+    private Csharp.Editor.Core.Diagnostics.ErrorIndex _errors = Csharp.Editor.Core.Diagnostics.ErrorIndex.Empty;
+
     /// <summary>Ação de contexto "Abrir no terminal" (comando <c>terminal.openExternal</c>), ligada pelo shell.</summary>
     public System.Windows.Input.ICommand? OpenInTerminal { get; set; }
 
@@ -87,8 +89,20 @@ internal sealed partial class ExplorerViewModel : ObservableObject, IDisposable
         StartWatching(target);
     }
 
+    /// <summary>
+    /// Atualiza o sublinhado de erro dos nós visíveis (e dos que entrarem depois). Só os nós cujo estado
+    /// muda notificam a UI; a árvore virtualizada não é refeita.
+    /// </summary>
+    public void ApplyErrors(Csharp.Editor.Core.Diagnostics.ErrorIndex errors)
+    {
+        _errors = errors;
+        foreach (var node in Nodes)
+            node.HasErrors = node.ComputeHasErrors(errors);
+    }
+
     public void Clear()
     {
+        _errors = Csharp.Editor.Core.Diagnostics.ErrorIndex.Empty;
         StopWatching();
         _rootCancellation.Cancel();
         Nodes.Clear();
@@ -213,7 +227,10 @@ internal sealed partial class ExplorerViewModel : ObservableObject, IDisposable
 
         Nodes.Clear();
         foreach (var root in roots)
+        {
+            root.HasErrors = root.ComputeHasErrors(_errors);
             Nodes.Add(root);
+        }
 
         if (expanded is null)
         {
@@ -249,7 +266,10 @@ internal sealed partial class ExplorerViewModel : ObservableObject, IDisposable
                 return;
 
             for (var i = 0; i < children.Count; i++)
+            {
+                children[i].HasErrors = children[i].ComputeHasErrors(_errors);
                 Nodes.Insert(index + 1 + i, children[i]);
+            }
 
             node.IsExpanded = true;
         }

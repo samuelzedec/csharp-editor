@@ -71,13 +71,7 @@ internal sealed partial class MainWindowViewModel : ObservableObject
         };
         _host.ProgressChanged += progress => _ui.Post(() => StatusBar.ApplyProgress(progress));
         Problems.SummaryChanged += StatusBar.ApplyDiagnostics;
-        diagnostics.DiagnosticsChanged += (uri, items) => _ui.Post(() =>
-        {
-            Problems.Apply(uri, items);
-            if (_openTimestamp is { } openedAt && items.Any(item => item.Severity != Csharp.Editor.Core.Diagnostics.DiagnosticSeverity.Hint))
-                _metrics.RecordElapsedOnce($"first-diagnostic:{openedAt}", "solution.first_diagnostic_shown", openedAt);
-            Editor.ApplyDiagnostics(uri, items);
-        });
+        diagnostics.DiagnosticsChanged += (uri, items) => _ui.Post(() => ApplyDiagnostics(uri, items));
 
         RegisterCommands();
         Welcome.OpenSolution = _commands.Command(CommandIds.SolutionOpen);
@@ -200,6 +194,58 @@ internal sealed partial class MainWindowViewModel : ObservableObject
             CancellationToken.None);
 
     public Layout.ToolWindowsViewModel ToolWindows { get; }
+
+    /// <summary>Diagnostics novos de um documento (na UI thread): painel, editor e sublinhado do explorer.</summary>
+    public void ApplyDiagnostics(Csharp.Editor.Core.Text.DocumentUri uri, IReadOnlyList<Csharp.Editor.Core.Diagnostics.EditorDiagnostic> items)
+    {
+        Problems.Apply(uri, items);
+        if (_openTimestamp is { } openedAt && items.Any(item => item.Severity != Csharp.Editor.Core.Diagnostics.DiagnosticSeverity.Hint))
+            _metrics.RecordElapsedOnce($"first-diagnostic:{openedAt}", "solution.first_diagnostic_shown", openedAt);
+
+        Editor.ApplyDiagnostics(uri, items);
+        ScheduleErrorRefresh();
+    }
+
+    /// <summary>Espera antes de recalcular o sublinhado de erros do explorer (rajadas de diagnostics).</summary>
+    public TimeSpan ErrorRefreshDelay { get; set; } = TimeSpan.FromMilliseconds(200);
+
+    /// <summary>Último recálculo agendado (os testes aguardam por ele).</summary>
+    public Task ErrorRefresh { get; private set; } = Task.CompletedTask;
+
+    private CancellationTokenSource? _errorRefreshCancellation;
+
+    /// <summary>
+    /// Recalcula, com debounce, quais nós do explorer têm erro a partir do mesmo estado do painel de
+    /// Problemas: nenhum request ao servidor.
+    /// </summary>
+    private void ScheduleErrorRefresh()
+    {
+        _errorRefreshCancellation?.Cancel();
+        _errorRefreshCancellation = new CancellationTokenSource();
+        ErrorRefresh = RefreshErrorsAsync(_errorRefreshCancellation.Token);
+    }
+
+    private async Task RefreshErrorsAsync(CancellationToken cancellationToken)
+    {
+        try
+        {
+            await Task.Delay(ErrorRefreshDelay, cancellationToken);
+        }
+        catch (OperationCanceledException)
+        {
+            return;
+        }
+
+        var completion = new TaskCompletionSource();
+        _ui.Post(() =>
+        {
+            if (!cancellationToken.IsCancellationRequested)
+                Explorer.ApplyErrors(Csharp.Editor.Core.Diagnostics.ErrorIndex.From(Problems.All));
+
+            completion.SetResult();
+        });
+        await completion.Task;
+    }
 
     /// <summary>Executa um comando do registro sempre com o mesmo parâmetro (ex.: a seção do painel).</summary>
     private sealed class ParameterCommand(System.Windows.Input.ICommand inner, object parameter) : System.Windows.Input.ICommand

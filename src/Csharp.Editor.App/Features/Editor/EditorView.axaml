@@ -1,4 +1,5 @@
 <UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:controls="using:Csharp.Editor.App.Infrastructure.Controls"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              xmlns:editor="using:Csharp.Editor.App.Features.Editor"
              xmlns:explorer="using:Csharp.Editor.App.Features.Explorer"
@@ -25,7 +26,9 @@
         <DataTemplate x:DataType="editor:EditorDocumentViewModel">
           <StackPanel Orientation="Horizontal" Spacing="6" ToolTip.Tip="{Binding FilePath}">
             <Image Width="14" Height="14" Source="{Binding Icon, Converter={x:Static explorer:FileIconConverter.Instance}}" />
-            <TextBlock Text="{Binding DisplayTitle}" VerticalAlignment="Center" />
+            <controls:ErrorUnderline HasError="{Binding HasErrors}" VerticalAlignment="Center">
+              <TextBlock Text="{Binding DisplayTitle}" />
+            </controls:ErrorUnderline>
             <Button Classes="TabClose"
                     Content="×"
                     ToolTip.Tip="Fechar"

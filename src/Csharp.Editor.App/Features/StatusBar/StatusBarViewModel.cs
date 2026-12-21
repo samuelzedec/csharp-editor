@@ -20,10 +20,16 @@ internal sealed partial class StatusBarViewModel : ObservableObject
     public partial TextPosition? Caret { get; set; }
 
     [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(ErrorText))]
     public partial int ErrorCount { get; set; }
 
     [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(WarningText))]
     public partial int WarningCount { get; set; }
+
+    public string ErrorText => Infrastructure.Plural.Errors(ErrorCount);
+
+    public string WarningText => Infrastructure.Plural.Warnings(WarningCount);
 
     [ObservableProperty]
     public partial string? IndentationText { get; set; }

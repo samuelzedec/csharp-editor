@@ -11,7 +11,7 @@ namespace Csharp.Editor.App.Features.Editor;
 /// <summary>Sublinhado ondulado por severidade, desenhado só nas linhas visíveis.</summary>
 internal sealed class DiagnosticsRenderer : IBackgroundRenderer
 {
-    private static readonly IPen ErrorPen = new Pen(new SolidColorBrush(Color.Parse("#E5666A")), 1);
+    private static readonly IPen ErrorPen = Infrastructure.Controls.Wave.ErrorPen;
     private static readonly IPen WarningPen = new Pen(new SolidColorBrush(Color.Parse("#D9B36C")), 1);
     private static readonly IPen InfoPen = new Pen(new SolidColorBrush(Color.Parse("#6EA6F7")), 1);
 
@@ -80,19 +80,6 @@ internal sealed class DiagnosticsRenderer : IBackgroundRenderer
         return documentLine.Offset + Math.Clamp(character, 0, documentLine.Length);
     }
 
-    private static void DrawWave(DrawingContext context, IPen pen, Rect rect)
-    {
-        const double Step = 2;
-        var y = rect.Bottom - 1;
-        var geometry = new StreamGeometry();
-        using (var stream = geometry.Open())
-        {
-            stream.BeginFigure(new Point(rect.Left, y), isFilled: false);
-            var up = true;
-            for (var x = rect.Left + Step; x <= rect.Right + Step; x += Step, up = !up)
-                stream.LineTo(new Point(x, up ? y - Step : y));
-        }
-
-        context.DrawGeometry(null, pen, geometry);
-    }
+    private static void DrawWave(DrawingContext context, IPen pen, Rect rect) =>
+        Infrastructure.Controls.Wave.Draw(context, pen, rect.Left, rect.Right, rect.Bottom - 1);
 }

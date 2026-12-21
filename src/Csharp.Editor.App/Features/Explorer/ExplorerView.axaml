@@ -1,6 +1,7 @@
 <UserControl xmlns="https://github.com/avaloniaui"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              xmlns:explorer="using:Csharp.Editor.App.Features.Explorer"
+             xmlns:controls="using:Csharp.Editor.App.Infrastructure.Controls"
              x:Class="Csharp.Editor.App.Features.Explorer.ExplorerView"
              x:DataType="explorer:ExplorerViewModel"
              xmlns:commands="using:Csharp.Editor.App.Features.Commands"
@@ -53,7 +54,9 @@
             <Border Width="{Binding IndentWidth}" />
             <TextBlock Classes="TreeGlyph" Text="{Binding Glyph}" Width="12" />
             <Image Width="16" Height="16" Source="{Binding Icon, Converter={x:Static explorer:FileIconConverter.Instance}}" />
-            <TextBlock Text="{Binding Name}" Classes.Container="{Binding IsContainer}" Classes.Bold="{Binding IsBold}" />
+            <controls:ErrorUnderline HasError="{Binding HasErrors}" VerticalAlignment="Center">
+              <TextBlock Text="{Binding Name}" Classes.Container="{Binding IsContainer}" Classes.Bold="{Binding IsBold}" />
+            </controls:ErrorUnderline>
           </StackPanel>
         </DataTemplate>
       </ListBox.ItemTemplate>

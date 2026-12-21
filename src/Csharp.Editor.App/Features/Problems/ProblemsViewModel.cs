@@ -85,7 +85,7 @@ internal sealed partial class ProblemsViewModel : ObservableObject
             Items.Add(item);
 
         var summary = DiagnosticSummary.From(items.Select(item => item.Diagnostic));
-        Header = summary is { Errors: 0, Warnings: 0 } ? "Problemas" : $"Problemas ({summary.Errors} erros, {summary.Warnings} avisos)";
+        Header = summary is { Errors: 0, Warnings: 0 } ? "Problemas" : $"Problemas ({Infrastructure.Plural.Errors(summary.Errors)}, {Infrastructure.Plural.Warnings(summary.Warnings)})";
         SummaryChanged?.Invoke(summary);
     }
 

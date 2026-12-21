@@ -66,6 +66,19 @@ internal sealed partial class FileTreeNode : ObservableObject
     [ObservableProperty]
     public partial bool IsLoading { get; set; }
 
+    /// <summary>O nó é, ou contém, um arquivo com erro: o nome ganha sublinhado ondulado.</summary>
+    [ObservableProperty]
+    public partial bool HasErrors { get; set; }
+
+    /// <summary>Calcula <see cref="HasErrors"/> pelo índice; pastas de solução olham os filhos.</summary>
+    public bool ComputeHasErrors(Csharp.Editor.Core.Diagnostics.ErrorIndex errors) => errors.IsEmpty ? false : Kind switch
+    {
+        FileTreeNodeKind.Solution => true,
+        FileTreeNodeKind.File => errors.FileHasError(FullPath) || (PresetChildren?.Any(child => child.ComputeHasErrors(errors)) ?? false),
+        FileTreeNodeKind.SolutionFolder => PresetChildren?.Any(child => child.ComputeHasErrors(errors)) ?? false,
+        _ => ContentDirectory is { } directory && errors.DirectoryHasError(directory),
+    };
+
     public string Glyph => IsExpandable ? (IsExpanded ? "▾" : "▸") : " ";
 
     public string Icon => Kind switch
