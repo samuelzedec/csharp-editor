@@ -37,7 +37,19 @@ internal static class FileIcons
                 return byExtension;
         }
 
-        return name.StartsWith('.') && SymbolsIconMap.FileExtensions.TryGetValue(name[1..], out var dotFile) ? dotFile : Default;
+        if (name.StartsWith('.') && SymbolsIconMap.FileExtensions.TryGetValue(name[1..], out var dotFile))
+            return dotFile;
+
+        return StripCopySuffix(name) is { } original ? For(original, isDirectory: false, isExpanded: false) : Default;
+    }
+
+    /// <summary>Cópias e modelos (<c>terraform.tfvars.example</c>, <c>x.tfstate.backup</c>) usam o ícone do original.</summary>
+    private static string? StripCopySuffix(string name)
+    {
+        var dot = name.LastIndexOf('.');
+        return dot > 0 && name[(dot + 1)..].ToLowerInvariant() is "backup" or "bak" or "example" or "sample" or "template" or "dist" or "orig" or "old"
+            ? name[..dot]
+            : null;
     }
 
     private static string ForFolder(string name, bool isExpanded, bool isRoot)

@@ -67,7 +67,8 @@
     "log": "text",
     "binlog": "text",
     "cache": "ignore",
-    "csproj": "net-csproj"
+    "csproj": "net-csproj",
+    "hcl": "terraform"
   },
   "folderNames": {
     "samples": "folder-yellow-code",

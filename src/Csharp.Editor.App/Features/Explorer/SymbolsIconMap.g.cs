@@ -980,6 +980,7 @@ internal static class SymbolsIconMap
         ["gz"] = "compressed",
         ["h"] = "h",
         ["haml"] = "haml",
+        ["hcl"] = "terraform",
         ["heex"] = "elixir",
         ["heic"] = "image",
         ["heif"] = "image",

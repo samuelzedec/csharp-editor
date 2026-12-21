@@ -1,6 +1,7 @@
 using Avalonia.Media;
 
 using TextMateSharp.Grammars;
+using TextMateSharp.Internal.Grammars.Reader;
 using TextMateSharp.Internal.Themes.Reader;
 using TextMateSharp.Internal.Types;
 using TextMateSharp.Registry;
@@ -15,6 +16,17 @@ namespace Csharp.Editor.App.Features.Editor;
 internal sealed class EditorTheme : IRegistryOptions
 {
     public const string ResourceName = "Csharp.Editor.App.Theme.csharp-editor-dark.json";
+
+    /// <summary>
+    /// Gramáticas que o TextMateSharp não traz, embutidas em <c>Theme/Grammars/</c> (atribuição em
+    /// <c>THIRD-PARTY-NOTICES.md</c>): extensão → (escopo, recurso).
+    /// </summary>
+    private static readonly Dictionary<string, (string Scope, string Resource)> ExtraGrammars = new(StringComparer.OrdinalIgnoreCase)
+    {
+        [".tf"] = ("source.hcl.terraform", "terraform"),
+        [".tfvars"] = ("source.hcl.terraform", "terraform"),
+        [".hcl"] = ("source.hcl", "hcl"),
+    };
 
     private readonly RegistryOptions _grammars = new(ThemeName.DarkPlus);
     private readonly IRawTheme _theme;
@@ -36,7 +48,8 @@ internal sealed class EditorTheme : IRegistryOptions
     public IBrush? Brush(string key) => Colors.TryGetValue(key, out var value) && Color.TryParse(value, out var color) ? new SolidColorBrush(color) : null;
 
     public string? ScopeForExtension(string extension) =>
-        _grammars.GetLanguageByExtension(extension) is { } language ? _grammars.GetScopeByLanguageId(language.Id) : null;
+        ExtraGrammars.TryGetValue(extension, out var extra) ? extra.Scope
+        : _grammars.GetLanguageByExtension(extension) is { } language ? _grammars.GetScopeByLanguageId(language.Id) : null;
 
     /// <summary>
     /// Gramática pelo nome do arquivo: extensão primeiro; depois nomes conhecidos sem extensão
@@ -57,7 +70,22 @@ internal sealed class EditorTheme : IRegistryOptions
 
     public IRawTheme GetTheme(string scopeName) => _theme;
 
-    public IRawGrammar GetGrammar(string scopeName) => _grammars.GetGrammar(scopeName);
+    public IRawGrammar GetGrammar(string scopeName)
+    {
+        foreach (var (scope, resource) in ExtraGrammars.Values)
+        {
+            if (scope != scopeName)
+                continue;
+
+            var name = $"Csharp.Editor.App.Grammars.{resource}.tmGrammar.json";
+            using var stream = typeof(EditorTheme).Assembly.GetManifestResourceStream(name)
+                ?? throw new InvalidOperationException($"Recurso {name} não encontrado.");
+            using var reader = new StreamReader(stream);
+            return GrammarReader.ReadGrammarSync(reader);
+        }
+
+        return _grammars.GetGrammar(scopeName);
+    }
 
     public ICollection<string> GetInjections(string scopeName) => _grammars.GetInjections(scopeName);
 
