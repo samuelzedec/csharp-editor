@@ -4,8 +4,11 @@ using CommunityToolkit.Mvvm.ComponentModel;
 
 using Csharp.Editor.App.Features.Settings;
 using Csharp.Editor.App.Infrastructure;
+using Csharp.Editor.Core.Common;
+using Csharp.Editor.Core.Language;
 using Csharp.Editor.Core.Text;
 using Csharp.Editor.Protocol.Lsp.Documents;
+using Csharp.Editor.Protocol.Lsp.Language;
 
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Logging.Abstractions;
@@ -24,14 +27,17 @@ internal sealed partial class EditorWorkspaceViewModel : ObservableObject
     private readonly DocumentSyncFeature sync;
     private readonly IDialogService? dialogs;
     private readonly ILogger _logger;
+    private readonly LanguageFeatures? _language;
     private readonly Dictionary<DocumentUri, IReadOnlyList<Csharp.Editor.Core.Diagnostics.EditorDiagnostic>> _diagnostics = [];
 
     public EditorWorkspaceViewModel(
         DocumentSyncFeature sync,
         IDialogService? dialogs = null,
         ILogger<EditorWorkspaceViewModel>? logger = null,
-        SettingsService? settings = null)
+        SettingsService? settings = null,
+        LanguageFeatures? language = null)
     {
+        _language = language;
         this.sync = sync;
         this.dialogs = dialogs;
         _logger = logger ?? NullLogger<EditorWorkspaceViewModel>.Instance;
@@ -43,6 +49,59 @@ internal sealed partial class EditorWorkspaceViewModel : ObservableObject
     /// <summary>Configurações atuais do editor; a view reage a mudanças nesta propriedade.</summary>
     [ObservableProperty]
     public partial UserSettings Settings { get; private set; }
+
+    /// <summary>Ir para definição (comando <c>editor.goToDefinition</c>), ligado pelo shell; parâmetro opcional: posição.</summary>
+    public System.Windows.Input.ICommand? GoToDefinition { get; set; }
+
+    /// <summary>Pedido para a view abrir o popup de completion (comando <c>editor.triggerCompletion</c>).</summary>
+    public event Action? CompletionRequested;
+
+    public void RequestCompletion() => CompletionRequested?.Invoke();
+
+    public Task<Result<CompletionList>> CompletionAsync(EditorDocumentViewModel document, TextPosition position, char? trigger, CancellationToken cancellationToken) =>
+        _language is null || document.LanguageId is null
+            ? Task.FromResult(Result<CompletionList>.Success(CompletionList.Empty))
+            : _language.CompletionAsync(document.Uri, position, trigger, cancellationToken);
+
+    public Task<Result<CompletionEntry>> ResolveAsync(CompletionEntry entry, CancellationToken cancellationToken) =>
+        _language is null ? Task.FromResult(Result<CompletionEntry>.Success(entry)) : _language.ResolveAsync(entry, cancellationToken);
+
+    public Task<Result<HoverInfo?>> HoverAsync(EditorDocumentViewModel document, TextPosition position, CancellationToken cancellationToken) =>
+        _language is null || document.LanguageId is null
+            ? Task.FromResult(Result<HoverInfo?>.Success(null))
+            : _language.HoverAsync(document.Uri, position, cancellationToken);
+
+    /// <summary>
+    /// Vai para a definição do símbolo na posição (ou no cursor). Definição em metadata, sem fonte na
+    /// solução, só mostra aviso: a decompilação é da Fase 1.
+    /// </summary>
+    public async Task GoToDefinitionAsync(TextPosition? position = null)
+    {
+        if (ActiveTab is not { LanguageId: not null } document || _language is null)
+            return;
+
+        var result = await _language.DefinitionAsync(document.Uri, position ?? document.Caret, CancellationToken.None);
+        if (result.IsFailure)
+        {
+            Notice = result.Error.Message;
+            return;
+        }
+
+        if (result.Value is not [var target, ..])
+        {
+            Notice = "Nenhuma definição encontrada.";
+            return;
+        }
+
+        if (target.IsMetadata)
+        {
+            Notice = "Definição em metadata (sem fonte na solução): a decompilação chega na Fase 1.";
+            return;
+        }
+
+        if (target.Uri.ToFilePath() is { IsSuccess: true } path)
+            await OpenAsync(path.Value, target.Range.Start);
+    }
 
     /// <summary>Guarda os diagnostics de um arquivo e atualiza a aba, se estiver aberta.</summary>
     public void ApplyDiagnostics(DocumentUri uri, IReadOnlyList<Csharp.Editor.Core.Diagnostics.EditorDiagnostic> diagnostics)

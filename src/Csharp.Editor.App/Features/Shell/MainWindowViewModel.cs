@@ -69,6 +69,7 @@ internal sealed partial class MainWindowViewModel : ObservableObject
         Welcome.RemoveRecent = _commands.Command(CommandIds.WelcomeRemoveRecent);
         Explorer.OpenInTerminal = _commands.Command(CommandIds.TerminalOpenExternal);
         Editor.CloseTab = _commands.Command(CommandIds.EditorCloseTab);
+        Editor.GoToDefinition = _commands.Command(CommandIds.EditorGoToDefinition);
 
         Explorer.FileActivated += path => _ = OpenFileAsync(path, position: null);
         Problems.NavigateRequested += (uri, position) =>
@@ -181,6 +182,20 @@ internal sealed partial class MainWindowViewModel : ObservableObject
         _commands.Register(CommandIds.SolutionClose, "Fechar solução", _ => CloseSolutionAsync(), _ => IsSolutionOpen);
         _commands.Register(CommandIds.TerminalOpenExternal, "Abrir no terminal", parameter => OpenTerminalAsync(parameter as string));
         _commands.Register(CommandIds.ExplorerToggleView, "Alternar modo do explorer", _ => Explorer.ToggleViewAsync(), _ => IsSolutionOpen);
+        _commands.Register(
+            CommandIds.EditorGoToDefinition,
+            "Ir para definição",
+            parameter => Editor.GoToDefinitionAsync(parameter as TextPosition?),
+            _ => Editor.ActiveTab is { LanguageId: not null });
+        _commands.Register(
+            CommandIds.EditorTriggerCompletion,
+            "Completar código",
+            _ =>
+            {
+                Editor.RequestCompletion();
+                return Task.CompletedTask;
+            },
+            _ => Editor.ActiveTab is { LanguageId: not null });
         _commands.Register(CommandIds.EditorSave, "Salvar", _ => Editor.SaveAsync(), _ => Editor.ActiveTab is not null);
         _commands.Register(
             CommandIds.EditorCloseTab,

@@ -19,6 +19,9 @@ internal sealed partial class EditorView : UserControl
     private readonly TextMate.Installation _textMate;
     private readonly SelectionWhitespaceRenderer _selectionWhitespace;
     private readonly DiagnosticsRenderer _diagnostics = new();
+    private CancellationTokenSource? _completionRequest;
+    private CancellationTokenSource? _hoverRequest;
+    private AvaloniaEdit.CodeCompletion.CompletionWindow? _completionWindow;
     private EditorWorkspaceViewModel? _viewModel;
     private EditorDocumentViewModel? _shownDocument;
 
@@ -30,7 +33,13 @@ internal sealed partial class EditorView : UserControl
         Editor.TextArea.TextView.BackgroundRenderers.Add(_selectionWhitespace);
         Editor.TextArea.TextView.BackgroundRenderers.Add(_diagnostics);
         Editor.TextArea.TextView.PointerHover += OnPointerHover;
-        Editor.TextArea.TextView.PointerHoverStopped += (_, _) => ToolTip.SetIsOpen(Editor, false);
+        Editor.TextArea.TextView.PointerHoverStopped += (_, _) =>
+        {
+            _hoverRequest?.Cancel();
+            ToolTip.SetIsOpen(Editor, false);
+        };
+        Editor.TextArea.TextEntered += OnTextEntered;
+        Editor.TextArea.AddHandler(PointerPressedEvent, OnPointerPressed, Avalonia.Interactivity.RoutingStrategies.Tunnel);
         Editor.TextArea.SelectionChanged += (_, _) =>
         {
             if (_selectionWhitespace.IsEnabled)
@@ -85,18 +94,136 @@ internal sealed partial class EditorView : UserControl
         Editor.TextArea.TextView.InvalidateLayer(_diagnostics.Layer);
     }
 
-    /// <summary>Tooltip com a mensagem do diagnostic sob o ponteiro (código + mensagem).</summary>
-    private void OnPointerHover(object? sender, Avalonia.Input.PointerEventArgs e)
+    /// <summary>
+    /// Tooltip com o diagnostic sob o ponteiro e o hover do servidor (assinatura e documentação). O hover
+    /// anterior é cancelado quando o ponteiro se move.
+    /// </summary>
+    private async void OnPointerHover(object? sender, Avalonia.Input.PointerEventArgs e)
     {
-        if (Editor.Document is not { } document || Editor.GetPositionFromPoint(e.GetPosition(Editor)) is not { } position)
-            return;
+        try
+        {
+            if (Editor.Document is not { } document || _shownDocument is not { } shown || Editor.GetPositionFromPoint(e.GetPosition(Editor)) is not { } position)
+                return;
 
-        var offset = document.GetOffset(position.Location);
-        if (_diagnostics.At(document, offset) is not { } diagnostic)
-            return;
+            _hoverRequest?.Cancel();
+            var request = _hoverRequest = new CancellationTokenSource();
+            var offset = document.GetOffset(position.Location);
+            var diagnosticText = _diagnostics.At(document, offset) is { } diagnostic
+                ? diagnostic.Code is { } code ? $"{code}: {diagnostic.Message}" : diagnostic.Message
+                : null;
+            if (diagnosticText is not null)
+                ShowToolTip(diagnosticText);
 
-        ToolTip.SetTip(Editor, diagnostic.Code is { } code ? $"{code}: {diagnostic.Message}" : diagnostic.Message);
+            if (_viewModel is null)
+                return;
+
+            var hover = await _viewModel.HoverAsync(shown, new TextPosition(position.Line - 1, position.Column - 1), request.Token);
+            if (request.IsCancellationRequested || hover.IsFailure || hover.Value is not { } info)
+                return;
+
+            ShowToolTip(diagnosticText is null ? info.Text : $"{diagnosticText}\n\n{info.Text}");
+        }
+        catch (OperationCanceledException)
+        {
+        }
+    }
+
+    private void ShowToolTip(string text)
+    {
+        ToolTip.SetTip(Editor, new TextBlock { Text = text, TextWrapping = TextWrapping.Wrap, MaxWidth = 560 });
         ToolTip.SetIsOpen(Editor, true);
+    }
+
+    /// <summary>
+    /// <c>Cmd+clique</c> (macOS) ou <c>Ctrl+clique</c>: gesto de mouse que executa o comando
+    /// <c>editor.goToDefinition</c> na posição clicada.
+    /// </summary>
+    private void OnPointerPressed(object? sender, Avalonia.Input.PointerPressedEventArgs e)
+    {
+        var modifier = OperatingSystem.IsMacOS() ? Avalonia.Input.KeyModifiers.Meta : Avalonia.Input.KeyModifiers.Control;
+        if (!e.KeyModifiers.HasFlag(modifier) || !e.GetCurrentPoint(Editor).Properties.IsLeftButtonPressed
+            || Editor.GetPositionFromPoint(e.GetPosition(Editor)) is not { } position || _viewModel?.GoToDefinition is not { } command)
+            return;
+
+        Editor.TextArea.Caret.Position = position;
+        var target = new TextPosition(position.Line - 1, position.Column - 1);
+        if (command.CanExecute(target))
+            command.Execute(target);
+
+        e.Handled = true;
+    }
+
+    /// <summary>Gatilhos de completion: <c>.</c> e o primeiro caractere de um identificador.</summary>
+    private void OnTextEntered(object? sender, Avalonia.Input.TextInputEventArgs e)
+    {
+        if (e.Text is not { Length: 1 } text || _completionWindow is not null)
+            return;
+
+        var typed = text[0];
+        if (typed == '.')
+        {
+            _ = ShowCompletionAsync(typed);
+            return;
+        }
+
+        var offset = Editor.TextArea.Caret.Offset;
+        var previous = offset >= 2 ? Editor.Document.GetCharAt(offset - 2) : ' ';
+        if ((char.IsLetter(typed) || typed == '_') && !IsIdentifierChar(previous))
+            _ = ShowCompletionAsync(trigger: null);
+    }
+
+    private static bool IsIdentifierChar(char value) => char.IsLetterOrDigit(value) || value == '_';
+
+    private int WordStart(int offset)
+    {
+        var start = offset;
+        while (start > 0 && IsIdentifierChar(Editor.Document.GetCharAt(start - 1)))
+            start--;
+
+        return start;
+    }
+
+    /// <summary>
+    /// Pede completion ao servidor e abre o popup. Um pedido novo cancela o anterior
+    /// (<c>$/cancelRequest</c>); resposta que chega depois do cursor sair da palavra é descartada.
+    /// </summary>
+    private async Task ShowCompletionAsync(char? trigger)
+    {
+        if (_viewModel is null || _shownDocument is not { LanguageId: not null } document)
+            return;
+
+        _completionRequest?.Cancel();
+        var request = _completionRequest = new CancellationTokenSource();
+        var caret = Editor.TextArea.Caret;
+        var start = WordStart(caret.Offset);
+        var line = caret.Line;
+        try
+        {
+            var result = await _viewModel.CompletionAsync(document, new TextPosition(caret.Line - 1, caret.Column - 1), trigger, request.Token);
+            var now = Editor.TextArea.Caret.Offset;
+            if (request.IsCancellationRequested || !ReferenceEquals(document, _shownDocument) || caret.Line != line || now < start
+                || result.IsFailure || result.Value.Items.Count == 0)
+                return;
+
+            _completionWindow?.Close();
+            var window = new AvaloniaEdit.CodeCompletion.CompletionWindow(Editor.TextArea) { StartOffset = start, EndOffset = now, CloseWhenCaretAtBeginning = trigger is null };
+            var items = result.Value.Items;
+            for (var i = 0; i < items.Count; i++)
+                window.CompletionList.CompletionData.Add(new CompletionItemData(items[i], items.Count - i, _viewModel.ResolveAsync, request.Token));
+
+            window.Closed += (_, _) =>
+            {
+                if (_completionWindow == window)
+                    _completionWindow = null;
+            };
+            _completionWindow = window;
+            window.Show();
+            if (now > start)
+                window.CompletionList.SelectItem(Editor.Document.GetText(start, now - start));
+        }
+        catch (OperationCanceledException)
+        {
+        }
     }
 
     private void ApplyIndentation(Indentation indentation)
@@ -169,6 +296,7 @@ internal sealed partial class EditorView : UserControl
         {
             _viewModel.PropertyChanged -= OnViewModelPropertyChanged;
             _viewModel.NavigationRequested -= OnNavigationRequested;
+            _viewModel.CompletionRequested -= OnCompletionRequested;
         }
 
         _viewModel = viewModel;
@@ -177,6 +305,7 @@ internal sealed partial class EditorView : UserControl
 
         viewModel.PropertyChanged += OnViewModelPropertyChanged;
         viewModel.NavigationRequested += OnNavigationRequested;
+        viewModel.CompletionRequested += OnCompletionRequested;
         ApplySettings(viewModel.Settings);
         ShowDocument(viewModel.ActiveTab);
     }
@@ -229,6 +358,8 @@ internal sealed partial class EditorView : UserControl
         Editor.TextArea.Caret.Position = new AvaloniaEdit.TextViewPosition(caret.Line + 1, caret.Character + 1);
         Dispatcher.UIThread.Post(() => Editor.Focus(), DispatcherPriority.Input);
     }
+
+    private void OnCompletionRequested() => _ = ShowCompletionAsync(trigger: null);
 
     private void OnNavigationRequested(EditorNavigation navigation)
     {
