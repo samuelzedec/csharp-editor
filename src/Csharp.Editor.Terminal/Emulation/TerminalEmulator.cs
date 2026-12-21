@@ -107,6 +107,38 @@ public sealed class TerminalEmulator : IVtHandler
     /// <summary>Total de linhas (histórico + tela).</summary>
     public int LineCount => ScrollbackCount + Rows;
 
+    /// <summary>A linha lógica que contém a linha <paramref name="index"/>, juntando as quebras automáticas.</summary>
+    public TerminalLogicalLine GetLogicalLine(int index)
+    {
+        var first = Math.Clamp(index, 0, LineCount - 1);
+        while (first > 0 && GetLine(first - 1).IsWrapped)
+            first--;
+
+        var text = new StringBuilder();
+        var positions = new List<TerminalPosition>();
+        for (var lineIndex = first; lineIndex < LineCount; lineIndex++)
+        {
+            var line = GetLine(lineIndex);
+            for (var column = 0; column < line.Length; column++)
+            {
+                var cell = line[column];
+                if (cell.IsContinuation)
+                    continue;
+
+                foreach (var character in cell.Text)
+                {
+                    text.Append(character);
+                    positions.Add(new TerminalPosition(lineIndex, column));
+                }
+            }
+
+            if (!line.IsWrapped)
+                break;
+        }
+
+        return new TerminalLogicalLine(text.ToString(), positions);
+    }
+
     /// <summary>
     /// Texto entre duas posições, as duas inclusive (a ordem não importa). Linhas quebradas pela
     /// largura voltam unidas; as demais, separadas por <c>\n</c>, sem os espaços do fim.
