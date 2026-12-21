@@ -1,0 +1,3 @@
+# Testa a precedência do .editorconfig sobre a configuração do usuário da IDE.
+[*.cs]
+indent_size = 2

@@ -1,0 +1,4 @@
+<Solution>
+  <Project Path="src/Broken.Core/Broken.Core.csproj" />
+  <Project Path="src/Broken.Packages/Broken.Packages.csproj" />
+</Solution>

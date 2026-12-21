@@ -1,0 +1,12 @@
+# Isola a amostra do .editorconfig do repositório do Csharp.Editor.
+root = true
+
+[*]
+indent_style = space
+insert_final_newline = true
+
+[*.cs]
+indent_size = 4
+
+[*.{csproj,props,slnx,json}]
+indent_size = 2
