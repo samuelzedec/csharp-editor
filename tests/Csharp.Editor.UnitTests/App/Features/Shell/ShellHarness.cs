@@ -135,9 +135,9 @@ internal sealed class ShellHarness : IAsyncDisposable
 
         public Task<SaveChoice> AskSaveChangesAsync(string message) => Task.FromResult(SaveChoice);
 
-        public void ShowSettings(SettingsViewModel settings)
-        {
-        }
+        public SettingsViewModel? SettingsShown { get; private set; }
+
+        public void ShowSettings(SettingsViewModel settings) => SettingsShown = settings;
 
         public Task ShowAboutAsync() => Task.CompletedTask;
     }

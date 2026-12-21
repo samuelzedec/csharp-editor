@@ -59,24 +59,24 @@ public sealed class SettingsViewModelTests : IAsyncDisposable
         File.Exists(_service.FilePath).ShouldBeTrue();
     }
 
-    [Fact(DisplayName = "Deve avisar quando a indentação do arquivo atual vem do .editorconfig")]
+    [Fact(DisplayName = "Deve mostrar a indentação do arquivo atual e o .editorconfig de onde ela vem")]
     [Trait("Category", "Success")]
-    public async Task EditorConfigNotice_FileCoveredByEditorConfig_ShouldShowNotice()
+    public async Task IndentationNotice_FileCoveredByEditorConfig_ShouldShowSource()
     {
         // Arrange
         await File.WriteAllTextAsync(Path.Combine(_directory, ".editorconfig"), "root = true\n[*.cs]\nindent_style = tab\ntab_width = 8\n", TestContext.Current.CancellationToken);
         var file = Path.Combine(_directory, "A.cs");
         await File.WriteAllTextAsync(file, "class A {}", TestContext.Current.CancellationToken);
         var editor = new EditorWorkspaceViewModel(_sync, settings: _service);
-        var viewModel = new SettingsViewModel(_service, editor);
-        var before = viewModel.EditorConfigNotice;
+        var viewModel = new SettingsViewModel(_service, editor) { RootDirectory = _directory };
+        var before = viewModel.IndentationNotice;
 
         // Act
         await editor.OpenAsync(file);
 
         // Assert
         before.ShouldBeNull();
-        viewModel.EditorConfigNotice.ShouldBe("Definido pelo .editorconfig neste arquivo (Tab: 8)");
+        viewModel.IndentationNotice.ShouldBe("A.cs: Tab: 8 · Definido por .editorconfig");
     }
 
     public async ValueTask DisposeAsync()
