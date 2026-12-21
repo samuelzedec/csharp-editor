@@ -50,4 +50,18 @@ public sealed class MarkdownTextTests
         // Assert
         text.ShouldBe("Assinatura\n\nDocumentação");
     }
+
+    [Fact(DisplayName = "Deve manter sublinhados e asteriscos dentro de blocos de código")]
+    [Trait("Category", "Success")]
+    public void ToPlainText_CodeBlock_ShouldKeepIdentifiersIntact()
+    {
+        // Arrange
+        var markdown = "```csharp\n(Campo) readonly List<OrderLine> Order._lines\nint* p = __x_;\n```\nTexto _ênfase_ fora.";
+
+        // Act
+        var text = MarkdownText.ToPlainText(markdown);
+
+        // Assert
+        text.ShouldBe("(Campo) readonly List<OrderLine> Order._lines\nint* p = __x_;\nTexto ênfase fora.");
+    }
 }
