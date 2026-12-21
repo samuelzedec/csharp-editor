@@ -83,3 +83,11 @@ A Fase 0 entrega um painel básico (indentação, espaços em branco, fonte). Na
 ## Tela inicial — Fase 1
 
 - Fixar soluções, agrupar por pasta, clonar repositório git, mostrar branch atual de cada solução.
+
+## Barra de execução — Fase 1E
+
+Pedido do autor durante a Fase 1C (2026-12-21):
+
+- Botões de executar, depurar (e parar) no canto superior direito, onde hoje fica a engrenagem de
+  configurações, com a escolha do projeto/configuração de execução ao lado, como no Rider.
+- A engrenagem de configurações desce para a barra lateral, logo abaixo do botão do terminal.
