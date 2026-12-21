@@ -169,3 +169,33 @@ ficaram `Mod+Shift+T/D/W` nas duas.
 
 Editor: o espaço entre a numeração e o código caiu de ~4 para ~2 caracteres (margem direita da
 numeração 12 → 4, coluna da lâmpada 16 → 14, margem do texto 4 → 0).
+
+## Etapa 6 — Links na saída
+
+- `Csharp.Editor.Terminal/Links/TerminalLinkDetector`: acha URLs `http(s)`, erros no formato do
+  compilador (`Arquivo.cs(12,5)`, inclusive `(l,c,l,c)` e caminho do Windows) e
+  `caminho:linha[:coluna]`. Exige extensão começando por letra, para não pegar horários
+  (`00:00:01.23`) nem endereços (`127.0.0.1:5000`). Tira a pontuação do fim das URLs.
+- `TerminalEmulator.GetLogicalLine`: junta as linhas quebradas pela largura e diz de que célula veio
+  cada caractere, então um link que passa da largura continua funcionando.
+- No terminal: com `Mod` apertado (Cmd no macOS, Ctrl nos demais), o link sob o mouse fica
+  sublinhado e o cursor vira mão; `Mod+clique` executa `terminal.openLink`. Arquivo só vira link se
+  existir: o caminho relativo vale a partir da pasta da solução, e a checagem de disco roda fora da
+  UI thread, com cache dos arquivos achados. URL vai para o navegador (só `http`/`https`).
+- Testes: detector (formatos, URLs, falsos positivos, link quebrado em duas linhas, saída gravada
+  de um `dotnet build` real) e o critério de aceite: `Mod+clique` em `Program.cs(12,5)` abre o
+  arquivo na linha 12, coluna 5.
+
+### Limitação
+
+O caminho relativo é resolvido pela pasta da solução, não pela pasta atual do shell: depois de um
+`cd` para outra pasta, um link relativo àquela pasta não abre. Acompanhar a pasta do shell (OSC 7)
+fica para depois, se fizer falta.
+
+### Observações da verificação
+
+- `FileWatchingTests.SampleSolution_NewFileOnDisk_ShouldReachServer` (Fase 1A) estourou o tempo de
+  90 s duas vezes com o app aberto ao lado, rodando outro servidor de linguagem. Sozinho e com o app
+  fechado, passou, e a suíte inteira (507) também. Fica a anotação: esse teste é sensível a carga.
+- Havia três processos `BuildHost` do Roslyn órfãos, de horas antes. Vale conferir se fechar o app
+  à força (sinal, sem passar pelo `ShutdownAsync`) deixa o `BuildHost` para trás.
