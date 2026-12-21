@@ -1,17 +1,56 @@
 <UserControl xmlns="https://github.com/avaloniaui"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              xmlns:terminal="using:Csharp.Editor.App.Features.Terminal"
+             xmlns:commands="using:Csharp.Editor.App.Features.Commands"
              x:Class="Csharp.Editor.App.Features.Terminal.TerminalPanelView"
              x:DataType="terminal:TerminalPanelViewModel"
              x:CompileBindings="True">
   <DockPanel>
-    <TextBlock DockPanel.Dock="Top" Classes="PanelHeader" Text="{Binding Title}" />
-    <Border DockPanel.Dock="Top" Classes="TerminalNotice" IsVisible="{Binding Notice, Converter={x:Static ObjectConverters.IsNotNull}}">
-      <StackPanel Orientation="Horizontal" Spacing="10">
-        <TextBlock VerticalAlignment="Center" Text="{Binding Notice}" />
-        <Button Classes="TerminalNoticeButton" Content="Reiniciar" Command="{Binding Restart}" />
-      </StackPanel>
+    <Border DockPanel.Dock="Top" Classes="TerminalTabBar">
+      <DockPanel>
+        <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" Spacing="2">
+          <Button Classes="TerminalBarButton" Content="+" Command="{Binding NewCommand}" ToolTip.Tip="Novo terminal" />
+          <Button Classes="TerminalBarButton" Command="{Binding SplitCommand}" ToolTip.Tip="Dividir terminal">
+            <PathIcon Width="12" Height="12" Data="M1,1 H15 V15 H1 Z M2.5,2.5 V13.5 H7.25 V2.5 Z M8.75,2.5 V13.5 H13.5 V2.5 Z" />
+          </Button>
+        </StackPanel>
+        <ItemsControl Name="TabStrip" ItemsSource="{Binding Tabs}">
+          <ItemsControl.ItemsPanel>
+            <ItemsPanelTemplate>
+              <StackPanel Orientation="Horizontal" />
+            </ItemsPanelTemplate>
+          </ItemsControl.ItemsPanel>
+          <ItemsControl.ItemTemplate>
+            <DataTemplate x:DataType="terminal:TerminalTabViewModel">
+              <Border Classes="TerminalTab" Classes.Active="{Binding IsActive}">
+                <StackPanel Orientation="Horizontal" Spacing="4">
+                  <Button Classes="TerminalTabTitle"
+                          Content="{Binding Title}"
+                          Command="{Binding Select}"
+                          CommandParameter="{Binding}"
+                          IsVisible="{Binding !IsRenaming}" />
+                  <TextBox Classes="TerminalTabRename"
+                           commands:CommandScope.Context="terminalRenameFocus"
+                           Text="{Binding RenameText}"
+                           IsVisible="{Binding IsRenaming}" />
+                  <Button Classes="TerminalTabClose"
+                          Content="×"
+                          Command="{Binding Close}"
+                          CommandParameter="{Binding}"
+                          ToolTip.Tip="Fechar terminal" />
+                </StackPanel>
+              </Border>
+            </DataTemplate>
+          </ItemsControl.ItemTemplate>
+        </ItemsControl>
+      </DockPanel>
     </Border>
-    <terminal:TerminalView Name="Screen" />
+    <ContentControl Content="{Binding ActiveTab}">
+      <ContentControl.ContentTemplate>
+        <DataTemplate x:DataType="terminal:TerminalTabViewModel">
+          <terminal:TerminalTabView />
+        </DataTemplate>
+      </ContentControl.ContentTemplate>
+    </ContentControl>
   </DockPanel>
 </UserControl>

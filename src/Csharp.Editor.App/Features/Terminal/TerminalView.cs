@@ -32,7 +32,7 @@ internal sealed class TerminalView : Control
     private const int WheelLines = 3;
 
     private readonly TerminalPalette _palette = TerminalPalette.Default;
-    private TerminalPanelViewModel? _viewModel;
+    private TerminalInstanceViewModel? _viewModel;
     private ITerminalSession? _session;
     private Typeface _regular;
     private Typeface _bold;
@@ -70,12 +70,14 @@ internal sealed class TerminalView : Control
             _viewModel.FocusRequested -= OnFocusRequested;
         }
 
-        _viewModel = DataContext as TerminalPanelViewModel;
+        _viewModel = DataContext as TerminalInstanceViewModel;
         if (_viewModel is not null)
         {
             _viewModel.PropertyChanged += OnViewModelChanged;
             _viewModel.FocusRequested += OnFocusRequested;
             UpdateFont(_viewModel.FontFamily, _viewModel.FontSize);
+            if (_viewModel.TakePendingFocus())
+                OnFocusRequested();
         }
 
         AttachSession(_viewModel?.Session);
@@ -88,10 +90,10 @@ internal sealed class TerminalView : Control
 
         switch (e.PropertyName)
         {
-            case nameof(TerminalPanelViewModel.Session):
+            case nameof(TerminalInstanceViewModel.Session):
                 AttachSession(_viewModel.Session);
                 break;
-            case nameof(TerminalPanelViewModel.FontFamily) or nameof(TerminalPanelViewModel.FontSize):
+            case nameof(TerminalInstanceViewModel.FontFamily) or nameof(TerminalInstanceViewModel.FontSize):
                 UpdateFont(_viewModel.FontFamily, _viewModel.FontSize);
                 ReportViewport();
                 break;
@@ -297,6 +299,7 @@ internal sealed class TerminalView : Control
     protected override void OnGotFocus(FocusChangedEventArgs e)
     {
         base.OnGotFocus(e);
+        _viewModel?.NotifyFocused();
         InvalidateVisual();
     }
 

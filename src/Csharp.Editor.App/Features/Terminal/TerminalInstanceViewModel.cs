@@ -10,11 +10,11 @@ using Microsoft.Extensions.Logging;
 namespace Csharp.Editor.App.Features.Terminal;
 
 /// <summary>
-/// Painel do terminal integrado (Fase 1C, E3): uma sessão de shell na raiz da solução. O shell só
-/// abre quando o painel está visível e a view já informou o tamanho real (<see cref="ViewportChanged"/>),
+/// Um terminal (Fase 1C, E3): um shell na raiz da solução. O shell só abre depois de
+/// <see cref="Show"/> e quando a view já informou o tamanho real (<see cref="ViewportChanged"/>),
 /// para o programa nunca ver uma largura diferente da desenhada.
 /// </summary>
-internal sealed partial class TerminalPanelViewModel(ITerminalLauncher launcher, IUiDispatcher ui, ILogger<TerminalPanelViewModel> logger) : ObservableObject
+internal sealed partial class TerminalInstanceViewModel(ITerminalLauncher launcher, IUiDispatcher ui, ILogger logger) : ObservableObject
 {
     private (int Columns, int Rows)? _viewport;
     private bool _wanted;
@@ -40,7 +40,8 @@ internal sealed partial class TerminalPanelViewModel(ITerminalLauncher launcher,
     public (TerminalPosition Start, TerminalPosition End)? Selection { get; set; }
 
     /// <summary>Botão Reiniciar do aviso (comando <c>terminal.restart</c>).</summary>
-    public System.Windows.Input.ICommand? Restart { get; set; }
+    [ObservableProperty]
+    public partial System.Windows.Input.ICommand? Restart { get; set; }
 
     /// <summary>Raiz da solução ou pasta aberta; o shell começa ali.</summary>
     public string? WorkingDirectory { get; set; }
@@ -51,6 +52,30 @@ internal sealed partial class TerminalPanelViewModel(ITerminalLauncher launcher,
     /// <summary>A view deve pegar o foco do teclado.</summary>
     public event Action? FocusRequested;
 
+    /// <summary>A view deste terminal ganhou o foco (vira o terminal ativo do painel).</summary>
+    public event Action<TerminalInstanceViewModel>? Focused;
+
+    public void NotifyFocused() => Focused?.Invoke(this);
+
+    private bool _focusPending;
+
+    /// <summary>Pede o foco; sem view ligada ainda (aba nova), o pedido espera por ela.</summary>
+    public void RequestFocus()
+    {
+        if (FocusRequested is null)
+            _focusPending = true;
+        else
+            FocusRequested.Invoke();
+    }
+
+    /// <summary>A view acabou de se ligar: devolve se havia um pedido de foco esperando.</summary>
+    public bool TakePendingFocus()
+    {
+        var pending = _focusPending;
+        _focusPending = false;
+        return pending;
+    }
+
     public bool HasSelection => Selection is { } selection && selection.Start != selection.End;
 
     /// <summary>Painel ficou visível: abre o shell (se ainda não há um) e pede o foco.</summary>
@@ -58,7 +83,7 @@ internal sealed partial class TerminalPanelViewModel(ITerminalLauncher launcher,
     {
         _wanted = true;
         StartIfReady();
-        FocusRequested?.Invoke();
+        RequestFocus();
     }
 
     /// <summary>A view mediu quantas colunas e linhas cabem; repassa ao shell ou abre o primeiro.</summary>
@@ -132,7 +157,7 @@ internal sealed partial class TerminalPanelViewModel(ITerminalLauncher launcher,
         _wanted = true;
         StartIfReady();
         await Starting;
-        FocusRequested?.Invoke();
+        RequestFocus();
     }
 
     /// <summary>Fecha o shell e a árvore de processos dele (fechar a solução ou sair).</summary>

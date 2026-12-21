@@ -99,6 +99,11 @@ internal sealed partial class MainWindowViewModel : ObservableObject
         Editor.SetMarkdownMode = _commands.Command(CommandIds.MarkdownSetMode);
         Editor.GoToDefinition = _commands.Command(CommandIds.EditorGoToDefinition);
         Terminal.Restart = _commands.Command(CommandIds.TerminalRestart);
+        Terminal.SelectTab = _commands.Command(CommandIds.TerminalSelectTab);
+        Terminal.CloseTab = _commands.Command(CommandIds.TerminalClose);
+        Terminal.NewCommand = _commands.Command(CommandIds.TerminalNew);
+        Terminal.SplitCommand = _commands.Command(CommandIds.TerminalSplit);
+        Terminal.Emptied += () => ToolWindows.IsTerminalVisible = false;
 
         Explorer.FileActivated += path => _ = OpenFileAsync(path, position: null);
         Problems.NavigateRequested += (uri, position) =>
@@ -408,14 +413,65 @@ internal sealed partial class MainWindowViewModel : ObservableObject
         _commands.Register(
             CommandIds.TerminalCopy,
             "Copiar do terminal",
-            _ => _clipboard is null ? Task.CompletedTask : Terminal.CopyAsync(_clipboard),
-            _ => Terminal.HasSelection);
+            _ => _clipboard is null || Terminal.Active is not { } active ? Task.CompletedTask : active.CopyAsync(_clipboard),
+            _ => Terminal.Active?.HasSelection == true);
         _commands.Register(
             CommandIds.TerminalPaste,
             "Colar no terminal",
-            _ => _clipboard is null ? Task.CompletedTask : Terminal.PasteAsync(_clipboard),
-            _ => Terminal.Session is { HasExited: false });
-        _commands.Register(CommandIds.TerminalRestart, "Reiniciar o terminal", _ => Terminal.RestartAsync(), _ => IsSolutionOpen);
+            _ => _clipboard is null || Terminal.Active is not { } active ? Task.CompletedTask : active.PasteAsync(_clipboard),
+            _ => Terminal.Active?.Session is { HasExited: false });
+        _commands.Register(
+            CommandIds.TerminalRestart,
+            "Reiniciar o terminal",
+            _ => Terminal.Active?.RestartAsync() ?? Task.CompletedTask,
+            _ => IsSolutionOpen && Terminal.Active is not null);
+        _commands.Register(CommandIds.TerminalNew, "Novo terminal", _ =>
+        {
+            if (ToolWindows.IsTerminalVisible)
+                Terminal.NewTab();
+            else
+                ToolWindows.ToggleTerminal();
+
+            return Task.CompletedTask;
+        }, _ => IsSolutionOpen);
+        _commands.Register(CommandIds.TerminalSplit, "Dividir terminal", _ =>
+        {
+            Terminal.Split();
+            return Task.CompletedTask;
+        }, _ => IsSolutionOpen && ToolWindows.IsTerminalVisible && Terminal.CanSplit);
+        _commands.Register(
+            CommandIds.TerminalClose,
+            "Fechar terminal",
+            parameter => parameter is TerminalTabViewModel tab ? Terminal.CloseTabAsync(tab) : Terminal.CloseActiveAsync(),
+            parameter => parameter is TerminalTabViewModel || (ToolWindows.IsTerminalVisible && Terminal.Active is not null));
+        _commands.Register(
+            CommandIds.TerminalSelectTab,
+            "Selecionar aba do terminal",
+            parameter =>
+            {
+                if (parameter is TerminalTabViewModel tab)
+                    Terminal.ActivateTab(tab);
+
+                return Task.CompletedTask;
+            },
+            parameter => parameter is TerminalTabViewModel);
+        _commands.Register(CommandIds.TerminalRename, "Renomear terminal", _ =>
+        {
+            Terminal.BeginRename();
+            return Task.CompletedTask;
+        }, _ => ToolWindows.IsTerminalVisible && Terminal.ActiveTab is not null);
+        _commands.Register(CommandIds.TerminalRenameConfirm, "Confirmar nome do terminal", _ =>
+        {
+            Terminal.ActiveTab?.ConfirmRename();
+            Terminal.Active?.RequestFocus();
+            return Task.CompletedTask;
+        }, _ => Terminal.IsRenaming);
+        _commands.Register(CommandIds.TerminalRenameCancel, "Cancelar nome do terminal", _ =>
+        {
+            Terminal.ActiveTab?.CancelRename();
+            Terminal.Active?.RequestFocus();
+            return Task.CompletedTask;
+        }, _ => Terminal.IsRenaming);
         _commands.Register(CommandIds.AppAbout, "Sobre o Csharp.Editor", _ => _dialogs.ShowAboutAsync());
         _commands.Register(CommandIds.AppQuit, "Sair", _ =>
         {
@@ -635,7 +691,7 @@ internal sealed partial class MainWindowViewModel : ObservableObject
             return;
 
         ToolWindows.IsTerminalVisible = false;
-        await Terminal.CloseAsync();
+        await Terminal.CloseAllAsync();
         Terminal.WorkingDirectory = null;
         await _host.CloseAsync(CancellationToken.None);
         Explorer.Clear();
@@ -657,7 +713,7 @@ internal sealed partial class MainWindowViewModel : ObservableObject
 
     public async Task ShutdownAsync()
     {
-        await Terminal.CloseAsync();
+        await Terminal.CloseAllAsync();
         await _host.DisposeAsync();
         await _metrics.DisposeAsync();
     }
