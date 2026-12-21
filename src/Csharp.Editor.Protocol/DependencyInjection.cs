@@ -1,6 +1,7 @@
 using Csharp.Editor.Core.Agent;
 using Csharp.Editor.Protocol.Agent;
 using Csharp.Editor.Protocol.Agent.Mcp;
+using Csharp.Editor.Protocol.Agent.Mcp.Code;
 using Csharp.Editor.Protocol.Lsp.Client;
 using Csharp.Editor.Protocol.Lsp.Diagnostics;
 using Csharp.Editor.Protocol.Lsp.Documents;
@@ -21,6 +22,13 @@ public static class DependencyInjection
             services.AddSingleton(options);
             services.AddSingleton<ApprovalTool>();
             services.AddSingleton<IMcpTool>(provider => provider.GetRequiredService<ApprovalTool>());
+            services.AddSingleton<CodeLookup>();
+            services.AddSingleton<IMcpTool, DiagnosticsTool>();
+            services.AddSingleton<IMcpTool, DefinitionTool>();
+            services.AddSingleton<IMcpTool, HoverTool>();
+            services.AddSingleton<IMcpTool, ReferencesTool>();
+            services.AddSingleton<IMcpTool, ImplementationsTool>();
+            services.AddSingleton<IMcpTool, SymbolsTool>();
             services.AddSingleton(provider => new McpServer([.. provider.GetServices<IMcpTool>()], provider.GetRequiredService<ILoggerFactory>()));
             services.AddSingleton<IAgentSession, ClaudeSession>();
             return services;

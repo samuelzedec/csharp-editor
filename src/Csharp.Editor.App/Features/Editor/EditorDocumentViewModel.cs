@@ -71,6 +71,14 @@ internal sealed partial class EditorDocumentViewModel : ObservableObject
     /// <summary>Arquivo com ao menos um erro: o título da aba ganha sublinhado ondulado (avisos não).</summary>
     public bool HasErrors => Diagnostics.Any(diagnostic => diagnostic.Severity == Csharp.Editor.Core.Diagnostics.DiagnosticSeverity.Error);
 
+    /// <summary>Erro ou aviso na linha do cursor: o mais grave e, entre iguais, o mais próximo do cursor.</summary>
+    public Csharp.Editor.Core.Diagnostics.EditorDiagnostic? ProblemAtCaret => Diagnostics
+        .Where(diagnostic => diagnostic.Severity is Csharp.Editor.Core.Diagnostics.DiagnosticSeverity.Error or Csharp.Editor.Core.Diagnostics.DiagnosticSeverity.Warning)
+        .Where(diagnostic => diagnostic.Range.Start.Line <= Caret.Line && diagnostic.Range.End.Line >= Caret.Line)
+        .OrderBy(diagnostic => diagnostic.Severity)
+        .ThenBy(diagnostic => Math.Abs(diagnostic.Range.Start.Character - Caret.Character))
+        .FirstOrDefault();
+
     /// <summary>Edição do agente em revisão nesta aba; enquanto existe, o editor a mostra no lugar do texto.</summary>
     [ObservableProperty]
     public partial EditReview? Review { get; set; }

@@ -7,8 +7,11 @@ using Csharp.Editor.Protocol.Lsp.Language;
 
 namespace Csharp.Editor.App.Features.Editor;
 
-/// <summary>Menu de ações rápidas pedido para uma versão do documento; vale só enquanto o texto não mudar.</summary>
-internal sealed record QuickActionsMenu(EditorDocumentViewModel Document, int Version, IReadOnlyList<CodeActionEntry> Actions);
+/// <summary>
+/// Menu de ações rápidas pedido para uma versão do documento; vale só enquanto o texto não mudar.
+/// <paramref name="Problem"/> é o problema da linha que dá para mandar ao Claude.
+/// </summary>
+internal sealed record QuickActionsMenu(EditorDocumentViewModel Document, int Version, IReadOnlyList<CodeActionEntry> Actions, EditorDiagnostic? Problem = null);
 
 /// <summary>
 /// Ações rápidas (<c>Alt+Enter</c>) e a lâmpada da margem. A lâmpada consulta o servidor com debounce
@@ -62,16 +65,20 @@ internal sealed partial class QuickActionsViewModel : ObservableObject
         if (document.Version != version || !ReferenceEquals(document, _workspace.ActiveTab))
             return null;
 
-        if (actions.Count == 0)
+        var problem = document.ProblemAtCaret is { } found && _workspace.FixProblem?.CanExecute(found) == true ? found : null;
+        if (actions.Count == 0 && problem is null)
         {
             _workspace.Notice = "Nenhuma ação rápida disponível aqui.";
             return null;
         }
 
-        var menu = new QuickActionsMenu(document, version, actions);
+        var menu = new QuickActionsMenu(document, version, actions, problem);
         MenuRequested?.Invoke(menu);
         return menu;
     }
+
+    /// <summary>Manda ao Claude o problema da linha em que o menu abriu.</summary>
+    public void FixProblem(QuickActionsMenu menu) => _workspace.FixProblem?.Execute(menu.Problem);
 
     /// <summary>Aplica a ação escolhida; se o texto mudou desde que o menu abriu, descarta.</summary>
     public async Task<bool> ApplyAsync(QuickActionsMenu menu, CodeActionEntry action, CancellationToken cancellationToken = default)

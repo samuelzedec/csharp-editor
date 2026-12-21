@@ -108,6 +108,46 @@ public static class LspLanguageMapper
         }
     }
 
+    /// <summary><c>SymbolInformation[]</c> ou <c>WorkspaceSymbol[]</c>; item sem posição é ignorado.</summary>
+    public static IReadOnlyList<SymbolMatch> ToSymbols(JsonElement result)
+    {
+        if (result.ValueKind != JsonValueKind.Array)
+            return [];
+
+        var symbols = new List<SymbolMatch>(result.GetArrayLength());
+        foreach (var item in result.EnumerateArray())
+        {
+            if (String(item, "name") is not { } name || !item.TryGetProperty("location", out var location) || ToDefinitions(location) is not [var target])
+                continue;
+
+            var kind = item.TryGetProperty("kind", out var value) && value.TryGetInt32(out var number) ? SymbolKind(number) : "symbol";
+            symbols.Add(new SymbolMatch(name, kind, String(item, "containerName"), target));
+        }
+
+        return symbols;
+    }
+
+    private static string SymbolKind(int kind) => kind switch
+    {
+        2 or 3 or 4 => "namespace",
+        5 => "class",
+        6 => "method",
+        7 => "property",
+        8 => "field",
+        9 => "constructor",
+        10 => "enum",
+        11 => "interface",
+        12 => "function",
+        13 => "variable",
+        14 => "constant",
+        22 => "enum member",
+        23 => "struct",
+        24 => "event",
+        25 => "operator",
+        26 => "type parameter",
+        _ => "symbol",
+    };
+
     public static string? String(JsonElement element, string property) =>
         element.ValueKind == JsonValueKind.Object && element.TryGetProperty(property, out var value) && value.ValueKind == JsonValueKind.String
             ? value.GetString()

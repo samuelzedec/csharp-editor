@@ -1,4 +1,5 @@
 using Csharp.Editor.Core.Agent;
+using Csharp.Editor.Protocol.Agent.Mcp;
 
 namespace Csharp.Editor.App.Features.Claude;
 
@@ -11,8 +12,19 @@ internal static class ToolCaption
     /// <summary>Carga sob demanda de ferramentas, interna do Claude Code: não interessa ao usuário.</summary>
     public const string ToolSearch = "ToolSearch";
 
+    private const string IdePrefix = $"mcp__{McpServer.Name}__";
+
+    /// <summary>Ferramenta da própria IDE: só consulta a análise do código, nunca altera arquivo.</summary>
+    public static bool IsIdeTool(string tool) => tool.StartsWith(IdePrefix, StringComparison.Ordinal);
+
     public static string VerbFor(string tool) => tool switch
     {
+        $"{IdePrefix}diagnostics" => "Conferir erros e avisos",
+        $"{IdePrefix}definition" => "Ir à definição",
+        $"{IdePrefix}hover" => "Ver o tipo",
+        $"{IdePrefix}references" => "Procurar usos",
+        $"{IdePrefix}implementations" => "Procurar implementações",
+        $"{IdePrefix}symbols" => "Procurar símbolo",
         "Read" => "Ler",
         "Edit" or "MultiEdit" or "NotebookEdit" => "Editar",
         "Write" => "Gravar",

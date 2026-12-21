@@ -1,5 +1,8 @@
 using Csharp.Editor.App.Features.Claude;
 using Csharp.Editor.App.Features.Commands;
+using Csharp.Editor.Core.Common;
+using Csharp.Editor.Core.Diagnostics;
+using Csharp.Editor.Core.Text;
 
 using NSubstitute;
 
@@ -39,6 +42,71 @@ public sealed class ClaudeCommandsTests
         harness.Commands.Command(CommandIds.ClaudeAcceptEdit).CanExecute(null).ShouldBeFalse();
         harness.Commands.Command(CommandIds.ClaudeRejectEdit).CanExecute(null).ShouldBeFalse();
     }
+
+    [Fact(DisplayName = "Deve abrir o painel e pedir a correção do erro na linha do cursor")]
+    [Trait("Category", "Success")]
+    public async Task FixProblem_ErrorAtCaret_ShouldAskClaude()
+    {
+        // Arrange
+        await using var harness = new ShellHarness();
+        harness.ClaudeStates.Saved = ClaudeSolutionState.Empty with { IsTrusted = true };
+        harness.Agent.StartAsync(Arg.Any<string>(), Arg.Any<string?>(), Arg.Any<CancellationToken>()).Returns(Result.Success());
+        harness.Agent.SendAsync(Arg.Any<string>(), Arg.Any<CancellationToken>()).Returns(Result.Success());
+        var shell = harness.CreateViewModel();
+        await shell.OpenAsync(harness.Solution);
+        var file = harness.CreateFile("Greeter.cs");
+        var tab = (await shell.Editor.OpenAsync(file))!;
+        tab.Diagnostics = [Problem(file, DiagnosticSeverity.Warning, "CS0168", 0), Problem(file, DiagnosticSeverity.Error, "CS0103", 14), Problem(file, DiagnosticSeverity.Hint, "IDE0001", 0)];
+        shell.Claude.Input = "rascunho";
+
+        // Act
+        await harness.Commands.ExecuteAsync(CommandIds.ClaudeFixProblem);
+
+        // Assert
+        shell.ToolWindows.IsClaudeVisible.ShouldBeTrue();
+        shell.Claude.Input.ShouldBe("rascunho");
+        await harness.Agent.Received(1).SendAsync("Corrija o erro CS0103 em Greeter.cs:1: mensagem", Arg.Any<CancellationToken>());
+    }
+
+    [Fact(DisplayName = "Deve deixar o pedido de correção na caixa enquanto a pasta não é confiável")]
+    [Trait("Category", "Failed")]
+    public async Task FixProblem_UntrustedFolder_ShouldWaitInInput()
+    {
+        // Arrange
+        await using var harness = new ShellHarness();
+        var shell = harness.CreateViewModel();
+        await shell.OpenAsync(harness.Solution);
+        var problem = Problem(Path.Combine(harness.Root, "src", "A.cs"), DiagnosticSeverity.Warning, null, 0);
+
+        // Act
+        await harness.Commands.ExecuteAsync(CommandIds.ClaudeFixProblem, problem);
+
+        // Assert
+        shell.Claude.NeedsTrust.ShouldBeTrue();
+        shell.Claude.Input.ShouldBe($"Corrija o aviso em {Path.Combine("src", "A.cs")}:1: mensagem");
+        await harness.Agent.DidNotReceive().StartAsync(Arg.Any<string>(), Arg.Any<string?>(), Arg.Any<CancellationToken>());
+    }
+
+    [Fact(DisplayName = "Deve avisar quando não há problema na linha do cursor, sem abrir o painel")]
+    [Trait("Category", "Failed")]
+    public async Task FixProblem_CleanLine_ShouldOnlyNotify()
+    {
+        // Arrange
+        await using var harness = new ShellHarness();
+        var shell = harness.CreateViewModel();
+        await shell.OpenAsync(harness.Solution);
+        await shell.Editor.OpenAsync(harness.CreateFile("Program.cs"));
+
+        // Act
+        await harness.Commands.ExecuteAsync(CommandIds.ClaudeFixProblem);
+
+        // Assert
+        shell.Editor.Notice.ShouldBe("Nenhum erro ou aviso na linha do cursor.");
+        shell.ToolWindows.IsClaudeVisible.ShouldBeFalse();
+    }
+
+    private static EditorDiagnostic Problem(string path, DiagnosticSeverity severity, string? code, int column) =>
+        new(DocumentUri.FromFilePath(path), new TextRange(new TextPosition(0, column), new TextPosition(0, column + 1)), severity, "mensagem", code);
 
     [Fact(DisplayName = "Deve encerrar o processo do Claude ao sair da IDE")]
     [Trait("Category", "Success")]

@@ -1,7 +1,7 @@
 # 06 — Claude integrado
 
 Conversar com o Claude Code dentro da IDE, com a assinatura de quem a usa. Antecipa a parte de IA da
-Fase 4 e o terminal da Fase 1C. Corre em paralelo à Fase 1A, na branch `feat/claude-integrado`.
+Fase 4. Corre em paralelo à Fase 1C, na branch `feat/claude-integrado`.
 
 Decisões: [ADR-0015](../adr/0015-claude-code-como-processo.md) (processo, permissões e MCP) e
 [ADR-0014](../adr/0014-terminal-porta-pty-xtermsharp.md) (terminal). Protocolo observado: [`docs/reports/claude-spike.md`](../reports/claude-spike.md).
@@ -50,6 +50,27 @@ App (Avalonia) ── stdin/stdout, 1 JSON por linha ──► claude -p
 - **Mensagem durante uma resposta** entra na fila. Se o processo cair, o que estava na fila volta à caixa.
 - **Guardado por solução**, no diretório de dados do usuário: a confiança na pasta e as 10 últimas conversas,
   só com o que aparece na tela. A conversa em si é do Claude Code, retomada com `--resume`.
+
+## Roslyn como contexto (etapa 3)
+
+| Ferramenta | Recebe | Devolve |
+| --- | --- | --- |
+| `diagnostics` | arquivo (ou nada, para a solução) e `errorsOnly` | erros e avisos com arquivo, linha e código |
+| `definition`, `references`, `implementations` | arquivo, nome e linha | `arquivo:linha: texto da linha` |
+| `hover` | arquivo, nome e linha | assinatura e documentação |
+| `symbols` | nome ou parte dele | tipo, nome e local |
+
+- **Só leitura e pré-autorizadas:** o Claude as usa sem perguntar.
+- **Nome e linha, não coluna:** a IDE acha a ocorrência mais próxima da linha dita, no texto do editor ou, com
+  o arquivo fechado, no do disco. Se ela cair num comentário, tenta as seguintes.
+- **`diagnostics` espera a análise:** meio segundo para uma gravação chegar ao servidor, e então silêncio por
+  mais tempo que a análise mais longa já vista (no mínimo 1 s, e nunca antes do primeiro resultado). Passados 20 s, responde avisando que o
+  resultado pode estar desatualizado.
+- **Resultados parciais no pull de workspace:** o Roslyn calcula no começo da rodada e só a fecha na mudança
+  seguinte. Sem `partialResultToken`, um arquivo fechado alterado no disco ficava com o erro antigo no
+  painel até outra mudança.
+- **Corrigir com Claude** (`claude.fixProblem`): em cada linha do painel Problemas, no `Alt+Enter` e no menu
+  Claude, para o erro ou aviso na linha do cursor.
 
 ## Regras
 

@@ -155,6 +155,9 @@ internal sealed partial class EditorWorkspaceViewModel : ObservableObject
     public System.Windows.Input.ICommand? RejectReview { get; set; }
     public System.Windows.Input.ICommand? CommentReview { get; set; }
 
+    /// <summary>"Corrigir com Claude", com o diagnostic como parâmetro.</summary>
+    public System.Windows.Input.ICommand? FixProblem { get; set; }
+
     /// <summary>Conflito com o disco: fica com o texto de lá, ou com o do editor.</summary>
     [CommunityToolkit.Mvvm.Input.RelayCommand]
     private void ResolveConflict(bool useDisk) => ActiveTab?.ResolveDiskConflict(useDisk);

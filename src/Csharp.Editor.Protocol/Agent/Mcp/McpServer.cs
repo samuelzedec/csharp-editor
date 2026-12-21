@@ -123,7 +123,9 @@ public sealed class McpServer(IReadOnlyList<IMcpTool> tools, ILoggerFactory logg
             writer.WriteString("name", tool.Name);
             writer.WriteString("description", tool.Description);
             writer.WritePropertyName("inputSchema");
-            writer.WriteRawValue(tool.InputSchema);
+            using (var schema = JsonDocument.Parse(tool.InputSchema))
+                schema.RootElement.WriteTo(writer);
+
             if (tool.IsReadOnly)
             {
                 writer.WriteStartObject("annotations");

@@ -58,6 +58,9 @@ public sealed class WorkspaceDiagnosticParams
 {
     public string? Identifier { get; init; }
     public IReadOnlyList<PreviousResultId> PreviousResultIds { get; init; } = [];
+
+    /// <summary>Com ele, os resultados chegam por <c>$/progress</c> assim que são calculados.</summary>
+    public string? PartialResultToken { get; init; }
 }
 
 public sealed class WorkspaceDocumentDiagnosticReport

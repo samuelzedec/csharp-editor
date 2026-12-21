@@ -11,6 +11,7 @@ public sealed class ToolCaptionTests
     [Trait("Category", "Success")]
     [InlineData("Edit", "Editar")]
     [InlineData("Bash", "Executar")]
+    [InlineData("mcp__csharp-editor__diagnostics", "Conferir erros e avisos")]
     [InlineData("mcp__github__create_issue", "Usar github › create_issue")]
     [InlineData("Novidade", "Usar Novidade")]
     public void VerbFor_Tool_ShouldReturnCaption(string tool, string expected) =>

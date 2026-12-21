@@ -69,6 +69,12 @@ public sealed class WorkspaceClientCapabilities
     public DidChangeConfigurationCapabilities? DidChangeConfiguration { get; init; }
     public DidChangeWatchedFilesCapabilities? DidChangeWatchedFiles { get; init; }
     public RefreshCapabilities? Diagnostics { get; init; }
+    public WorkspaceSymbolCapabilities? Symbol { get; init; }
+}
+
+public sealed class WorkspaceSymbolCapabilities
+{
+    public bool? DynamicRegistration { get; init; }
 }
 
 public sealed class DidChangeWatchedFilesCapabilities
@@ -93,6 +99,8 @@ public sealed class TextDocumentClientCapabilities
     public CompletionCapabilities? Completion { get; init; }
     public HoverCapabilities? Hover { get; init; }
     public DefinitionCapabilities? Definition { get; init; }
+    public DefinitionCapabilities? Implementation { get; init; }
+    public ReferencesCapabilities? References { get; init; }
     public FormattingCapabilities? Formatting { get; init; }
     public CodeActionCapabilities? CodeAction { get; init; }
     public RenameCapabilities? Rename { get; init; }
@@ -154,6 +162,11 @@ public sealed class DefinitionCapabilities
 {
     public bool? DynamicRegistration { get; init; }
     public bool? LinkSupport { get; init; }
+}
+
+public sealed class ReferencesCapabilities
+{
+    public bool? DynamicRegistration { get; init; }
 }
 
 public sealed class PublishDiagnosticsCapabilities

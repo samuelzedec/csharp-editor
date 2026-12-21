@@ -565,6 +565,16 @@ internal sealed partial class EditorView : UserControl
 
         _quickActionsMenu?.Close();
         var items = BuildItems(menu, menu.Actions, quickActions);
+        if (menu.Problem is not null)
+        {
+            if (items.Count > 0)
+                items.Add(new Separator());
+
+            var fix = new MenuItem { Header = "Corrigir com Claude" };
+            fix.Click += (_, _) => quickActions.FixProblem(menu);
+            items.Add(fix);
+        }
+
         var textView = Editor.TextArea.TextView;
         var caret = Editor.TextArea.Caret.CalculateCaretRectangle().Translate(new Avalonia.Vector(-textView.HorizontalOffset, -textView.VerticalOffset));
         var contextMenu = new ContextMenu

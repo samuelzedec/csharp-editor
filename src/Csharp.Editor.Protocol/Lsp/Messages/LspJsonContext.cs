@@ -41,6 +41,8 @@ namespace Csharp.Editor.Protocol.Lsp.Messages;
 [JsonSerializable(typeof(PublishDiagnosticsParams))]
 [JsonSerializable(typeof(TextDocumentPositionParams))]
 [JsonSerializable(typeof(CompletionParams))]
+[JsonSerializable(typeof(ReferenceParams))]
+[JsonSerializable(typeof(WorkspaceSymbolParams))]
 [JsonSerializable(typeof(System.Text.Json.JsonElement))]
 [JsonSerializable(typeof(System.Text.Json.Nodes.JsonNode))]
 public sealed partial class LspJsonContext : JsonSerializerContext;

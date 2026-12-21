@@ -5,9 +5,15 @@ using System.Text.Json;
 using Csharp.Editor.Core.Agent;
 using Csharp.Editor.Protocol.Agent;
 using Csharp.Editor.Protocol.Agent.Mcp;
+using Csharp.Editor.Protocol.Agent.Mcp.Code;
 using Csharp.Editor.Protocol.JsonRpc;
+using Csharp.Editor.Protocol.Lsp.Documents;
+using Csharp.Editor.Protocol.Lsp.Language;
+using Csharp.Editor.Protocol.Roslyn;
 
 using Microsoft.Extensions.Logging.Abstractions;
+
+using NSubstitute;
 
 namespace Csharp.Editor.UnitTests.Protocol.Agent;
 
@@ -62,6 +68,29 @@ public sealed class McpServerTests : IAsyncDisposable
         // Assert
         initialize.GetProperty("result").GetProperty("protocolVersion").GetString().ShouldBe("2025-11-25");
         list.GetProperty("result").GetProperty("tools").EnumerateArray().Select(tool => tool.GetProperty("name").GetString()).ShouldBe(["approve"]);
+    }
+
+    [Fact(DisplayName = "Deve listar numa linha só a ferramenta cujo esquema tem quebras de linha")]
+    [Trait("Category", "Success")]
+    public async Task ToolsList_MultilineSchema_ShouldFitOneLine()
+    {
+        // Arrange
+        await using var sync = new DocumentSyncFeature();
+        var tool = new HoverTool(new LanguageFeatures(sync), new CodeLookup(sync, Substitute.For<ILanguageServerHost>()));
+        await using var server = new McpServer([tool], NullLoggerFactory.Instance);
+        server.Start();
+        var (input, output) = (new Pipe(), new Pipe());
+        _ = AgentBridge.RunAsync(server.PipeName, input.Reader.AsStream(), output.Writer.AsStream(), TestContext.Current.CancellationToken);
+
+        // Act
+        await input.Writer.WriteAsync("""{"jsonrpc":"2.0","id":1,"method":"tools/list"}"""u8.ToArray().Append((byte)'\n').ToArray(), TestContext.Current.CancellationToken);
+        var line = await new LineMessageReader(output.Reader).ReadAsync(TestContext.Current.CancellationToken).AsTask().WaitAsync(Timeout, TestContext.Current.CancellationToken);
+        using var list = JsonDocument.Parse(line!);
+
+        // Assert
+        var listed = list.RootElement.GetProperty("result").GetProperty("tools")[0];
+        listed.GetProperty("inputSchema").GetProperty("required").GetArrayLength().ShouldBe(2);
+        listed.GetProperty("annotations").GetProperty("readOnlyHint").GetBoolean().ShouldBeTrue();
     }
 
     [Fact(DisplayName = "Deve entregar a edição para revisão e devolver a entrada original quando aceita")]

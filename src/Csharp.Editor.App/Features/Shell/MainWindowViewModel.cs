@@ -9,6 +9,7 @@ using Csharp.Editor.App.Features.StatusBar;
 using Csharp.Editor.App.Features.Terminal;
 using Csharp.Editor.App.Features.Welcome;
 using Csharp.Editor.App.Infrastructure;
+using Csharp.Editor.Core.Diagnostics;
 using Csharp.Editor.Core.Text;
 using Csharp.Editor.Core.Workspace;
 using Csharp.Editor.Protocol.Roslyn;
@@ -101,6 +102,8 @@ internal sealed partial class MainWindowViewModel : ObservableObject
         Editor.AcceptReview = _commands.Command(CommandIds.ClaudeAcceptEdit);
         Editor.RejectReview = _commands.Command(CommandIds.ClaudeRejectEdit);
         Editor.CommentReview = _commands.Command(CommandIds.ClaudeRequestChange);
+        Editor.FixProblem = _commands.Command(CommandIds.ClaudeFixProblem);
+        Problems.FixProblem = _commands.Command(CommandIds.ClaudeFixProblem);
         Welcome.OpenSolution = _commands.Command(CommandIds.SolutionOpen);
         Welcome.OpenFolder = _commands.Command(CommandIds.SolutionOpenFolder);
         Welcome.OpenTerminal = _commands.Command(CommandIds.TerminalOpenExternal);
@@ -466,6 +469,21 @@ internal sealed partial class MainWindowViewModel : ObservableObject
             Claude.RequestFocus();
             return Task.CompletedTask;
         }, () => IsSolutionOpen);
+        _commands.Register(
+            CommandIds.ClaudeFixProblem,
+            "Corrigir com Claude",
+            parameter =>
+            {
+                if ((parameter as EditorDiagnostic ?? Editor.ActiveTab?.ProblemAtCaret) is not { } problem)
+                {
+                    Editor.Notice = "Nenhum erro ou aviso na linha do cursor.";
+                    return Task.CompletedTask;
+                }
+
+                ToolWindows.IsClaudeVisible = true;
+                return Claude.FixAsync(problem);
+            },
+            _ => IsSolutionOpen);
         Register(CommandIds.ClaudeSend, "Enviar mensagem ao Claude", Claude.SendAsync, () => Claude.IsReady);
         Register(CommandIds.ClaudeStop, "Parar o Claude", Claude.StopAsync, () => Claude.IsRunning);
         Register(CommandIds.ClaudeNewSession, "Nova conversa com o Claude", Claude.NewSessionAsync, () => Claude.IsReady);

@@ -23,6 +23,9 @@ public static class LspMethods
     public const string CompletionResolve = "completionItem/resolve";
     public const string Hover = "textDocument/hover";
     public const string Definition = "textDocument/definition";
+    public const string References = "textDocument/references";
+    public const string Implementation = "textDocument/implementation";
+    public const string WorkspaceSymbol = "workspace/symbol";
     public const string Formatting = "textDocument/formatting";
     public const string CodeAction = "textDocument/codeAction";
     public const string PrepareRename = "textDocument/prepareRename";

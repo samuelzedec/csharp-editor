@@ -55,6 +55,7 @@ internal static class CommandIds
     public const string ViewToggleTerminal = "view.toggleTerminal";
     public const string ClaudeToggle = "claude.toggle";
     public const string ClaudeAskSelection = "claude.askSelection";
+    public const string ClaudeFixProblem = "claude.fixProblem";
     public const string ClaudeSend = "claude.send";
     public const string ClaudeStop = "claude.stop";
     public const string ClaudeNewSession = "claude.newSession";

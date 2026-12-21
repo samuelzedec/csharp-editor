@@ -33,6 +33,20 @@
     <Setter Property="Padding" Value="7,3" />
   </Style>
 
+  <!-- "Corrigir com Claude" em cada problema: só na linha sob o mouse ou selecionada. -->
+  <Style Selector="Button.Agent.FixProblem">
+    <Setter Property="Foreground" Value="{DynamicResource Editor.Agent}" />
+    <Setter Property="Background" Value="{DynamicResource Editor.Background.Raised}" />
+    <Setter Property="Padding" Value="8,0" />
+    <Setter Property="MinHeight" Value="18" />
+    <Setter Property="HorizontalAlignment" Value="Right" />
+    <Setter Property="VerticalAlignment" Value="Center" />
+    <Setter Property="Opacity" Value="0" />
+  </Style>
+  <Style Selector="ListBoxItem:pointerover Button.Agent.FixProblem, ListBoxItem:selected Button.Agent.FixProblem">
+    <Setter Property="Opacity" Value="1" />
+  </Style>
+
   <Style Selector="Ellipse.AgentDot">
     <Setter Property="Width" Value="7" />
     <Setter Property="Height" Value="7" />

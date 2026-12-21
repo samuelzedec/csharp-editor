@@ -10,6 +10,7 @@ using CommunityToolkit.Mvvm.Input;
 using Csharp.Editor.App.Features.Editor;
 using Csharp.Editor.App.Infrastructure;
 using Csharp.Editor.Core.Agent;
+using Csharp.Editor.Core.Diagnostics;
 
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Logging.Abstractions;
@@ -239,6 +240,33 @@ internal sealed partial class ClaudePanelViewModel : ObservableObject
 
         Input = string.Empty;
         var (message, labels) = ComposeMessage(text);
+        await SubmitAsync(text, message, labels);
+    }
+
+    /// <summary>
+    /// Pede a correção de um problema do código, sem mexer no que está na caixa. Se a pasta ainda não é
+    /// confiável, o pedido espera na caixa pela decisão do usuário.
+    /// </summary>
+    public async Task FixAsync(EditorDiagnostic problem)
+    {
+        if (_root is not { } root || _isResetting)
+            return;
+
+        var path = problem.Uri.ToFilePath() is { IsSuccess: true } file ? ToolCaption.Relative(file.Value, root) : problem.Uri.Value;
+        var kind = problem.Severity == DiagnosticSeverity.Error ? "erro" : "aviso";
+        var code = problem.Code is { Length: > 0 } value ? $" {value}" : string.Empty;
+        var text = $"Corrija o {kind}{code} em {path}:{problem.Range.Start.Line + 1}: {problem.Message}";
+        if (!IsReady)
+        {
+            ReturnToInput([text]);
+            return;
+        }
+
+        await SubmitAsync(text, text, []);
+    }
+
+    private async Task SubmitAsync(string text, string message, IReadOnlyList<string> labels)
+    {
         var item = new UserMessageItem(text, labels) { IsQueued = IsRunning };
         Items.Add(item);
         if (IsRunning)
@@ -653,7 +681,7 @@ internal sealed partial class ClaudePanelViewModel : ObservableObject
         _tools[call.Id] = item;
         InsertBeforeQueued(item);
         Activity = "Trabalhando";
-        if (!ReadOnlyTools.Contains(call.Name))
+        if (!ReadOnlyTools.Contains(call.Name) && !ToolCaption.IsIdeTool(call.Name))
             _mayChangeFiles.Add(call.Id);
     }
 

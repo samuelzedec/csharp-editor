@@ -9,9 +9,10 @@ namespace Csharp.Editor.IntegrationTests.Fixtures;
 
 /// <summary>
 /// Configuração do servidor compartilhada pela coleção: logs e trace numa pasta temporária, ferramenta
-/// local resolvida a partir da raiz do repositório.
+/// local resolvida a partir da raiz do repositório. O trace fica ligado até o processo de testes acabar: as
+/// coleções rodam em paralelo, e desligá-lo ao fim de uma o tiraria da outra.
 /// </summary>
-public sealed class LanguageServerFixture : IDisposable
+public sealed class LanguageServerFixture
 {
     public static readonly TimeSpan LoadTimeout = TimeSpan.FromSeconds(180);
 
@@ -66,11 +67,6 @@ public sealed class LanguageServerFixture : IDisposable
         {
             host.StatusChanged -= OnStatus;
         }
-    }
-
-    public void Dispose()
-    {
-        Environment.SetEnvironmentVariable(FileProtocolTrace.EnvironmentVariable, null);
     }
 }
 

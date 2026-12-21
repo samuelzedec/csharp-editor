@@ -20,6 +20,11 @@ internal sealed partial class App : Application
         if (ApplicationLifetime is IClassicDesktopStyleApplicationLifetime desktop)
         {
             _services = new ServiceCollection().ConfigureAppLayer(new AppPaths()).BuildServiceProvider();
+            // Antes da janela: a view do editor só se liga às ações rápidas e ao rename quando recebe o DataContext.
+            _services.GetRequiredService<Features.Editor.EditorWorkspaceViewModel>().QuickActions =
+                _services.GetRequiredService<Features.Editor.QuickActionsViewModel>();
+            _services.GetRequiredService<Features.Editor.EditorWorkspaceViewModel>().Rename =
+                _services.GetRequiredService<Features.Editor.RenameViewModel>();
             var window = _services.GetRequiredService<MainWindow>();
             _services.GetRequiredService<StorageDialogService>().Owner = window;
             _services.GetRequiredService<AvaloniaFocusedText>().Owner = window;
@@ -27,10 +32,6 @@ internal sealed partial class App : Application
             _services.GetRequiredService<AvaloniaUrlLauncher>().Owner = window;
             _services.GetRequiredService<Csharp.Editor.Protocol.Lsp.Editing.WorkspaceEditFeature>().Handler =
                 _services.GetRequiredService<Features.Editor.WorkspaceEditApplier>().ApplyAsync;
-            _services.GetRequiredService<Features.Editor.EditorWorkspaceViewModel>().QuickActions =
-                _services.GetRequiredService<Features.Editor.QuickActionsViewModel>();
-            _services.GetRequiredService<Features.Editor.EditorWorkspaceViewModel>().Rename =
-                _services.GetRequiredService<Features.Editor.RenameViewModel>();
             var claude = _services.GetRequiredService<Features.Claude.ClaudePanelViewModel>();
             _services.GetRequiredService<Csharp.Editor.Protocol.Agent.Mcp.ApprovalTool>().Handler = claude.DecideAsync;
             claude.OpenBrowser = uri => _ = window.Launcher.LaunchUriAsync(uri);
