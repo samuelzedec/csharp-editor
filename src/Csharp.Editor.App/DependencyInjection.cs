@@ -35,6 +35,9 @@ internal static class DependencyInjection
             services.AddSingleton<IUiDispatcher, AvaloniaUiDispatcher>();
             services.AddSingleton<StorageDialogService>();
             services.AddSingleton<IDialogService>(provider => provider.GetRequiredService<StorageDialogService>());
+            services.AddSingleton<AvaloniaFocusedText>();
+            services.AddSingleton<IFocusedText>(provider => provider.GetRequiredService<AvaloniaFocusedText>());
+            services.AddSingleton<Features.Menu.MenuBuilder>();
 
             services.AddSingleton<JsonFileStore>();
             services.AddSingleton<CommandRegistry>();

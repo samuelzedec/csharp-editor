@@ -22,6 +22,9 @@ internal interface IDialogService
 
     /// <summary>Mostra o painel de configurações (uma janela só; se já estiver aberta, traz para frente).</summary>
     void ShowSettings(Features.Settings.SettingsViewModel settings);
+
+    /// <summary>Janela "Sobre": nome e versão.</summary>
+    Task ShowAboutAsync();
 }
 
 /// <summary>Diálogos nativos de abrir, a partir da janela principal.</summary>
@@ -72,6 +75,45 @@ internal sealed class StorageDialogService : IDialogService
             window.Show(owner);
         else
             window.Show();
+    }
+
+    public async Task ShowAboutAsync()
+    {
+        if (Owner is not Window owner)
+            return;
+
+        var version = typeof(StorageDialogService).Assembly
+            .GetCustomAttributes(typeof(System.Reflection.AssemblyInformationalVersionAttribute), inherit: false)
+            .OfType<System.Reflection.AssemblyInformationalVersionAttribute>()
+            .FirstOrDefault()?.InformationalVersion.Split('+')[0] ?? "dev";
+
+        var dialog = new Window
+        {
+            Title = "Sobre o Csharp.Editor",
+            SizeToContent = SizeToContent.WidthAndHeight,
+            CanResize = false,
+            WindowStartupLocation = WindowStartupLocation.CenterOwner,
+            ShowInTaskbar = false,
+        };
+
+        var close = new Button { Content = "Fechar", IsDefault = true, IsCancel = true, MinWidth = 96, HorizontalAlignment = HorizontalAlignment.Right };
+        close.Classes.Add("Primary");
+        close.Click += (_, _) => dialog.Close();
+        dialog.Content = new StackPanel
+        {
+            Margin = new Avalonia.Thickness(24),
+            Spacing = 8,
+            Children =
+            {
+                new TextBlock { Text = "Csharp.Editor", FontSize = 18, FontWeight = Avalonia.Media.FontWeight.SemiBold },
+                new TextBlock { Text = $"Versão {version}", Classes = { "Muted" } },
+                new TextBlock { Text = $".NET {Environment.Version} · {System.Runtime.InteropServices.RuntimeInformation.OSDescription}", Classes = { "Muted" } },
+                new TextBlock { Text = "Licenças de terceiros em THIRD-PARTY-NOTICES.md.", Classes = { "Muted" } },
+                close,
+            },
+        };
+
+        await dialog.ShowDialog(owner);
     }
 
     public async Task<SaveChoice> AskSaveChangesAsync(string message)

@@ -1,0 +1,105 @@
+using Csharp.Editor.App.Features.Commands;
+
+namespace Csharp.Editor.App.Features.Menu;
+
+/// <summary>Nó da barra de menus: só referencia comandos pelo id; título e atalho vêm do registro e do keymap.</summary>
+internal abstract record MenuNode;
+
+internal sealed record MenuCommand(string CommandId) : MenuNode;
+
+internal sealed record MenuSeparator : MenuNode
+{
+    public static readonly MenuSeparator Instance = new();
+}
+
+/// <summary>Submenu preenchido na hora com os recentes (Arquivo → Recentes).</summary>
+internal sealed record MenuRecents : MenuNode
+{
+    public static readonly MenuRecents Instance = new();
+}
+
+internal sealed record MenuGroup(string Title, IReadOnlyList<MenuNode> Items) : MenuNode;
+
+/// <summary>
+/// Estrutura da barra de menus (Fase 1A, E1). No macOS o grupo "App" vira o menu do aplicativo; nos
+/// demais, Configurações e Sair vão para Arquivo. Itens de etapas futuras entram junto com o comando.
+/// </summary>
+internal static class MainMenu
+{
+    /// <summary>
+    /// Comandos que não precisam de menu nem atalho porque têm outro ponto de acesso na própria tela.
+    /// </summary>
+    public static readonly IReadOnlyDictionary<string, string> ReachableElsewhere = new Dictionary<string, string>(StringComparer.Ordinal)
+    {
+        [CommandIds.WelcomeRemoveRecent] = "botão de remover em cada recente da tela inicial",
+    };
+
+    public static IReadOnlyList<MenuGroup> Build(bool isMacOS)
+    {
+        static MenuCommand Item(string id) => new(id);
+        var separator = MenuSeparator.Instance;
+
+        List<MenuNode> file =
+        [
+            Item(CommandIds.SolutionOpen),
+            Item(CommandIds.SolutionOpenFolder),
+            new MenuGroup("Recentes", [MenuRecents.Instance]),
+            separator,
+            Item(CommandIds.SolutionClose),
+            separator,
+            Item(CommandIds.EditorSave),
+            Item(CommandIds.EditorSaveAll),
+            Item(CommandIds.EditorCloseTab),
+        ];
+
+        if (!isMacOS)
+            file.AddRange([separator, Item(CommandIds.SettingsOpen), separator, Item(CommandIds.AppQuit)]);
+
+        List<MenuGroup> groups = [];
+        if (isMacOS)
+            groups.Add(new MenuGroup("App", [Item(CommandIds.AppAbout), separator, Item(CommandIds.SettingsOpen), separator, Item(CommandIds.AppQuit)]));
+
+        groups.AddRange(
+        [
+            new MenuGroup("Arquivo", file),
+            new MenuGroup("Editar",
+            [
+                Item(CommandIds.EditUndo),
+                Item(CommandIds.EditRedo),
+                separator,
+                Item(CommandIds.EditCut),
+                Item(CommandIds.EditCopy),
+                Item(CommandIds.EditPaste),
+                separator,
+                Item(CommandIds.EditorToggleComment),
+            ]),
+            new MenuGroup("Código",
+            [
+                Item(CommandIds.EditorTriggerCompletion),
+                Item(CommandIds.EditorGoToDefinition),
+            ]),
+            new MenuGroup("Exibir",
+            [
+                Item(CommandIds.ViewToggleWhitespace),
+                Item(CommandIds.ExplorerToggleView),
+                Item(CommandIds.ExplorerRevealActiveFile),
+            ]),
+            new MenuGroup("Ferramentas", [Item(CommandIds.TerminalOpenExternal)]),
+        ]);
+
+        if (!isMacOS)
+            groups.Add(new MenuGroup("Ajuda", [Item(CommandIds.AppAbout)]));
+
+        return groups;
+    }
+
+    /// <summary>Todos os ids de comando referenciados pela barra de menus.</summary>
+    public static IEnumerable<string> CommandIdsIn(IEnumerable<MenuNode> nodes) =>
+        nodes.SelectMany(node => node switch
+        {
+            MenuCommand command => [command.CommandId],
+            MenuGroup group => CommandIdsIn(group.Items),
+            MenuRecents => [CommandIds.SolutionOpenRecent],
+            _ => [],
+        });
+}

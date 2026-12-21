@@ -19,6 +19,15 @@
     <Setter Property="IsHitTestVisible" Value="False" />
   </Style>
 
+  <Style Selector="Menu.TitleMenu">
+    <Setter Property="Background" Value="Transparent" />
+    <Setter Property="Height" Value="28" />
+  </Style>
+  <Style Selector="Menu.TitleMenu > MenuItem">
+    <Setter Property="Padding" Value="8,0" />
+    <Setter Property="Foreground" Value="{DynamicResource Editor.Foreground.Muted}" />
+  </Style>
+
   <Style Selector="Border.SidePanel, Border.BottomPanel">
     <Setter Property="Background" Value="{DynamicResource Editor.Background.Panel}" />
   </Style>

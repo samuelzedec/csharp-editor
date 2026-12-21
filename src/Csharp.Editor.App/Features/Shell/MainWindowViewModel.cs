@@ -31,6 +31,7 @@ internal sealed partial class MainWindowViewModel : ObservableObject
     private long? _openTimestamp;
     private string? _openedPath;
     private readonly SettingsViewModel _settingsPanel;
+    private readonly IFocusedText? _focusedText;
 
     public MainWindowViewModel(
         ILanguageServerHost host,
@@ -48,8 +49,10 @@ internal sealed partial class MainWindowViewModel : ObservableObject
         ExplorerViewModel explorer,
         ProblemsViewModel problems,
         StatusBarViewModel statusBar,
-        ILogger<MainWindowViewModel> logger)
+        ILogger<MainWindowViewModel> logger,
+        IFocusedText? focusedText = null)
     {
+        _focusedText = focusedText;
         (_host, _ui, _dialogs, _logger) = (host, ui, dialogs, logger);
         (_commands, _keymaps, _terminal) = (commands, keymaps, terminal);
         (_settings, _settingsPanel) = (settings, settingsPanel);
@@ -189,8 +192,50 @@ internal sealed partial class MainWindowViewModel : ObservableObject
             },
             CancellationToken.None);
 
+    /// <summary>Pedido de sair (menu ou <c>Mod+Q</c>); a janela fecha pelo caminho normal, com confirmação.</summary>
+    public event Action? QuitRequested;
+
+    private void RegisterTextCommand(string id, string title, TextEditAction action) =>
+        _commands.Register(
+            id,
+            title,
+            _ =>
+            {
+                _focusedText?.Execute(action);
+                return Task.CompletedTask;
+            },
+            _ => _focusedText?.CanExecute(action) == true);
+
     private void RegisterCommands()
     {
+        _commands.Register(CommandIds.AppAbout, "Sobre o Csharp.Editor", _ => _dialogs.ShowAboutAsync());
+        _commands.Register(CommandIds.AppQuit, "Sair", _ =>
+        {
+            QuitRequested?.Invoke();
+            return Task.CompletedTask;
+        });
+        _commands.Register(
+            CommandIds.SolutionOpenRecent,
+            "Abrir recente",
+            parameter => parameter is string path ? OpenRecentAsync(path) : Task.CompletedTask,
+            parameter => parameter is string);
+        _commands.Register(CommandIds.EditorSaveAll, "Salvar tudo", _ => Editor.SaveAllAsync(), _ => Editor.Tabs.Count > 0);
+        _commands.Register(
+            CommandIds.EditorToggleComment,
+            "Comentar linha",
+            _ =>
+            {
+                if (_focusedText?.EditorSelection is { } selection)
+                    Editor.ToggleComment(selection);
+
+                return Task.CompletedTask;
+            },
+            _ => Editor.ActiveTab is { } tab && CommentSyntax.ForExtension(tab.Extension) is not null);
+        RegisterTextCommand(CommandIds.EditUndo, "Desfazer", TextEditAction.Undo);
+        RegisterTextCommand(CommandIds.EditRedo, "Refazer", TextEditAction.Redo);
+        RegisterTextCommand(CommandIds.EditCut, "Recortar", TextEditAction.Cut);
+        RegisterTextCommand(CommandIds.EditCopy, "Copiar", TextEditAction.Copy);
+        RegisterTextCommand(CommandIds.EditPaste, "Colar", TextEditAction.Paste);
         _commands.Register(CommandIds.SettingsOpen, "Configurações", _ =>
         {
             _dialogs.ShowSettings(_settingsPanel);
@@ -286,6 +331,19 @@ internal sealed partial class MainWindowViewModel : ObservableObject
         Problems.SetRoot(target.RootDirectory);
         await Welcome.RecordOpenedAsync(Path.GetFullPath(path), target.DisplayName, CancellationToken.None);
         await Explorer.LoadAsync(target);
+    }
+
+    /// <summary>Abre um recente do menu: se já houver solução aberta, fecha antes (com confirmação).</summary>
+    public async Task OpenRecentAsync(string path)
+    {
+        if (IsSolutionOpen)
+        {
+            await CloseSolutionAsync();
+            if (IsSolutionOpen)
+                return;
+        }
+
+        await OpenAsync(path);
     }
 
     public async Task OpenSolutionDialogAsync()

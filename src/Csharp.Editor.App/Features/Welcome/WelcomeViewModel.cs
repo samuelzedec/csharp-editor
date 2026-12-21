@@ -69,7 +69,11 @@ internal sealed partial class WelcomeViewModel(IRecentSolutionsStore store, Time
         _all = await Task.Run(() => items.Select(item => new RecentItemViewModel(item, File.Exists(item.Path) || Directory.Exists(item.Path))).ToList(), cancellationToken);
         HasRecents = _all.Count > 0;
         ApplyFilter();
+        RecentsChanged?.Invoke();
     }
+
+    /// <summary>A lista persistida mudou (abrir, fechar, remover); o menu Recentes se refaz.</summary>
+    public event Action? RecentsChanged;
 
     private void ApplyFilter()
     {

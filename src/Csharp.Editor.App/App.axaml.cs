@@ -22,6 +22,7 @@ internal sealed partial class App : Application
             _services = new ServiceCollection().ConfigureAppLayer(new AppPaths()).BuildServiceProvider();
             var window = _services.GetRequiredService<MainWindow>();
             _services.GetRequiredService<StorageDialogService>().Owner = window;
+            _services.GetRequiredService<AvaloniaFocusedText>().Owner = window;
             desktop.MainWindow = window;
             desktop.Exit += (_, _) => _services.Dispose();
 

@@ -5,7 +5,10 @@ namespace Csharp.Editor.App.Features.Commands;
 /// </summary>
 internal static class CommandIds
 {
+    public const string AppAbout = "app.about";
+    public const string AppQuit = "app.quit";
     public const string SolutionOpen = "solution.open";
+    public const string SolutionOpenRecent = "solution.openRecent";
     public const string SolutionOpenFolder = "solution.openFolder";
     public const string SolutionClose = "solution.close";
     public const string SettingsOpen = "settings.open";
@@ -19,6 +22,13 @@ internal static class CommandIds
     public const string EditorTriggerCompletion = "editor.triggerCompletion";
     public const string EditorCloseTab = "editor.closeTab";
     public const string EditorSave = "editor.save";
+    public const string EditorSaveAll = "editor.saveAll";
+    public const string EditorToggleComment = "editor.toggleComment";
+    public const string EditUndo = "edit.undo";
+    public const string EditRedo = "edit.redo";
+    public const string EditCut = "edit.cut";
+    public const string EditCopy = "edit.copy";
+    public const string EditPaste = "edit.paste";
     public const string ViewToggleWhitespace = "view.toggleWhitespace";
 }
 

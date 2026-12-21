@@ -21,6 +21,7 @@
   <Grid RowDefinitions="36,*,Auto">
     <Border Name="TitleBar" Grid.Row="0" Classes="TitleBar">
       <Grid ColumnDefinitions="Auto,*,Auto">
+        <Menu Name="MenuBar" Grid.Column="0" Classes="TitleMenu" VerticalAlignment="Center" IsVisible="False" />
         <TextBlock Name="TitleText" Grid.Column="1" Classes="TitleText" Text="{Binding Title}" />
       </Grid>
     </Border>
