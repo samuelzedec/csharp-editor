@@ -36,4 +36,5 @@ internal sealed class CancelParams
 [JsonSerializable(typeof(IncomingMessage))]
 [JsonSerializable(typeof(ResponseError))]
 [JsonSerializable(typeof(CancelParams))]
+[JsonSerializable(typeof(JsonRpcId))]
 internal sealed partial class JsonRpcJsonContext : JsonSerializerContext;

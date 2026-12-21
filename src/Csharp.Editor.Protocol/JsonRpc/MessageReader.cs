@@ -8,7 +8,7 @@ namespace Csharp.Editor.Protocol.JsonRpc;
 /// Lê mensagens com framing <c>Content-Length</c> (cabeçalhos ASCII separados por CRLF, linha vazia,
 /// corpo UTF-8). Retorna <see langword="null"/> quando o fluxo termina.
 /// </summary>
-internal sealed class MessageReader(PipeReader reader)
+internal sealed class MessageReader(PipeReader reader) : IMessageReader
 {
     private const int MaxHeaderBytes = 4 * 1024;
     private const int MaxContentLength = 256 * 1024 * 1024;

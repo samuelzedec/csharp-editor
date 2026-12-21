@@ -24,9 +24,9 @@ public sealed class FileProtocolTrace : IProtocolTrace, IAsyncDisposable
         _writer = WriteLoopAsync();
     }
 
-    public static IProtocolTrace FromEnvironment(string logsDirectory) =>
+    public static IProtocolTrace FromEnvironment(string logsDirectory, string fileName = FileName) =>
         Environment.GetEnvironmentVariable(EnvironmentVariable) is "1" or "true"
-            ? new FileProtocolTrace(Path.Combine(logsDirectory, FileName))
+            ? new FileProtocolTrace(Path.Combine(logsDirectory, fileName))
             : NullProtocolTrace.Instance;
 
     public bool IsEnabled => true;

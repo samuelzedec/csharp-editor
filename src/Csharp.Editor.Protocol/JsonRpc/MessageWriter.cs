@@ -6,9 +6,9 @@ using System.Text;
 namespace Csharp.Editor.Protocol.JsonRpc;
 
 /// <summary>
-/// Escreve mensagens com framing <c>Content-Length</c>, uma por vez e na ordem de chamada.
+/// Escreve mensagens com o framing escolhido, uma por vez e na ordem de chamada.
 /// </summary>
-internal sealed class MessageWriter(PipeWriter writer) : IAsyncDisposable
+internal sealed class MessageWriter(PipeWriter writer, MessageFraming framing = MessageFraming.ContentLength) : IAsyncDisposable
 {
     private readonly SemaphoreSlim _gate = new(1, 1);
 
@@ -17,11 +17,12 @@ internal sealed class MessageWriter(PipeWriter writer) : IAsyncDisposable
         await _gate.WaitAsync(cancellationToken).ConfigureAwait(false);
         try
         {
-            var header = string.Create(CultureInfo.InvariantCulture, $"Content-Length: {payload.Length}\r\n\r\n");
-            var headerBytes = writer.GetSpan(header.Length);
-            var written = Encoding.ASCII.GetBytes(header, headerBytes);
-            writer.Advance(written);
+            if (framing == MessageFraming.ContentLength)
+                WriteHeader(payload.Length);
+
             writer.Write(payload.Span);
+            if (framing == MessageFraming.Lines)
+                writer.Write("\n"u8);
 
             var flush = await writer.FlushAsync(CancellationToken.None).ConfigureAwait(false);
             if (flush.IsCompleted)
@@ -31,6 +32,12 @@ internal sealed class MessageWriter(PipeWriter writer) : IAsyncDisposable
         {
             _gate.Release();
         }
+    }
+
+    private void WriteHeader(int length)
+    {
+        var header = string.Create(CultureInfo.InvariantCulture, $"Content-Length: {length}\r\n\r\n");
+        writer.Advance(Encoding.ASCII.GetBytes(header, writer.GetSpan(header.Length)));
     }
 
     public async ValueTask DisposeAsync()
