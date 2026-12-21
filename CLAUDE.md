@@ -9,7 +9,7 @@ rodando **fora do processo** da UI, com um engine de análise estilo ReSharper n
 - Funcionalidades aprovadas para fases futuras: [`docs/specs/backlog.md`](docs/specs/backlog.md)
 - Padrões de código com exemplos: [`docs/patterns/padroes-de-codigo.md`](docs/patterns/padroes-de-codigo.md)
 
-> **Fase atual: Fase 1B — Testes estilo Rider.** Spec ainda a escrever (base: seção "Testes estilo Rider" do [`backlog`](docs/specs/backlog.md)).
+> **Fase atual: Fase 1B — Testes estilo Rider.** Spec: [`docs/specs/05-fase-1b-testes.md`](docs/specs/05-fase-1b-testes.md)
 > Fases concluídas: 0 (`docs/reports/fase-0.md`), 1A (`docs/reports/fase-1a.md`) e 1C (`docs/reports/fase-1c.md`).
 
 ## Como trabalhar neste repositório
