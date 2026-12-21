@@ -62,3 +62,14 @@ LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
 OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 ```
+
+## Gramáticas TextMate de HCL e Terraform
+
+- Origem: `hashicorp/syntax` (https://github.com/hashicorp/syntax), commit
+  `956f4991da9046c48ad0c97ecbf1422d4552d6ab`
+- Arquivos: `src/Csharp.Editor.App/Theme/Grammars/hcl.tmGrammar.json` e
+  `src/Csharp.Editor.App/Theme/Grammars/terraform.tmGrammar.json`, incluídos sem modificação
+- Copyright (c) HashiCorp, Inc.
+- Licença: Mozilla Public License 2.0 (MPL-2.0). Os dois arquivos continuam sob a MPL-2.0; o código-fonte
+  deles está disponível no repositório de origem acima. Texto da licença:
+  https://www.mozilla.org/MPL/2.0/
