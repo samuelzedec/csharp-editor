@@ -2,6 +2,7 @@
   <Folder Name="/src/">
     <Project Path="src/Csharp.Editor.Core/Csharp.Editor.Core.csproj" />
     <Project Path="src/Csharp.Editor.Protocol/Csharp.Editor.Protocol.csproj" />
+    <Project Path="src/Csharp.Editor.Terminal/Csharp.Editor.Terminal.csproj" />
     <Project Path="src/Csharp.Editor.App/Csharp.Editor.App.csproj" />
   </Folder>
   <Folder Name="/tests/">
