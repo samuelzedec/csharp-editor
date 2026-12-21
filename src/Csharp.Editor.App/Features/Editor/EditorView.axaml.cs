@@ -59,6 +59,7 @@ internal sealed partial class EditorView : UserControl
         Editor.LineNumbersForeground = CodeTheme.Brush("editorLineNumber.foreground") ?? Editor.LineNumbersForeground;
         Editor.TextArea.SelectionBrush = CodeTheme.Brush("editor.selectionBackground") ?? Editor.TextArea.SelectionBrush;
         Editor.TextArea.CaretBrush = CodeTheme.Brush("editorCursor.foreground") ?? Editor.TextArea.CaretBrush;
+        Editor.TextArea.TextView.Margin = new Avalonia.Thickness(4, 0, 0, 0);
         Editor.TextArea.TextView.CurrentLineBackground = CodeTheme.Brush("editor.lineHighlightBackground");
         Editor.TextArea.TextView.CurrentLineBorder = new Pen(Brushes.Transparent);
         Editor.Options.HighlightCurrentLine = true;
