@@ -1,4 +1,5 @@
 using Csharp.Editor.App.Features.Explorer;
+using Csharp.Editor.Protocol.Roslyn;
 
 namespace Csharp.Editor.UnitTests.App.Features.Explorer;
 
@@ -15,9 +16,15 @@ public sealed class ExplorerViewModelTests : IDisposable
         File.WriteAllText(path, string.Empty);
     }
 
+    private static async Task LoadFileSystemAsync(ExplorerViewModel viewModel, string root)
+    {
+        await viewModel.SetModeAsync(ExplorerMode.FileSystem);
+        await viewModel.LoadAsync(new SolutionTarget(root, SolutionPath: null, ProjectPaths: []));
+    }
+
     [Fact(DisplayName = "Deve listar pastas antes de arquivos e ignorar bin, obj, .git, .vs e .idea")]
     [Trait("Category", "Success")]
-    public async Task LoadRootAsync_MixedEntries_ShouldOrderAndSkipIgnored()
+    public async Task LoadAsync_MixedEntries_ShouldOrderAndSkipIgnored()
     {
         // Arrange
         Touch("b.cs");
@@ -31,7 +38,7 @@ public sealed class ExplorerViewModelTests : IDisposable
         var viewModel = new ExplorerViewModel();
 
         // Act
-        await viewModel.LoadRootAsync(_root);
+        await LoadFileSystemAsync(viewModel, _root);
 
         // Assert
         viewModel.Nodes.Select(node => node.Name).ShouldBe(["src", "A.cs", "b.cs"]);
@@ -47,7 +54,7 @@ public sealed class ExplorerViewModelTests : IDisposable
         Touch("src", "Program.cs");
         Touch("z.cs");
         var viewModel = new ExplorerViewModel();
-        await viewModel.LoadRootAsync(_root);
+        await LoadFileSystemAsync(viewModel, _root);
 
         // Act
         await viewModel.ToggleAsync(viewModel.Nodes[0]);
@@ -65,7 +72,7 @@ public sealed class ExplorerViewModelTests : IDisposable
         Touch("src", "Inner", "deep.cs");
         Touch("z.cs");
         var viewModel = new ExplorerViewModel();
-        await viewModel.LoadRootAsync(_root);
+        await LoadFileSystemAsync(viewModel, _root);
         await viewModel.ToggleAsync(viewModel.Nodes[0]);
         await viewModel.ToggleAsync(viewModel.Nodes[1]);
 
@@ -86,7 +93,7 @@ public sealed class ExplorerViewModelTests : IDisposable
         // Arrange
         Touch("src", "Program.cs");
         var viewModel = new ExplorerViewModel { FolderClickMode = doubleClickMode ? FolderClickMode.DoubleClick : FolderClickMode.SingleClick };
-        await viewModel.LoadRootAsync(_root);
+        await LoadFileSystemAsync(viewModel, _root);
         var folder = viewModel.Nodes[0];
 
         // Act
@@ -119,7 +126,7 @@ public sealed class ExplorerViewModelTests : IDisposable
         // Arrange
         Touch("Program.cs");
         var viewModel = new ExplorerViewModel();
-        await viewModel.LoadRootAsync(_root);
+        await LoadFileSystemAsync(viewModel, _root);
         string? activated = null;
         viewModel.FileActivated += path => activated = path;
 
@@ -132,13 +139,13 @@ public sealed class ExplorerViewModelTests : IDisposable
 
     [Fact(DisplayName = "Deve ficar vazio quando a pasta raiz não existir")]
     [Trait("Category", "Failed")]
-    public async Task LoadRootAsync_MissingDirectory_ShouldBeEmpty()
+    public async Task LoadAsync_MissingDirectory_ShouldBeEmpty()
     {
         // Arrange
         var viewModel = new ExplorerViewModel();
 
         // Act
-        await viewModel.LoadRootAsync(Path.Combine(_root, "nao-existe"));
+        await LoadFileSystemAsync(viewModel, Path.Combine(_root, "nao-existe"));
 
         // Assert
         viewModel.Nodes.ShouldBeEmpty();
