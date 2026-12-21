@@ -12,6 +12,13 @@ internal enum WhitespaceMode
     Selection,
 }
 
+/// <summary>O que a IDE abre quando iniciada sem solução na linha de comando.</summary>
+internal enum StartupBehavior
+{
+    WelcomeScreen,
+    ReopenLastSolution,
+}
+
 /// <summary>Configurações do usuário salvas em <c>settings.json</c>; campos ausentes ficam no padrão.</summary>
 internal sealed record UserSettings
 {
@@ -30,6 +37,7 @@ internal sealed record UserSettings
     public bool Ligatures { get; init; } = true;
     public string? TerminalApplication { get; init; }
     public FolderClickMode FolderClickMode { get; init; } = FolderClickMode.SingleClick;
+    public StartupBehavior OnStartup { get; init; } = StartupBehavior.WelcomeScreen;
 
     /// <summary>Corrige valores fora da faixa (arquivo editado à mão) em vez de rejeitar o arquivo.</summary>
     public UserSettings Normalize() => this with
@@ -40,6 +48,7 @@ internal sealed record UserSettings
         TerminalApplication = string.IsNullOrWhiteSpace(TerminalApplication) ? null : TerminalApplication.Trim(),
         Whitespace = Enum.IsDefined(Whitespace) ? Whitespace : WhitespaceMode.Always,
         FolderClickMode = Enum.IsDefined(FolderClickMode) ? FolderClickMode : FolderClickMode.SingleClick,
+        OnStartup = Enum.IsDefined(OnStartup) ? OnStartup : StartupBehavior.WelcomeScreen,
     };
 }
 

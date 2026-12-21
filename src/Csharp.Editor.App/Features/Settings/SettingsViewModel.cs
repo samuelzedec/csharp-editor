@@ -47,6 +47,15 @@ internal sealed partial class SettingsViewModel : ObservableObject
         new(Explorer.FolderClickMode.DoubleClick, "Dois cliques"),
     ];
 
+    public IReadOnlyList<Choice<StartupBehavior>> StartupBehaviors { get; } =
+    [
+        new(StartupBehavior.WelcomeScreen, "Tela inicial"),
+        new(StartupBehavior.ReopenLastSolution, "Reabrir última solução"),
+    ];
+
+    [ObservableProperty]
+    public partial Choice<StartupBehavior>? OnStartup { get; set; }
+
     [ObservableProperty]
     public partial bool InsertSpaces { get; set; }
 
@@ -103,6 +112,7 @@ internal sealed partial class SettingsViewModel : ObservableObject
             Ligatures = settings.Ligatures;
             TerminalApplication = settings.TerminalApplication;
             FolderClickMode = FolderClickModes.First(choice => choice.Value == settings.FolderClickMode);
+            OnStartup = StartupBehaviors.First(choice => choice.Value == settings.OnStartup);
         }
         finally
         {
@@ -126,6 +136,7 @@ internal sealed partial class SettingsViewModel : ObservableObject
         Ligatures = Ligatures,
         TerminalApplication = TerminalApplication,
         FolderClickMode = FolderClickMode?.Value ?? current.FolderClickMode,
+        OnStartup = OnStartup?.Value ?? current.OnStartup,
     };
 
     /// <summary>Última gravação disparada (os testes aguardam por ela).</summary>

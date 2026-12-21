@@ -29,6 +29,7 @@ internal sealed partial class MainWindowViewModel : ObservableObject
     private readonly SettingsService _settings;
     private readonly Infrastructure.Metrics.MetricsLog _metrics;
     private long? _openTimestamp;
+    private string? _openedPath;
     private readonly SettingsViewModel _settingsPanel;
 
     public MainWindowViewModel(
@@ -151,14 +152,22 @@ internal sealed partial class MainWindowViewModel : ObservableObject
     /// <summary>Solução passada na linha de comando; sem ela a IDE fica na tela inicial.</summary>
     public string? InitialPath { get; set; }
 
-    /// <summary>Carrega keymap e recentes e abre <see cref="InitialPath"/>; chamado quando a janela abre.</summary>
+    /// <summary>
+    /// Carrega configurações, keymap e recentes e decide o que abrir (<see cref="StartupTarget"/>);
+    /// chamado quando a janela abre.
+    /// </summary>
     public async Task InitializeAsync()
     {
         await _settings.LoadAsync(CancellationToken.None);
         await _keymaps.LoadAsync(CancellationToken.None);
         await Welcome.LoadAsync(CancellationToken.None);
-        if (InitialPath is { } path)
+
+        var (initialPath, behavior, recents) = (InitialPath, _settings.Current.OnStartup, Welcome.Recents);
+        var target = await Task.Run(() => StartupTarget.Resolve(initialPath, behavior, recents, path => File.Exists(path) || Directory.Exists(path)));
+        if (target.Path is { } path)
             await OpenAsync(path);
+        else if (target.Notice is { } notice)
+            Welcome.Notification = notice;
     }
 
     private void ApplySettings(UserSettings settings)
@@ -271,6 +280,7 @@ internal sealed partial class MainWindowViewModel : ObservableObject
         }
 
         var target = _host.Target!;
+        _openedPath = Path.GetFullPath(path);
         SolutionName = target.DisplayName;
         IsSolutionOpen = true;
         Problems.SetRoot(target.RootDirectory);
@@ -290,6 +300,10 @@ internal sealed partial class MainWindowViewModel : ObservableObject
             await OpenAsync(path);
     }
 
+    /// <summary>
+    /// Confirma arquivos não salvos, fecha as abas, encerra o servidor e volta à tela inicial com a
+    /// solução no topo dos recentes. Cancelar a confirmação mantém tudo aberto.
+    /// </summary>
     public async Task CloseSolutionAsync()
     {
         if (!await Editor.ConfirmCloseAllAsync())
@@ -298,9 +312,15 @@ internal sealed partial class MainWindowViewModel : ObservableObject
         await _host.CloseAsync(CancellationToken.None);
         Explorer.Clear();
         Problems.SetRoot(null);
+        StatusBar.Status = ServerStatus.Stopped;
+        _openTimestamp = null;
+
+        if ((_openedPath, SolutionName) is ({ } path, { } name))
+            await Welcome.RecordOpenedAsync(path, name, CancellationToken.None);
+
+        _openedPath = null;
         SolutionName = null;
         IsSolutionOpen = false;
-        StatusBar.Status = ServerStatus.Stopped;
     }
 
     /// <summary>Antes de sair: confirma arquivos não salvos. Devolve <c>false</c> se o usuário cancelar.</summary>

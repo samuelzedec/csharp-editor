@@ -17,6 +17,9 @@ internal sealed partial class WelcomeViewModel(IRecentSolutionsStore store, Time
 
     public ObservableCollection<RecentItemViewModel> Items { get; } = [];
 
+    /// <summary>Recentes persistidos, do mais novo para o mais antigo, sem o filtro da busca.</summary>
+    public IReadOnlyList<RecentSolution> Recents => _list.Items;
+
     public ICommand? OpenSolution { get; set; }
     public ICommand? OpenFolder { get; set; }
     public ICommand? OpenTerminal { get; set; }
