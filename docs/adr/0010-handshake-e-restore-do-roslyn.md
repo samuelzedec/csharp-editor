@@ -1,6 +1,6 @@
 # ADR-0010 — Handshake e restore do roslyn-language-server
 
-- **Status:** Proposta
+- **Status:** Aceita (Fase 1A, 2026-12-21)
 - **Data:** 2026-12-20
 
 ## Contexto
@@ -31,3 +31,7 @@ o **próprio servidor** rodando `dotnet restore` quando um projeto precisa, com 
   o servidor recarrega depois. Diagnostics podem mudar logo após `Pronto`.
 - O `dotnet tool run` cria um processo intermediário; matar o servidor exige matar a árvore.
 - Acompanhar mudanças do handshake a cada atualização do servidor (prerelease).
+- **Fase 1A:** o comando Restaurar pacotes (`tools.restore`) usa `workspace/_roslyn_restore` com a
+  lista de projetos vazia (todos). A resposta é só `{ "success": bool }`; a saída do `dotnet restore`
+  chega pelo `window/logMessage` e os erros `NU*` são lidos dali (ADR-0012), inclusive quando o
+  `project.assets.json` já existe e o servidor não restauraria sozinho.

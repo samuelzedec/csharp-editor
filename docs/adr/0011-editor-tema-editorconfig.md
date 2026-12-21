@@ -1,6 +1,6 @@
 # ADR-0011 — Tema de código, `.editorconfig` e comportamento de edição no AvaloniaEdit
 
-- **Status:** Proposta
+- **Status:** Aceita (Fase 1A, 2026-12-21)
 - **Data:** 2026-12-20
 
 ## Contexto
@@ -34,3 +34,7 @@ um nível de indentação, pontos de espaço em três modos e uma opção de lig
 - A gramática C# do TextMate não distingue declaração de chamada de método, nem campos de variáveis.
   O realce semântico (servidor) entra numa fase futura.
 - Atualizar o AvaloniaEdit exige reconferir o binding de Backspace.
+- **Fase 1A:** gramáticas que o `TextMateSharp.Grammars` não traz (HCL e Terraform) entram como
+  recurso embutido (`Theme/Grammars/`, MPL-2.0, atribuição em `THIRD-PARTY-NOTICES.md`), e arquivos
+  sem extensão (`Dockerfile`, `Makefile`) são mapeados pelo nome. A mensagem de origem da indentação
+  aponta o `.editorconfig` mais próximo que define a regra.
