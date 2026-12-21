@@ -1,14 +1,5 @@
 <Project Sdk="Microsoft.NET.Sdk">
 
-  <PropertyGroup>
-    <!--
-      Temporário (Fase 0, Etapa 1): o projeto ainda não tem testes e o Microsoft.Testing.Platform
-      encerra com código 8 ("nenhum teste executado"). Remover na Etapa 5, junto com o primeiro
-      teste de integração do roslyn-language-server.
-    -->
-    <TestingPlatformCommandLineArguments>$(TestingPlatformCommandLineArguments) --ignore-exit-code 8</TestingPlatformCommandLineArguments>
-  </PropertyGroup>
-
   <ItemGroup>
     <ProjectReference Include="..\..\src\Csharp.Editor.Core\Csharp.Editor.Core.csproj" />
     <ProjectReference Include="..\..\src\Csharp.Editor.Protocol\Csharp.Editor.Protocol.csproj" />
