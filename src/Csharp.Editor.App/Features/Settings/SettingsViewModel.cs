@@ -82,6 +82,9 @@ internal sealed partial class SettingsViewModel : ObservableObject
     public partial bool WordWrap { get; set; }
 
     [ObservableProperty]
+    public partial bool FormatOnSave { get; set; }
+
+    [ObservableProperty]
     public partial string FontFamily { get; set; } = string.Empty;
 
     [ObservableProperty]
@@ -140,6 +143,7 @@ internal sealed partial class SettingsViewModel : ObservableObject
             ShowLineNumbers = settings.ShowLineNumbers;
             HighlightCurrentLine = settings.HighlightCurrentLine;
             WordWrap = settings.WordWrap;
+            FormatOnSave = settings.FormatOnSave;
             FontFamily = settings.FontFamily;
             FontSize = (decimal)settings.FontSize;
             Ligatures = settings.Ligatures;
@@ -164,6 +168,7 @@ internal sealed partial class SettingsViewModel : ObservableObject
         ShowLineNumbers = ShowLineNumbers,
         HighlightCurrentLine = HighlightCurrentLine,
         WordWrap = WordWrap,
+        FormatOnSave = FormatOnSave,
         FontFamily = FontFamily,
         FontSize = (double)FontSize,
         Ligatures = Ligatures,

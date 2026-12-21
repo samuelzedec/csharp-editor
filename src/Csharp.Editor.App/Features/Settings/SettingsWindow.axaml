@@ -35,6 +35,7 @@
         <CheckBox Content="Números de linha" IsChecked="{Binding ShowLineNumbers}" />
         <CheckBox Content="Destacar linha atual" IsChecked="{Binding HighlightCurrentLine}" />
         <CheckBox Content="Quebra de linha automática" IsChecked="{Binding WordWrap}" />
+        <CheckBox Content="Formatar ao salvar (C#)" IsChecked="{Binding FormatOnSave}" />
       </StackPanel>
 
       <StackPanel Spacing="10">

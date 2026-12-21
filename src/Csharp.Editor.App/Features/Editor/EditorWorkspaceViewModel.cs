@@ -22,6 +22,15 @@ internal sealed record EditorNavigation(EditorDocumentViewModel Document, TextPo
 /// Abas do editor. Abrir lê o arquivo fora da UI thread; arquivos C# são sincronizados com o servidor
 /// pelo <see cref="DocumentSyncFeature"/> (didOpen, didChange incremental, didSave, didClose).
 /// </summary>
+/// <summary>Resultado de <see cref="EditorWorkspaceViewModel.FormatAsync"/>.</summary>
+internal enum FormatOutcome
+{
+    Formatted,
+    Discarded,
+    Failed,
+    Unsupported,
+}
+
 internal sealed partial class EditorWorkspaceViewModel : ObservableObject
 {
     private readonly DocumentSyncFeature sync;
@@ -202,11 +211,86 @@ internal sealed partial class EditorWorkspaceViewModel : ObservableObject
         return true;
     }
 
+    /// <summary>Espera máxima pela formatação ao salvar; passou disso, salva sem formatar.</summary>
+    public TimeSpan FormatOnSaveTimeout { get; set; } = TimeSpan.FromMilliseconds(1500);
+
+    /// <summary>
+    /// Formata a aba pelo servidor (o Roslyn aplica o <c>.editorconfig</c>): o documento inteiro ou só
+    /// <paramref name="range"/>. As edições entram num único desfazer. Se o texto mudar antes da
+    /// resposta, o request é cancelado e o resultado descartado.
+    /// </summary>
+    public async Task<FormatOutcome> FormatAsync(EditorDocumentViewModel? document = null, TextRange? range = null, CancellationToken cancellationToken = default)
+    {
+        document ??= ActiveTab;
+        if (document?.LanguageId is null || _language is null)
+            return FormatOutcome.Unsupported;
+
+        var version = document.Version;
+        using var stale = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
+        void OnChanged(EditorDocumentViewModel _, int __, IReadOnlyList<TextChange> ___) => stale.Cancel();
+        document.ChangesReady += OnChanged;
+        Result<IReadOnlyList<TextChange>> edits;
+        try
+        {
+            edits = await _language.FormatAsync(document.Uri, range, document.Indentation.Size, document.Indentation.InsertSpaces, stale.Token);
+        }
+        catch (OperationCanceledException) when (!cancellationToken.IsCancellationRequested)
+        {
+            return FormatOutcome.Discarded;
+        }
+        finally
+        {
+            document.ChangesReady -= OnChanged;
+        }
+
+        if (edits.IsFailure)
+        {
+            Notice = $"Não foi possível formatar {document.Title}: {edits.Error.Message}";
+            return FormatOutcome.Failed;
+        }
+
+        if (document.Version != version)
+            return FormatOutcome.Discarded;
+
+        if (edits.Value!.Count == 0)
+            return FormatOutcome.Formatted;
+
+        document.Document.BeginUpdate();
+        try
+        {
+            var applied = BufferEdits.Apply(document.Document, edits.Value);
+            if (applied.IsFailure)
+            {
+                Notice = $"Não foi possível formatar {document.Title}: {applied.Error.Message}";
+                return FormatOutcome.Failed;
+            }
+        }
+        finally
+        {
+            document.Document.EndUpdate();
+        }
+
+        return FormatOutcome.Formatted;
+    }
+
     public async Task<bool> SaveAsync(EditorDocumentViewModel? document = null)
     {
         document ??= ActiveTab;
         if (document is null)
             return false;
+
+        if (Settings.FormatOnSave && document.LanguageId is not null && _language is { IsAvailable: true })
+        {
+            using var timeout = new CancellationTokenSource(FormatOnSaveTimeout);
+            try
+            {
+                await FormatAsync(document, cancellationToken: timeout.Token);
+            }
+            catch (OperationCanceledException) when (timeout.IsCancellationRequested)
+            {
+                Notice = $"{document.Title} foi salvo sem formatar: o servidor não respondeu a tempo.";
+            }
+        }
 
         try
         {

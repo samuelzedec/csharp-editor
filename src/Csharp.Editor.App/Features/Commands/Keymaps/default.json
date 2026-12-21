@@ -22,6 +22,7 @@
     { "key": "Mod+C", "command": "edit.copy" },
     { "key": "Mod+V", "command": "edit.paste" },
     { "key": "Mod+/", "command": "editor.toggleComment", "when": "editorFocus" },
+    { "key": "Mod+Alt+L", "command": "code.formatDocument", "when": "editorFocus" },
     { "key": "Mod+1", "command": "view.toggleExplorer" },
     { "key": "Mod+6", "command": "view.toggleProblems" },
     { "key": "Alt+F12", "command": "view.toggleTerminal" }

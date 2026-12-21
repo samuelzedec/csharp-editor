@@ -77,6 +77,9 @@ internal static class MainMenu
             [
                 Item(CommandIds.EditorTriggerCompletion),
                 Item(CommandIds.EditorGoToDefinition),
+                separator,
+                Item(CommandIds.CodeFormatDocument),
+                Item(CommandIds.CodeFormatSelection),
             ]),
             new MenuGroup("Exibir",
             [

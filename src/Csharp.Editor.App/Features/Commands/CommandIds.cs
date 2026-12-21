@@ -24,6 +24,8 @@ internal static class CommandIds
     public const string EditorSave = "editor.save";
     public const string EditorSaveAll = "editor.saveAll";
     public const string EditorToggleComment = "editor.toggleComment";
+    public const string CodeFormatDocument = "code.formatDocument";
+    public const string CodeFormatSelection = "code.formatSelection";
     public const string EditUndo = "edit.undo";
     public const string EditRedo = "edit.redo";
     public const string EditCut = "edit.cut";

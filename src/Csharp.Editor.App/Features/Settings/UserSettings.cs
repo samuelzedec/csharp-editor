@@ -32,6 +32,9 @@ internal sealed record UserSettings
     public bool ShowLineNumbers { get; init; } = true;
     public bool HighlightCurrentLine { get; init; } = true;
     public bool WordWrap { get; init; }
+
+    /// <summary>Formata arquivos C# pelo servidor antes de salvar.</summary>
+    public bool FormatOnSave { get; init; }
     public string FontFamily { get; init; } = DefaultFontFamily;
     public double FontSize { get; init; } = 13;
     public bool Ligatures { get; init; } = true;

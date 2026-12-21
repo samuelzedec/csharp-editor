@@ -8,6 +8,27 @@ using Microsoft.Extensions.Logging.Abstractions;
 
 namespace Csharp.Editor.App.Features.Editor;
 
+/// <summary>Aplica edições simultâneas (todas relativas ao texto atual) num buffer do AvaloniaEdit.</summary>
+internal static class BufferEdits
+{
+    /// <summary>Na UI thread. Dentro de um <c>BeginUpdate</c> do chamador, vira um único desfazer.</summary>
+    public static Result Apply(AvaloniaEdit.Document.TextDocument document, IReadOnlyList<TextChange> edits)
+    {
+        var resolved = TextEdits.Resolve(new DocumentText(document.Text), edits);
+        if (resolved.IsFailure)
+            return resolved.Error;
+
+        var delta = 0;
+        foreach (var edit in resolved.Value!)
+        {
+            document.Replace(edit.Offset + delta, edit.Length, edit.Text);
+            delta += edit.Text.Length - edit.Length;
+        }
+
+        return Result.Success();
+    }
+}
+
 /// <summary>
 /// Aplica um <see cref="WorkspaceChange"/> (formatar, ações rápidas, rename, <c>workspace/applyEdit</c>).
 /// Tudo ou nada: primeiro simula a edição inteira (versões, sobreposição, existência de arquivos); só
@@ -224,15 +245,7 @@ internal sealed partial class WorkspaceEditApplier(EditorWorkspaceViewModel work
         try
         {
             foreach (var step in plan.Steps.OfType<BufferEdit>())
-            {
-                var resolved = TextEdits.Resolve(new DocumentText(step.Document.Document.Text), step.Edits).Value!;
-                var delta = 0;
-                foreach (var edit in resolved)
-                {
-                    step.Document.Document.Replace(edit.Offset + delta, edit.Length, edit.Text);
-                    delta += edit.Text.Length - edit.Length;
-                }
-            }
+                BufferEdits.Apply(step.Document.Document, step.Edits);
         }
         finally
         {

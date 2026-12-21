@@ -195,6 +195,29 @@ internal sealed partial class MainWindowViewModel : ObservableObject
 
     public Layout.ToolWindowsViewModel ToolWindows { get; }
 
+    /// <summary>
+    /// Formatar documento (<c>Mod+Alt+L</c>) formata só a seleção quando há uma, como no Rider;
+    /// Formatar seleção sem seleção não faz nada.
+    /// </summary>
+    private Task FormatAsync(bool selectionOnly)
+    {
+        if (Editor.ActiveTab is not { } tab)
+            return Task.CompletedTask;
+
+        Csharp.Editor.Core.Text.TextRange? range = null;
+        if (_focusedText?.EditorSelection is { Length: > 0 } selection && ReferenceEquals(selection.Document, tab.Document))
+        {
+            var start = tab.Document.GetLocation(selection.Start);
+            var end = tab.Document.GetLocation(selection.Start + selection.Length);
+            range = new Csharp.Editor.Core.Text.TextRange(new(start.Line - 1, start.Column - 1), new(end.Line - 1, end.Column - 1));
+        }
+
+        if (selectionOnly && range is null)
+            return Task.CompletedTask;
+
+        return Editor.FormatAsync(tab, range);
+    }
+
     /// <summary>Diagnostics novos de um documento (na UI thread): painel, editor e sublinhado do explorer.</summary>
     public void ApplyDiagnostics(Csharp.Editor.Core.Text.DocumentUri uri, IReadOnlyList<Csharp.Editor.Core.Diagnostics.EditorDiagnostic> items)
     {
@@ -348,6 +371,16 @@ internal sealed partial class MainWindowViewModel : ObservableObject
                 return Task.CompletedTask;
             },
             _ => Editor.ActiveTab is { } tab && CommentSyntax.ForExtension(tab.Extension) is not null);
+        _commands.Register(
+            CommandIds.CodeFormatDocument,
+            "Formatar documento",
+            _ => FormatAsync(selectionOnly: false),
+            _ => Editor.ActiveTab?.LanguageId is not null);
+        _commands.Register(
+            CommandIds.CodeFormatSelection,
+            "Formatar seleção",
+            _ => FormatAsync(selectionOnly: true),
+            _ => Editor.ActiveTab?.LanguageId is not null);
         RegisterTextCommand(CommandIds.EditUndo, "Desfazer", TextEditAction.Undo);
         RegisterTextCommand(CommandIds.EditRedo, "Refazer", TextEditAction.Redo);
         RegisterTextCommand(CommandIds.EditCut, "Recortar", TextEditAction.Cut);
