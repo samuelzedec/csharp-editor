@@ -1,2 +1,11 @@
 <Solution>
+  <Folder Name="/src/">
+    <Project Path="src/Csharp.Editor.Core/Csharp.Editor.Core.csproj" />
+    <Project Path="src/Csharp.Editor.Protocol/Csharp.Editor.Protocol.csproj" />
+    <Project Path="src/Csharp.Editor.App/Csharp.Editor.App.csproj" />
+  </Folder>
+  <Folder Name="/tests/">
+    <Project Path="tests/Csharp.Editor.UnitTests/Csharp.Editor.UnitTests.csproj" />
+    <Project Path="tests/Csharp.Editor.IntegrationTests/Csharp.Editor.IntegrationTests.csproj" />
+  </Folder>
 </Solution>
