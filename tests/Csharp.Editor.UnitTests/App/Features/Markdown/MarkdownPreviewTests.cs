@@ -65,6 +65,35 @@ public sealed class MarkdownPreviewTests : IDisposable
         });
     }
 
+    [Fact(DisplayName = "Deve converter uma vez só ao abrir com a pré-visualização visível")]
+    [Trait("Category", "Success")]
+    public async Task Open_ShouldRenderOnce()
+    {
+        await _ui.RunAsync(async () =>
+        {
+            for (var attempt = 0; attempt < 200; attempt++)
+            {
+                // Arrange
+                var renders = 0;
+
+                // Act
+                var preview = new MarkdownPreviewViewModel(
+                    new EditorDocumentViewModel(Path.Combine(_directory, "c.md"), "# Um", Encoding.UTF8),
+                    MarkdownMode.Split,
+                    text =>
+                    {
+                        Interlocked.Increment(ref renders);
+                        return MarkdownParser.Parse(text);
+                    });
+                await preview.Refresh;
+                await Task.Delay(1);
+
+                // Assert
+                renders.ShouldBe(1, $"tentativa {attempt}");
+            }
+        });
+    }
+
     [Fact(DisplayName = "Não deve converter no modo Editor e deve converter ao voltar a mostrar")]
     [Trait("Category", "Success")]
     public async Task EditorMode_ShouldSkipUntilPreviewIsShown()
