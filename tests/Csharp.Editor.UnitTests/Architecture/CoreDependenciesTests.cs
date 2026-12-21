@@ -1,4 +1,4 @@
-using Csharp.Editor.Core;
+using Csharp.Editor.Core.Common;
 
 namespace Csharp.Editor.UnitTests.Architecture;
 
@@ -20,7 +20,7 @@ public sealed class CoreDependenciesTests
     public void CoreDependencies_ShouldNotReferenceOtherProjectsOrUiOrJson()
     {
         // Arrange
-        var coreAssembly = typeof(CoreAssemblyMarker).Assembly;
+        var coreAssembly = typeof(Error).Assembly;
 
         // Act
         var forbidden = coreAssembly
