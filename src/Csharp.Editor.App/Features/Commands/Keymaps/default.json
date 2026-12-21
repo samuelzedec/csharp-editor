@@ -1,5 +1,5 @@
 {
-  "$comment": "Keymap padrão estilo Rider. Mod = Cmd no macOS e Ctrl nos demais. 'when' restringe ao contexto de foco (editorFocus, explorerFocus, welcome, renameFocus, terminalFocus); sem 'when' vale em qualquer lugar.",
+  "$comment": "Keymap padrão estilo Rider. Mod = Cmd no macOS e Ctrl nos demais. 'when' restringe ao contexto de foco (editorFocus, explorerFocus, welcome, renameFocus, terminalFocus, terminalRenameFocus); sem 'when' vale em qualquer lugar.",
   "bindings": [
     { "key": "Mod+O", "command": "solution.open" },
     { "key": "Mod+Shift+O", "command": "solution.openFolder" },
@@ -21,6 +21,11 @@
     { "key": "Mod+X", "command": "edit.cut" },
     { "key": "Mod+C", "command": "terminal.copy", "when": "terminalFocus" },
     { "key": "Mod+V", "command": "terminal.paste", "when": "terminalFocus" },
+    { "key": "Mod+Shift+T", "command": "terminal.new" },
+    { "key": "Mod+Shift+D", "command": "terminal.split" },
+    { "key": "Mod+Shift+W", "command": "terminal.close", "when": "terminalFocus" },
+    { "key": "Enter", "command": "terminal.renameConfirm", "when": "terminalRenameFocus" },
+    { "key": "Escape", "command": "terminal.renameCancel", "when": "terminalRenameFocus" },
     { "key": "Mod+C", "command": "edit.copy" },
     { "key": "Mod+V", "command": "edit.paste" },
     { "key": "Mod+/", "command": "editor.toggleComment", "when": "editorFocus" },

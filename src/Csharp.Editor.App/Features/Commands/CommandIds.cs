@@ -16,6 +16,13 @@ internal static class CommandIds
     public const string TerminalCopy = "terminal.copy";
     public const string TerminalPaste = "terminal.paste";
     public const string TerminalRestart = "terminal.restart";
+    public const string TerminalNew = "terminal.new";
+    public const string TerminalSplit = "terminal.split";
+    public const string TerminalClose = "terminal.close";
+    public const string TerminalSelectTab = "terminal.selectTab";
+    public const string TerminalRename = "terminal.rename";
+    public const string TerminalRenameConfirm = "terminal.renameConfirm";
+    public const string TerminalRenameCancel = "terminal.renameCancel";
     public const string ExplorerToggleView = "explorer.toggleView";
     public const string ExplorerRevealActiveFile = "explorer.revealActiveFile";
     public const string ExplorerActivate = "explorer.activate";
@@ -55,4 +62,5 @@ internal static class CommandContexts
     public const string Explorer = "explorerFocus";
     public const string Welcome = "welcome";
     public const string Terminal = "terminalFocus";
+    public const string TerminalRename = "terminalRenameFocus";
 }

@@ -33,7 +33,7 @@ internal static class MainMenu
     {
         [CommandIds.WelcomeRemoveRecent] = "botão de remover em cada recente da tela inicial",
         [CommandIds.MarkdownSetMode] = "botões Editor, Dividido e Pré-visualização no canto da aba Markdown",
-        [CommandIds.TerminalRestart] = "botão Reiniciar no aviso de shell encerrado do painel de terminal",
+        [CommandIds.TerminalSelectTab] = "clique na aba da barra de abas do terminal",
     };
 
     public static IReadOnlyList<MenuGroup> Build(bool isMacOS)
@@ -95,6 +95,15 @@ internal static class MainMenu
                 Item(CommandIds.MarkdownTogglePreview),
                 Item(CommandIds.ExplorerToggleView),
                 Item(CommandIds.ExplorerRevealActiveFile),
+            ]),
+            new MenuGroup("Terminal",
+            [
+                Item(CommandIds.TerminalNew),
+                Item(CommandIds.TerminalSplit),
+                Item(CommandIds.TerminalRename),
+                Item(CommandIds.TerminalRestart),
+                separator,
+                Item(CommandIds.TerminalClose),
             ]),
             new MenuGroup("Ferramentas", [Item(CommandIds.ToolsRestore), separator, Item(CommandIds.TerminalOpenExternal)]),
         ]);
