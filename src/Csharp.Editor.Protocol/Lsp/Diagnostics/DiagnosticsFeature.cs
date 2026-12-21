@@ -47,6 +47,7 @@ public sealed partial class DiagnosticsFeature : ICapabilityRegistrationHandler,
     private readonly DocumentSyncFeature _documents;
     private JsonRpcConnection? _connection;
     private CancellationTokenSource? _session;
+    private CancellationTokenSource? _workspacePull;
     private Task _workspaceLoop = Task.CompletedTask;
     private bool _workspaceRegistered;
 
@@ -147,6 +148,11 @@ public sealed partial class DiagnosticsFeature : ICapabilityRegistrationHandler,
 
         connection.AddRequestHandler(LspMethods.DiagnosticRefresh, (_, _) =>
         {
+            // O refresh vale para tudo: o long-poll do workspace em andamento pode nunca responder
+            // (a mudança já aconteceu antes de ele abrir), então é cancelado e refeito na hora.
+            lock (_gate)
+                _workspacePull?.Cancel();
+
             RefreshOpenDocuments();
             return ValueTask.FromResult(RequestHandlerResult.Null);
         });
@@ -342,12 +348,33 @@ public sealed partial class DiagnosticsFeature : ICapabilityRegistrationHandler,
                 continue;
             }
 
-            var response = await connection.SendRequestAsync(
-                LspMethods.WorkspaceDiagnostic,
-                new WorkspaceDiagnosticParams { Identifier = WorkspaceIdentifier, PreviousResultIds = previous },
-                LspJsonContext.Default.WorkspaceDiagnosticParams,
-                LspJsonContext.Default.WorkspaceDiagnosticReport,
-                cancellationToken);
+            using var pull = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
+            lock (_gate)
+                _workspacePull = pull;
+
+            Csharp.Editor.Core.Common.Result<WorkspaceDiagnosticReport?> response;
+            try
+            {
+                response = await connection.SendRequestAsync(
+                    LspMethods.WorkspaceDiagnostic,
+                    new WorkspaceDiagnosticParams { Identifier = WorkspaceIdentifier, PreviousResultIds = previous },
+                    LspJsonContext.Default.WorkspaceDiagnosticParams,
+                    LspJsonContext.Default.WorkspaceDiagnosticReport,
+                    pull.Token);
+            }
+            catch (OperationCanceledException) when (!cancellationToken.IsCancellationRequested)
+            {
+                continue;
+            }
+            finally
+            {
+                lock (_gate)
+                {
+                    if (_workspacePull == pull)
+                        _workspacePull = null;
+                }
+            }
+
             cancellationToken.ThrowIfCancellationRequested();
 
             if (response.IsFailure)
