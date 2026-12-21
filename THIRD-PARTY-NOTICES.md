@@ -2,8 +2,13 @@
 
 ## Symbols (ícones de arquivo)
 
-Os ícones em `src/Csharp.Editor.App/Theme/FileIcons.axaml` foram convertidos dos SVGs do tema
-[Symbols](https://github.com/miguelsolorio/vscode-symbols).
+Os SVGs e o manifesto em `src/Csharp.Editor.App/Assets/Icons/Symbols/` são do tema
+[Symbols](https://github.com/miguelsolorio/vscode-symbols), copiados sem alteração (licença em
+`Assets/Icons/Symbols/LICENSE`). `src/Csharp.Editor.App/Theme/SymbolsIcons.axaml` é gerado a partir
+deles por `tools/SymbolsIcons/generate.cs`, convertendo cada SVG em geometria Avalonia.
+
+Os ícones `net-*` em `src/Csharp.Editor.App/Assets/Icons/Custom/` são próprios do Csharp.Editor,
+desenhados no mesmo estilo para arquivos .NET que o Symbols não cobre.
 
 ```
 MIT License
