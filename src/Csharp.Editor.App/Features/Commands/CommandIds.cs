@@ -19,7 +19,7 @@ internal static class CommandIds
     public const string TerminalNew = "terminal.new";
     public const string TerminalSplit = "terminal.split";
     public const string TerminalClose = "terminal.close";
-    public const string TerminalSelectTab = "terminal.selectTab";
+    public const string TerminalSelect = "terminal.select";
     public const string TerminalRename = "terminal.rename";
     public const string TerminalRenameConfirm = "terminal.renameConfirm";
     public const string TerminalRenameCancel = "terminal.renameCancel";
