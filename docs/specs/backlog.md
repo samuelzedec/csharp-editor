@@ -14,6 +14,10 @@ A Fase 0 só abre o terminal externo do sistema na pasta certa. Na Fase 1:
   de escrever do zero (compatibilidade com AOT é requisito).
 - Emulação VT/xterm: avaliar bibliotecas MIT (ex.: XtermSharp) versus parser próprio; renderização
   no mesmo estilo e fonte do editor.
+- Levantamento de 2026-12-21 (nuget.org): `Porta.Pty` 2.2.6 é o PTY multiplataforma mais usado
+  (~470 mil downloads); `XtermSharp.Net.Avalonia` 0.2.9 existe, mas tem ~900 downloads e versão 0.x.
+  Começar a fase por um spike de AOT com o `Porta.Pty` e pela decisão entre o emulador pronto e um
+  próprio (ADR).
 
 ## Conexões SSH salvas — Fase 1C
 
