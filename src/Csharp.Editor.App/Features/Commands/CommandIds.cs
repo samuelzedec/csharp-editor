@@ -17,6 +17,7 @@ internal static class CommandIds
     public const string TerminalPaste = "terminal.paste";
     public const string TerminalRestart = "terminal.restart";
     public const string TerminalNew = "terminal.new";
+    public const string TerminalOpenLink = "terminal.openLink";
     public const string TerminalSplit = "terminal.split";
     public const string TerminalClose = "terminal.close";
     public const string TerminalSelect = "terminal.select";

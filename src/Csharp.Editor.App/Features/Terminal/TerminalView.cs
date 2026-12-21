@@ -13,6 +13,7 @@ using Csharp.Editor.App.Features.Commands;
 using Csharp.Editor.App.Infrastructure;
 using Csharp.Editor.Terminal.Emulation;
 using Csharp.Editor.Terminal.Input;
+using Csharp.Editor.Terminal.Links;
 using Csharp.Editor.Terminal.Sessions;
 
 namespace Csharp.Editor.App.Features.Terminal;
@@ -45,11 +46,21 @@ internal sealed class TerminalView : Control
     private bool _selecting;
     private TerminalPosition _anchor;
 
+    /// <summary>Link sob o mouse com Mod apertado (já conferido: URL, ou arquivo que existe).</summary>
+    private TerminalLink? _hoverLink;
+    private TerminalLink? _pendingLink;
+
+    private static readonly Cursor TextCursor = new(StandardCursorType.Ibeam);
+    private static readonly Cursor LinkCursor = new(StandardCursorType.Hand);
+
+    /// <summary>Cmd no macOS, Ctrl nos demais: o mesmo <c>Mod</c> do keymap.</summary>
+    private static readonly KeyModifiers LinkModifier = OperatingSystem.IsMacOS() ? KeyModifiers.Meta : KeyModifiers.Control;
+
     public TerminalView()
     {
         Focusable = true;
         ClipToBounds = true;
-        Cursor = new Cursor(StandardCursorType.Ibeam);
+        Cursor = TextCursor;
         CommandScope.SetContext(this, CommandContexts.Terminal);
         KeyboardNavigation.SetIsTabStop(this, true);
         UpdateFont(UserSettingsFontFamily, 13);
@@ -180,6 +191,25 @@ internal sealed class TerminalView : Control
 
             if (_scrollOffset == 0 && terminal.CursorVisible)
                 DrawCursor(context, terminal);
+
+            if (_hoverLink is { } link)
+                DrawLinkUnderline(context, link, top, terminal.Rows, terminal.Columns);
+        }
+    }
+
+    private void DrawLinkUnderline(DrawingContext context, TerminalLink link, int top, int rows, int columns)
+    {
+        var pen = new Pen(_palette.Cursor, 1);
+        for (var line = link.Start.Line; line <= link.End.Line; line++)
+        {
+            var row = line - top;
+            if (row < 0 || row >= rows)
+                continue;
+
+            var from = line == link.Start.Line ? link.Start.Column : 0;
+            var to = line == link.End.Line ? link.End.Column : columns - 1;
+            var y = Padding + ((row + 1) * _cellHeight) - 1.5;
+            context.DrawLine(pen, new Point(Padding + (from * _cellWidth), y), new Point(Padding + ((to + 1) * _cellWidth), y));
         }
     }
 
@@ -414,6 +444,15 @@ internal sealed class TerminalView : Control
             return;
 
         var position = HitTest(e.GetPosition(this));
+        if (e.KeyModifiers.HasFlag(LinkModifier) && LinkAt(position) is { } link)
+        {
+            if (_viewModel.OpenLink is { } open && open.CanExecute(link))
+                open.Execute(link);
+
+            e.Handled = true;
+            return;
+        }
+
         if (e.ClickCount == 2)
         {
             _viewModel.Selection = WordAt(position);
@@ -433,6 +472,9 @@ internal sealed class TerminalView : Control
     protected override void OnPointerMoved(PointerEventArgs e)
     {
         base.OnPointerMoved(e);
+        if (!_selecting)
+            UpdateHover(e.GetPosition(this), e.KeyModifiers);
+
         if (!_selecting || _viewModel is null)
             return;
 
@@ -480,6 +522,83 @@ internal sealed class TerminalView : Control
         }
 
         ScrollBy(lines);
+    }
+
+    protected override void OnPointerExited(PointerEventArgs e)
+    {
+        base.OnPointerExited(e);
+        SetHover(null);
+    }
+
+    // ---- links ----
+
+    private TerminalLink? LinkAt(TerminalPosition position)
+    {
+        if (_session is not { } session)
+            return null;
+
+        TerminalLogicalLine line;
+        lock (session.SyncRoot)
+        {
+            if (position.Line < 0 || position.Line >= session.Emulator.LineCount)
+                return null;
+
+            line = session.Emulator.GetLogicalLine(position.Line);
+        }
+
+        return TerminalLinkDetector.At(line, position);
+    }
+
+    /// <summary>
+    /// Sublinha o link sob o mouse enquanto o Mod está apertado. Arquivo só vira link se existir:
+    /// a checagem roda fora da UI thread e o sublinhado aparece quando ela volta.
+    /// </summary>
+    private void UpdateHover(Point point, KeyModifiers modifiers)
+    {
+        var link = modifiers.HasFlag(LinkModifier) ? LinkAt(HitTest(point)) : null;
+        if (link is null)
+        {
+            _pendingLink = null;
+            SetHover(null);
+            return;
+        }
+
+        if (link == _hoverLink || link == _pendingLink)
+            return;
+
+        if (link.Kind == TerminalLinkKind.Url)
+        {
+            _pendingLink = null;
+            SetHover(link);
+            return;
+        }
+
+        SetHover(null);
+        _pendingLink = link;
+        _ = ConfirmFileLinkAsync(link);
+    }
+
+    private async Task ConfirmFileLinkAsync(TerminalLink link)
+    {
+        if (_viewModel?.Links is not { } links)
+            return;
+
+        var path = await links.ResolveAsync(link.Target, _viewModel.WorkingDirectory);
+        if (path is not null && _pendingLink == link)
+        {
+            _pendingLink = null;
+            SetHover(link);
+        }
+    }
+
+    private void SetHover(TerminalLink? link)
+    {
+        if (link == _hoverLink)
+            return;
+
+        _hoverLink = link;
+        Cursor = link is null ? TextCursor : LinkCursor;
+        InvalidateVisual();
     }
 
     private void ScrollBy(int lines)

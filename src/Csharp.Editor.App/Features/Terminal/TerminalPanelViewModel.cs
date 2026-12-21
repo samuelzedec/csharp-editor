@@ -37,6 +37,11 @@ internal sealed partial class TerminalPanelViewModel(ITerminalLauncher launcher,
 
     public System.Windows.Input.ICommand? SelectTab { get; set; }
 
+    public System.Windows.Input.ICommand? OpenLink { get; set; }
+
+    /// <summary>Compartilhado entre os terminais: o cache de arquivos achados vale para todos.</summary>
+    public TerminalLinkResolver Links { get; } = new();
+
     public System.Windows.Input.ICommand? CloseTab { get; set; }
 
     [ObservableProperty]
@@ -169,6 +174,8 @@ internal sealed partial class TerminalPanelViewModel(ITerminalLauncher launcher,
             Restart = Restart,
             Select = SelectTab,
             Close = CloseTab,
+            OpenLink = OpenLink,
+            Links = Links,
         };
         instance.Focused += OnInstanceFocused;
         return instance;

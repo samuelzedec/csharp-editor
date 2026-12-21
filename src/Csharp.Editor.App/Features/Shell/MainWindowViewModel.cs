@@ -35,6 +35,7 @@ internal sealed partial class MainWindowViewModel : ObservableObject
     private readonly SettingsViewModel _settingsPanel;
     private readonly IFocusedText? _focusedText;
     private readonly IClipboardText? _clipboard;
+    private readonly IUrlLauncher? _urls;
 
     public MainWindowViewModel(
         ILanguageServerHost host,
@@ -57,9 +58,10 @@ internal sealed partial class MainWindowViewModel : ObservableObject
         TerminalPanelViewModel terminalPanel,
         IClipboardText? clipboard = null,
         IFocusedText? focusedText = null,
-        Csharp.Editor.Protocol.Lsp.Restore.RestoreFeature? restore = null)
+        Csharp.Editor.Protocol.Lsp.Restore.RestoreFeature? restore = null,
+        IUrlLauncher? urls = null)
     {
-        _restore = restore;
+        (_restore, _urls) = (restore, urls);
         ToolWindows = toolWindows;
         (Terminal, _clipboard) = (terminalPanel, clipboard);
         toolWindows.PropertyChanged += (_, e) =>
@@ -103,6 +105,7 @@ internal sealed partial class MainWindowViewModel : ObservableObject
         Editor.GoToDefinition = _commands.Command(CommandIds.EditorGoToDefinition);
         Terminal.Restart = _commands.Command(CommandIds.TerminalRestart);
         Terminal.SelectTab = _commands.Command(CommandIds.TerminalSelect);
+        Terminal.OpenLink = _commands.Command(CommandIds.TerminalOpenLink);
         Terminal.CloseTab = _commands.Command(CommandIds.TerminalClose);
         Terminal.NewCommand = _commands.Command(CommandIds.TerminalNew);
         Terminal.SplitCommand = _commands.Command(CommandIds.TerminalSplit);
@@ -129,6 +132,27 @@ internal sealed partial class MainWindowViewModel : ObservableObject
     }
 
     private EditorDocumentViewModel? _caretSource;
+
+    /// <summary>URL vai para o navegador; arquivo abre no editor na linha e coluna do link (contadas a partir de 1).</summary>
+    private async Task OpenTerminalLinkAsync(Csharp.Editor.Terminal.Links.TerminalLink link)
+    {
+        if (link.Kind == Csharp.Editor.Terminal.Links.TerminalLinkKind.Url)
+        {
+            if (_urls is not null && Uri.TryCreate(link.Target, UriKind.Absolute, out var uri) && (uri.Scheme == Uri.UriSchemeHttp || uri.Scheme == Uri.UriSchemeHttps))
+                await _urls.OpenAsync(uri);
+
+            return;
+        }
+
+        if (await Terminal.Links.ResolveAsync(link.Target, Terminal.WorkingDirectory) is not { } path)
+        {
+            _logger.LogDebug("Link do terminal sem arquivo: {Target}", link.Target);
+            return;
+        }
+
+        var position = new TextPosition(Math.Max(0, (link.Line ?? 1) - 1), Math.Max(0, (link.Column ?? 1) - 1));
+        await OpenFileAsync(path, position);
+    }
 
     private async Task OpenFileAsync(string path, TextPosition? position)
     {
@@ -435,6 +459,11 @@ internal sealed partial class MainWindowViewModel : ObservableObject
             "Reiniciar o terminal",
             _ => Terminal.Active?.RestartAsync() ?? Task.CompletedTask,
             _ => IsSolutionOpen && Terminal.Active is not null);
+        _commands.Register(
+            CommandIds.TerminalOpenLink,
+            "Abrir link do terminal",
+            parameter => parameter is Csharp.Editor.Terminal.Links.TerminalLink link ? OpenTerminalLinkAsync(link) : Task.CompletedTask,
+            parameter => parameter is Csharp.Editor.Terminal.Links.TerminalLink && IsSolutionOpen);
         _commands.Register(CommandIds.TerminalNew, "Novo terminal", _ =>
         {
             if (ToolWindows.IsTerminalVisible)

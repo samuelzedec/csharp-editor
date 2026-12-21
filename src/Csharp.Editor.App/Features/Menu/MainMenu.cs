@@ -33,6 +33,7 @@ internal static class MainMenu
     {
         [CommandIds.WelcomeRemoveRecent] = "botão de remover em cada recente da tela inicial",
         [CommandIds.MarkdownSetMode] = "botões Editor, Dividido e Pré-visualização no canto da aba Markdown",
+        [CommandIds.TerminalOpenLink] = "Mod+clique num link da saída do terminal",
         [CommandIds.TerminalSelect] = "clique no nome do terminal na barra de abas",
     };
 

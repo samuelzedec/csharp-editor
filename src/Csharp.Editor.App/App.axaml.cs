@@ -24,6 +24,7 @@ internal sealed partial class App : Application
             _services.GetRequiredService<StorageDialogService>().Owner = window;
             _services.GetRequiredService<AvaloniaFocusedText>().Owner = window;
             _services.GetRequiredService<AvaloniaClipboardText>().Owner = window;
+            _services.GetRequiredService<AvaloniaUrlLauncher>().Owner = window;
             _services.GetRequiredService<Csharp.Editor.Protocol.Lsp.Editing.WorkspaceEditFeature>().Handler =
                 _services.GetRequiredService<Features.Editor.WorkspaceEditApplier>().ApplyAsync;
             _services.GetRequiredService<Features.Editor.EditorWorkspaceViewModel>().QuickActions =

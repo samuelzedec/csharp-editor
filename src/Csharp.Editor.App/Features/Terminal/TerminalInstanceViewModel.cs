@@ -51,6 +51,11 @@ internal sealed partial class TerminalInstanceViewModel(ITerminalLauncher launch
     [ObservableProperty]
     public partial System.Windows.Input.ICommand? Close { get; set; }
 
+    /// <summary>Comando do registro para o Mod+clique num link (parâmetro: o <c>TerminalLink</c>).</summary>
+    public System.Windows.Input.ICommand? OpenLink { get; set; }
+
+    public TerminalLinkResolver? Links { get; set; }
+
     public void BeginRename()
     {
         RenameText = DisplayTitle;
