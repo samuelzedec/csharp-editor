@@ -1,0 +1,44 @@
+# 00 — Visão do produto
+
+## O que é
+
+Uma IDE para .NET que **abre rápido, consome pouca memória e entende o ecossistema .NET** melhor
+que um editor genérico. Leve como o Zed, inteligente como o Rider no que importa para quem trabalha
+com ASP.NET Core, EF Core, DI, mensageria e Clean Architecture/DDD.
+
+## Por que alguém trocaria de ferramenta
+
+"Rider mais leve" não basta — a JetBrains descontinuou o Fleet em dezembro de 2025 justamente por
+não oferecer motivo forte para sair do Rider/IntelliJ. O diferencial precisa ser concreto:
+
+1. **Leveza mensurável:** janela visível em menos de 1 s, digitação sem engasgo, pouca RAM na UI.
+2. **Fidelidade ao compilador:** o que a IDE mostra é exatamente o que `dotnet build` faz —
+   respeitando `Directory.Build.props`, CPM, `global.json`, `.editorconfig`.
+3. **Inteligência de ecossistema:** navegar rota ↔ endpoint, request ↔ handler, mensagem ↔ consumer,
+   `appsettings` ↔ `IOptions<T>`; inspeções de arquitetura, DI e EF Core.
+
+## Princípios
+
+- **Não reescrever o compilador.** O Roslyn é o modelo semântico; o valor está no que vem por cima.
+- **UI fina, backend fora do processo.** A UI nunca congela por causa de análise.
+- **Medir antes de afirmar.** Toda fase registra métricas de startup, latência e memória.
+- **Escopo pequeno, bem feito.** Só C# até a Fase 3.
+
+## Roadmap
+
+Cada fase só começa quando o *gate* da anterior passa. Só a fase atual tem spec detalhada; as
+próximas são escritas quando chegarmos nelas, com o que aprendemos.
+
+| Fase | Objetivo | Gate de saída |
+| --- | --- | --- |
+| 0 — Spike | Avalonia + roslyn-language-server: abrir solução, realce, diagnostics, completion, hover, definição | As metas de startup e latência são atingíveis? |
+| 1 — MVP de editor | Navegação, rename, code actions, build/run, terminal com conexões SSH salvas, git, debug básico (netcoredbg), decompilação em go-to-definition, atalhos com presets e importação de keymap, configurações | O autor usa a IDE no dia a dia? |
+| 2 — Engine próprio | Backend próprio com índice persistente, find usages rápido, análise da solução, gerenciador NuGet com CPM | Find usages mais rápido que o do servidor oficial |
+| 3 — Diferencial | Inspeções de arquitetura, DI, EF Core e mensageria; valores inline no debug; IL ↔ C#; Assembly Explorer | Usuários beta trocariam de IDE por isso? |
+| 4 — Plataforma | API de plugins out-of-process; IA usando o índice semântico como contexto | Produto aberto a extensões de terceiros |
+
+## Fora do produto (por enquanto)
+
+- Razor, XAML, F#, Blazor como linguagens de primeira classe
+- Fork do VS Code ou qualquer base Electron
+- Suporte a .NET Framework / projetos não SDK-style

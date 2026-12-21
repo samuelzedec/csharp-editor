@@ -1,0 +1,26 @@
+# Build
+bin/
+obj/
+artifacts/
+publish/
+TestResults/
+*.binlog
+
+# IDEs
+.vs/
+.idea/
+*.user
+*.DotSettings.user
+.vscode/*
+!.vscode/settings.json
+
+# OS
+.DS_Store
+Thumbs.db
+
+# Logs e métricas locais
+logs/
+*.log
+
+# Ferramentas baixadas localmente (servidor LSP, debugger)
+.tools/
