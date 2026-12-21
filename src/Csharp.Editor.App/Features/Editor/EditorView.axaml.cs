@@ -18,6 +18,7 @@ internal sealed partial class EditorView : UserControl
     private static readonly EditorTheme CodeTheme = new();
     private readonly TextMate.Installation _textMate;
     private readonly SelectionWhitespaceRenderer _selectionWhitespace;
+    private readonly DiagnosticsRenderer _diagnostics = new();
     private EditorWorkspaceViewModel? _viewModel;
     private EditorDocumentViewModel? _shownDocument;
 
@@ -27,6 +28,9 @@ internal sealed partial class EditorView : UserControl
         _textMate = Editor.InstallTextMate(CodeTheme);
         _selectionWhitespace = new SelectionWhitespaceRenderer(Editor.TextArea);
         Editor.TextArea.TextView.BackgroundRenderers.Add(_selectionWhitespace);
+        Editor.TextArea.TextView.BackgroundRenderers.Add(_diagnostics);
+        Editor.TextArea.TextView.PointerHover += OnPointerHover;
+        Editor.TextArea.TextView.PointerHoverStopped += (_, _) => ToolTip.SetIsOpen(Editor, false);
         Editor.TextArea.SelectionChanged += (_, _) =>
         {
             if (_selectionWhitespace.IsEnabled)
@@ -73,6 +77,26 @@ internal sealed partial class EditorView : UserControl
         Editor.FontFamily = new FontFamily(settings.FontFamily);
         Editor.FontSize = settings.FontSize;
         Editor.TextArea.TextView.InvalidateLayer(_selectionWhitespace.Layer);
+    }
+
+    private void ShowDiagnostics()
+    {
+        _diagnostics.Diagnostics = _shownDocument?.Diagnostics ?? [];
+        Editor.TextArea.TextView.InvalidateLayer(_diagnostics.Layer);
+    }
+
+    /// <summary>Tooltip com a mensagem do diagnostic sob o ponteiro (código + mensagem).</summary>
+    private void OnPointerHover(object? sender, Avalonia.Input.PointerEventArgs e)
+    {
+        if (Editor.Document is not { } document || Editor.GetPositionFromPoint(e.GetPosition(Editor)) is not { } position)
+            return;
+
+        var offset = document.GetOffset(position.Location);
+        if (_diagnostics.At(document, offset) is not { } diagnostic)
+            return;
+
+        ToolTip.SetTip(Editor, diagnostic.Code is { } code ? $"{code}: {diagnostic.Message}" : diagnostic.Message);
+        ToolTip.SetIsOpen(Editor, true);
     }
 
     private void ApplyIndentation(Indentation indentation)
@@ -169,6 +193,8 @@ internal sealed partial class EditorView : UserControl
     {
         if (e.PropertyName == nameof(EditorDocumentViewModel.Indentation) && _shownDocument is { } document)
             ApplyIndentation(document.Indentation);
+        else if (e.PropertyName == nameof(EditorDocumentViewModel.Diagnostics))
+            ShowDiagnostics();
     }
 
     private void ShowDocument(EditorDocumentViewModel? document)
@@ -184,6 +210,8 @@ internal sealed partial class EditorView : UserControl
                 document.PropertyChanged += OnShownDocumentPropertyChanged;
                 ApplyIndentation(document.Indentation);
             }
+
+            ShowDiagnostics();
         }
 
         if (document is null)

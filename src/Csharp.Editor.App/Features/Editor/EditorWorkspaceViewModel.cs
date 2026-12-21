@@ -24,6 +24,7 @@ internal sealed partial class EditorWorkspaceViewModel : ObservableObject
     private readonly DocumentSyncFeature sync;
     private readonly IDialogService? dialogs;
     private readonly ILogger _logger;
+    private readonly Dictionary<DocumentUri, IReadOnlyList<Csharp.Editor.Core.Diagnostics.EditorDiagnostic>> _diagnostics = [];
 
     public EditorWorkspaceViewModel(
         DocumentSyncFeature sync,
@@ -42,6 +43,18 @@ internal sealed partial class EditorWorkspaceViewModel : ObservableObject
     /// <summary>Configurações atuais do editor; a view reage a mudanças nesta propriedade.</summary>
     [ObservableProperty]
     public partial UserSettings Settings { get; private set; }
+
+    /// <summary>Guarda os diagnostics de um arquivo e atualiza a aba, se estiver aberta.</summary>
+    public void ApplyDiagnostics(DocumentUri uri, IReadOnlyList<Csharp.Editor.Core.Diagnostics.EditorDiagnostic> diagnostics)
+    {
+        if (diagnostics.Count == 0)
+            _diagnostics.Remove(uri);
+        else
+            _diagnostics[uri] = diagnostics;
+
+        foreach (var tab in Tabs.Where(tab => tab.Uri == uri))
+            tab.Diagnostics = diagnostics;
+    }
 
     /// <summary>Aplica configurações novas e recalcula a indentação efetiva de cada aba aberta.</summary>
     public async Task ApplySettingsAsync(UserSettings settings)
@@ -87,6 +100,7 @@ internal sealed partial class EditorWorkspaceViewModel : ObservableObject
             if (document is null)
             {
                 document = new EditorDocumentViewModel(path, content.Value.Text, content.Value.Encoding) { Indentation = indentation };
+                document.Diagnostics = _diagnostics.GetValueOrDefault(document.Uri) ?? [];
                 document.ChangesReady += OnChangesReady;
                 Tabs.Add(document);
                 if (document.LanguageId is { } languageId)

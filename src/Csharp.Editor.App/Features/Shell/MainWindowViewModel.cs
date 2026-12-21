@@ -55,7 +55,11 @@ internal sealed partial class MainWindowViewModel : ObservableObject
         _host.StatusChanged += status => _ui.Post(() => StatusBar.Status = status);
         _host.ProgressChanged += progress => _ui.Post(() => StatusBar.ApplyProgress(progress));
         Problems.SummaryChanged += StatusBar.ApplyDiagnostics;
-        diagnostics.DiagnosticsChanged += (uri, items) => _ui.Post(() => Problems.Apply(uri, items));
+        diagnostics.DiagnosticsChanged += (uri, items) => _ui.Post(() =>
+        {
+            Problems.Apply(uri, items);
+            Editor.ApplyDiagnostics(uri, items);
+        });
 
         RegisterCommands();
         Welcome.OpenSolution = _commands.Command(CommandIds.SolutionOpen);

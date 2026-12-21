@@ -59,6 +59,10 @@ internal sealed partial class EditorDocumentViewModel : ObservableObject
     [ObservableProperty]
     public partial TextPosition Caret { get; set; }
 
+    /// <summary>Diagnostics atuais do servidor para este arquivo.</summary>
+    [ObservableProperty]
+    public partial IReadOnlyList<Csharp.Editor.Core.Diagnostics.EditorDiagnostic> Diagnostics { get; set; } = [];
+
     /// <summary>Indentação efetiva deste arquivo (usuário ou <c>.editorconfig</c>).</summary>
     [ObservableProperty]
     public partial Indentation Indentation { get; set; } = Indentation.FromSettings(Settings.UserSettings.Default);
