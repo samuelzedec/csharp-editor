@@ -180,9 +180,9 @@ internal static class SvgConverter
         body.Append(Group(svg, context, Style.Root, rootTransform, "        ", isRoot: true));
 
         return $"""
-              <DrawingImage x:Key="FileIcon.{id}">
+              <DrawingImage x:Key="FileIcon.{id}" Viewbox="0,0,24,24">
                 <DrawingImage.Drawing>
-                  <DrawingGroup>
+                  <DrawingGroup ClipGeometry="M0,0 H24 V24 H0 Z">
             {body}      </DrawingGroup>
                 </DrawingImage.Drawing>
               </DrawingImage>
