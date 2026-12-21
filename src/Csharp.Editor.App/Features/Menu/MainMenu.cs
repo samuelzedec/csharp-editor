@@ -93,7 +93,7 @@ internal static class MainMenu
                 Item(CommandIds.ExplorerToggleView),
                 Item(CommandIds.ExplorerRevealActiveFile),
             ]),
-            new MenuGroup("Ferramentas", [Item(CommandIds.TerminalOpenExternal)]),
+            new MenuGroup("Ferramentas", [Item(CommandIds.ToolsRestore), separator, Item(CommandIds.TerminalOpenExternal)]),
         ]);
 
         if (!isMacOS)

@@ -21,6 +21,8 @@ internal sealed partial class MainWindowViewModel : ObservableObject
 {
     private readonly ILanguageServerHost _host;
     private readonly IUiDispatcher _ui;
+    private readonly Csharp.Editor.Protocol.Lsp.Restore.RestoreFeature? _restore;
+    private bool _restoring;
     private readonly IDialogService _dialogs;
     private readonly ILogger<MainWindowViewModel> _logger;
     private readonly CommandRegistry _commands;
@@ -51,8 +53,10 @@ internal sealed partial class MainWindowViewModel : ObservableObject
         StatusBarViewModel statusBar,
         ILogger<MainWindowViewModel> logger,
         Layout.ToolWindowsViewModel toolWindows,
-        IFocusedText? focusedText = null)
+        IFocusedText? focusedText = null,
+        Csharp.Editor.Protocol.Lsp.Restore.RestoreFeature? restore = null)
     {
+        _restore = restore;
         ToolWindows = toolWindows;
         toolWindows.PropertyChanged += (_, _) => SyncSideBar();
         _focusedText = focusedText;
@@ -194,6 +198,35 @@ internal sealed partial class MainWindowViewModel : ObservableObject
             CancellationToken.None);
 
     public Layout.ToolWindowsViewModel ToolWindows { get; }
+
+    /// <summary>
+    /// Restore manual de todos os projetos pelo servidor; os erros <c>NU*</c> voltam ao painel de
+    /// Problemas mesmo com <c>project.assets.json</c> já existente.
+    /// </summary>
+    public async Task RestoreAsync()
+    {
+        if (_restore is null || _restoring)
+            return;
+
+        _restoring = true;
+        _commands.RefreshAvailability();
+        Editor.Notice = "Restaurando pacotes…";
+        try
+        {
+            var result = await _restore.RestoreAsync([], CancellationToken.None);
+            Editor.Notice = result switch
+            {
+                { IsFailure: true } => $"Não foi possível restaurar: {result.Error.Message}",
+                { Value: true } => null,
+                _ => "O restore terminou com erros. Veja o painel de Problemas.",
+            };
+        }
+        finally
+        {
+            _restoring = false;
+            _commands.RefreshAvailability();
+        }
+    }
 
     /// <summary>
     /// Formatar documento (<c>Mod+Alt+L</c>) formata só a seleção quando há uma, como no Rider;
@@ -371,6 +404,11 @@ internal sealed partial class MainWindowViewModel : ObservableObject
                 return Task.CompletedTask;
             },
             _ => Editor.ActiveTab is { } tab && CommentSyntax.ForExtension(tab.Extension) is not null);
+        _commands.Register(
+            CommandIds.ToolsRestore,
+            "Restaurar pacotes",
+            _ => RestoreAsync(),
+            _ => _restore is not null && IsSolutionOpen && !_restoring);
         _commands.Register(
             CommandIds.CodeQuickActions,
             "Ações rápidas",

@@ -27,6 +27,7 @@ internal static class CommandIds
     public const string CodeFormatDocument = "code.formatDocument";
     public const string CodeQuickActions = "code.quickActions";
     public const string CodeRename = "code.rename";
+    public const string ToolsRestore = "tools.restore";
     public const string RenameConfirm = "rename.confirm";
     public const string RenameCancel = "rename.cancel";
     public const string CodeFormatSelection = "code.formatSelection";
