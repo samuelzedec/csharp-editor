@@ -1,4 +1,5 @@
 using Csharp.Editor.Protocol.Lsp.Client;
+using Csharp.Editor.Protocol.Lsp.Diagnostics;
 using Csharp.Editor.Protocol.Lsp.Documents;
 using Csharp.Editor.Protocol.Roslyn;
 
@@ -15,6 +16,8 @@ public static class DependencyInjection
             services.AddSingleton(options);
             services.AddSingleton<DocumentSyncFeature>();
             services.AddSingleton<ILanguageServerFeature>(provider => provider.GetRequiredService<DocumentSyncFeature>());
+            services.AddSingleton<DiagnosticsFeature>();
+            services.AddSingleton<ILanguageServerFeature>(provider => provider.GetRequiredService<DiagnosticsFeature>());
             services.AddSingleton<ILanguageServerHost, RoslynLanguageServerHost>();
             return services;
         }

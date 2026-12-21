@@ -19,7 +19,13 @@ public static class DefaultServerRequestHandlers
     public const string ShowMessageRequest = "window/showMessageRequest";
     public const string DiagnosticRefresh = "workspace/diagnostic/refresh";
 
-    public static void Register(JsonRpcConnection connection, Action<RegistrationParams>? onRegisterCapability = null)
+    /// <param name="configuration">
+    /// Valores (JSON bruto) para seções de <c>workspace/configuration</c>; seções ausentes recebem <c>null</c>.
+    /// </param>
+    public static void Register(
+        JsonRpcConnection connection,
+        Action<RegistrationParams>? onRegisterCapability = null,
+        IReadOnlyDictionary<string, string>? configuration = null)
     {
         connection.AddRequestHandler(RegisterCapability, (parameters, _) =>
         {
@@ -35,7 +41,7 @@ public static class DefaultServerRequestHandlers
         connection.AddRequestHandler(ShowMessageRequest, Null);
         connection.AddRequestHandler(DiagnosticRefresh, Null);
         connection.AddRequestHandler(WorkspaceConfiguration, (parameters, _) =>
-            ValueTask.FromResult(ConfigurationDefaults(parameters)));
+            ValueTask.FromResult(ConfigurationValues(parameters, configuration)));
     }
 
     private static ValueTask<RequestHandlerResult> Null(JsonElement? parameters, CancellationToken cancellationToken) =>
@@ -45,12 +51,17 @@ public static class DefaultServerRequestHandlers
     /// <c>workspace/configuration</c> exige um array com um valor por item pedido; <c>null</c> faz o
     /// servidor usar o padrão dele.
     /// </summary>
-    private static RequestHandlerResult ConfigurationDefaults(JsonElement? parameters)
+    private static RequestHandlerResult ConfigurationValues(JsonElement? parameters, IReadOnlyDictionary<string, string>? configuration)
     {
-        var count = parameters?.Deserialize(LspJsonContext.Default.ConfigurationParams)?.Items.Count ?? 0;
-        var json = new StringBuilder(2 + (count * 5)).Append('[');
-        for (var i = 0; i < count; i++)
-            json.Append(i == 0 ? "null" : ",null");
+        var items = parameters?.Deserialize(LspJsonContext.Default.ConfigurationParams)?.Items ?? [];
+        var json = new StringBuilder(2 + (items.Count * 5)).Append('[');
+        for (var i = 0; i < items.Count; i++)
+        {
+            if (i > 0)
+                json.Append(',');
+
+            json.Append(items[i].Section is { } section && configuration?.TryGetValue(section, out var value) == true ? value : "null");
+        }
 
         return RequestHandlerResult.FromJson(Encoding.UTF8.GetBytes(json.Append(']').ToString()));
     }

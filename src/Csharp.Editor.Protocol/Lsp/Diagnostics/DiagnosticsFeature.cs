@@ -1,0 +1,416 @@
+using System.Text.Json;
+
+using Csharp.Editor.Core.Diagnostics;
+using Csharp.Editor.Core.Text;
+using Csharp.Editor.Protocol.JsonRpc;
+using Csharp.Editor.Protocol.Lsp.Client;
+using Csharp.Editor.Protocol.Lsp.Documents;
+using Csharp.Editor.Protocol.Lsp.Messages;
+
+using Microsoft.Extensions.Logging;
+using Microsoft.Extensions.Logging.Abstractions;
+
+namespace Csharp.Editor.Protocol.Lsp.Diagnostics;
+
+/// <summary>
+/// Diagnostics do servidor, juntando três fontes:
+/// <list type="bullet">
+/// <item><b>pull por documento</b> (<c>textDocument/diagnostic</c>) para cada provider registrado pelo
+/// Roslyn (<c>syntax</c>, <c>DocumentCompilerSemantic</c>…), com debounce depois de cada mudança e
+/// cancelamento (<c>$/cancelRequest</c>) do pull que ficou obsoleto;</item>
+/// <item><b>pull de workspace</b> (<c>workspace/diagnostic</c>, provider <c>WorkspaceDocumentsAndProject</c>)
+/// para os arquivos fechados, num laço com <c>previousResultIds</c>;</item>
+/// <item><b>push</b> (<c>textDocument/publishDiagnostics</c>), aceito se o servidor mandar.</item>
+/// </list>
+/// </summary>
+public sealed partial class DiagnosticsFeature : ILanguageServerFeature, IAsyncDisposable
+{
+    /// <summary>Provider de workspace que cobre os documentos fechados e o projeto.</summary>
+    public const string WorkspaceIdentifier = "WorkspaceDocumentsAndProject";
+
+    /// <summary>Providers que não fazem sentido nesta fase (Edit and Continue, Hot Reload, XAML).</summary>
+    private static readonly HashSet<string> IgnoredIdentifiers = new(StringComparer.Ordinal) { "enc", "HotReloadDiagnostics", "XamlDiagnostics" };
+
+    private const string PushSource = "$push";
+    private const string WorkspaceSource = "$workspace";
+    private static readonly TimeSpan WorkspaceRetryDelay = TimeSpan.FromSeconds(2);
+
+    private readonly Lock _gate = new();
+    private readonly Dictionary<DocumentUri, Dictionary<string, IReadOnlyList<EditorDiagnostic>>> _bySource = [];
+    private readonly Dictionary<(DocumentUri Uri, string Identifier), string> _documentResultIds = [];
+    private readonly Dictionary<DocumentUri, string> _workspaceResultIds = [];
+    private readonly Dictionary<DocumentUri, CancellationTokenSource> _pendingPulls = [];
+    private readonly List<string> _documentIdentifiers = [];
+    private readonly ILogger _logger;
+    private readonly TimeSpan _debounce;
+    private readonly DocumentSyncFeature _documents;
+    private JsonRpcConnection? _connection;
+    private CancellationTokenSource? _session;
+    private Task _workspaceLoop = Task.CompletedTask;
+    private bool _workspaceRegistered;
+
+    public DiagnosticsFeature(DocumentSyncFeature documents, ILogger<DiagnosticsFeature>? logger = null, TimeSpan? debounce = null)
+    {
+        _documents = documents;
+        _logger = logger ?? NullLogger<DiagnosticsFeature>.Instance;
+        _debounce = debounce ?? TimeSpan.FromMilliseconds(300);
+        documents.DocumentSynced += OnDocumentSynced;
+        documents.DocumentClosed += OnDocumentClosed;
+    }
+
+    /// <summary>
+    /// Todos os diagnostics atuais de um documento (todas as fontes juntas, sem repetição). Disparado
+    /// fora da UI thread.
+    /// </summary>
+    public event Action<DocumentUri, IReadOnlyList<EditorDiagnostic>>? DiagnosticsChanged;
+
+    /// <summary>Instantâneo de todos os diagnostics conhecidos, por documento.</summary>
+    public IReadOnlyDictionary<DocumentUri, IReadOnlyList<EditorDiagnostic>> Snapshot()
+    {
+        lock (_gate)
+            return _bySource.ToDictionary(pair => pair.Key, pair => Merge(pair.Value));
+    }
+
+    /// <summary>
+    /// Recebe os <c>client/registerCapability</c>: cada <c>textDocument/diagnostic</c> registrado é um
+    /// provider. Os com <c>workspaceDiagnostics</c> entram no pull de workspace; os outros, no pull por documento.
+    /// </summary>
+    public void OnRegistrations(RegistrationParams registrations)
+    {
+        foreach (var registration in registrations.Registrations)
+        {
+            if (registration.Method != LspMethods.Diagnostic || registration.RegisterOptions is not { ValueKind: JsonValueKind.Object } options)
+                continue;
+
+            if (options.TryGetProperty("documentSelector", out var selector) && selector.ValueKind == JsonValueKind.Array)
+                continue;
+
+            var identifier = options.TryGetProperty("identifier", out var id) && id.ValueKind == JsonValueKind.String ? id.GetString() : null;
+            var workspace = options.TryGetProperty("workspaceDiagnostics", out var flag) && flag.ValueKind == JsonValueKind.True;
+            if (identifier is null || IgnoredIdentifiers.Contains(identifier))
+                continue;
+
+            lock (_gate)
+            {
+                if (workspace)
+                {
+                    _workspaceRegistered |= identifier == WorkspaceIdentifier;
+                }
+                else if (!_documentIdentifiers.Contains(identifier))
+                {
+                    _documentIdentifiers.Add(identifier);
+                }
+            }
+
+            LogProviderRegistered(_logger, identifier, workspace);
+        }
+    }
+
+    public void Configure(JsonRpcConnection connection)
+    {
+        connection.AddNotificationHandler(LspMethods.PublishDiagnostics, LspJsonContext.Default.PublishDiagnosticsParams, (parameters, _) =>
+        {
+            if (parameters is not null && ParseUri(parameters.Uri) is { } uri)
+                Store(uri, PushSource, [.. parameters.Diagnostics.Select(diagnostic => diagnostic.ToEditorDiagnostic(uri))]);
+
+            return ValueTask.CompletedTask;
+        });
+
+        connection.AddRequestHandler(LspMethods.DiagnosticRefresh, (_, _) =>
+        {
+            RefreshOpenDocuments();
+            return ValueTask.FromResult(RequestHandlerResult.Null);
+        });
+    }
+
+    public Task OnSessionReadyAsync(JsonRpcConnection connection, CancellationToken cancellationToken)
+    {
+        var session = new CancellationTokenSource();
+        lock (_gate)
+        {
+            _connection = connection;
+            _session = session;
+            _documentResultIds.Clear();
+            _workspaceResultIds.Clear();
+        }
+
+        _workspaceLoop = Task.Run(() => RunWorkspaceLoopAsync(connection, session.Token), CancellationToken.None);
+        return Task.CompletedTask;
+    }
+
+    public void OnSessionEnded()
+    {
+        List<DocumentUri> cleared;
+        lock (_gate)
+        {
+            _connection = null;
+            _session?.Cancel();
+            _session = null;
+            foreach (var pending in _pendingPulls.Values)
+                pending.Cancel();
+
+            _pendingPulls.Clear();
+            _documentIdentifiers.Clear();
+            _workspaceRegistered = false;
+            cleared = [.. _bySource.Keys];
+            _bySource.Clear();
+        }
+
+        foreach (var uri in cleared)
+            DiagnosticsChanged?.Invoke(uri, []);
+    }
+
+    public async ValueTask DisposeAsync()
+    {
+        _documents.DocumentSynced -= OnDocumentSynced;
+        _documents.DocumentClosed -= OnDocumentClosed;
+        OnSessionEnded();
+        try
+        {
+            await _workspaceLoop;
+        }
+        catch (OperationCanceledException)
+        {
+        }
+    }
+
+    private void OnDocumentSynced(DocumentUri uri, int version) => SchedulePull(uri);
+
+    private void OnDocumentClosed(DocumentUri uri)
+    {
+        lock (_gate)
+        {
+            if (_pendingPulls.Remove(uri, out var pending))
+                pending.Cancel();
+
+            foreach (var identifier in _documentIdentifiers)
+                _documentResultIds.Remove((uri, identifier));
+
+            if (!_bySource.TryGetValue(uri, out var sources))
+                return;
+
+            foreach (var source in sources.Keys.Where(source => source is not WorkspaceSource and not PushSource).ToList())
+                sources.Remove(source);
+        }
+
+        Publish(uri);
+    }
+
+    private void RefreshOpenDocuments()
+    {
+        List<DocumentUri> open;
+        lock (_gate)
+            open = [.. _documentResultIds.Keys.Select(key => key.Uri).Concat(_pendingPulls.Keys).Distinct()];
+
+        foreach (var uri in open)
+            SchedulePull(uri, debounce: false);
+    }
+
+    private void SchedulePull(DocumentUri uri, bool debounce = true)
+    {
+        CancellationTokenSource pull;
+        lock (_gate)
+        {
+            if (_session is not { } session)
+                return;
+
+            if (_pendingPulls.Remove(uri, out var previous))
+                previous.Cancel();
+
+            pull = CancellationTokenSource.CreateLinkedTokenSource(session.Token);
+            _pendingPulls[uri] = pull;
+        }
+
+        _ = PullDocumentAsync(uri, debounce ? _debounce : TimeSpan.Zero, pull);
+    }
+
+    private async Task PullDocumentAsync(DocumentUri uri, TimeSpan delay, CancellationTokenSource pull)
+    {
+        try
+        {
+            if (delay > TimeSpan.Zero)
+                await Task.Delay(delay, pull.Token);
+
+            JsonRpcConnection? connection;
+            List<string?> identifiers;
+            lock (_gate)
+            {
+                connection = _connection;
+                identifiers = _documentIdentifiers.Count == 0 ? [null] : [.. _documentIdentifiers];
+            }
+
+            if (connection is null)
+                return;
+
+            await Task.WhenAll(identifiers.Select(identifier => PullDocumentProviderAsync(connection, uri, identifier, pull.Token)));
+        }
+        catch (OperationCanceledException)
+        {
+        }
+        finally
+        {
+            lock (_gate)
+            {
+                if (_pendingPulls.TryGetValue(uri, out var current) && current == pull)
+                    _pendingPulls.Remove(uri);
+            }
+
+            pull.Dispose();
+        }
+    }
+
+    private async Task PullDocumentProviderAsync(JsonRpcConnection connection, DocumentUri uri, string? identifier, CancellationToken cancellationToken)
+    {
+        var key = (uri, identifier ?? string.Empty);
+        string? previousResultId;
+        lock (_gate)
+            previousResultId = _documentResultIds.GetValueOrDefault(key);
+
+        var response = await connection.SendRequestAsync(
+            LspMethods.Diagnostic,
+            new DocumentDiagnosticParams { TextDocument = new TextDocumentIdentifier { Uri = uri.Value }, Identifier = identifier, PreviousResultId = previousResultId },
+            LspJsonContext.Default.DocumentDiagnosticParams,
+            LspJsonContext.Default.DocumentDiagnosticReport,
+            cancellationToken);
+        cancellationToken.ThrowIfCancellationRequested();
+
+        if (response.IsFailure)
+        {
+            LogPullFailed(_logger, uri, identifier ?? "(padrão)", response.Error.Message);
+            return;
+        }
+
+        if (response.Value is not { } report)
+            return;
+
+        lock (_gate)
+        {
+            if (report.ResultId is { } resultId)
+                _documentResultIds[key] = resultId;
+            else
+                _documentResultIds.Remove(key);
+        }
+
+        if (report.Kind == DiagnosticReportKind.Full)
+            Store(uri, identifier ?? string.Empty, [.. (report.Items ?? []).Select(item => item.ToEditorDiagnostic(uri))]);
+    }
+
+    private async Task RunWorkspaceLoopAsync(JsonRpcConnection connection, CancellationToken cancellationToken)
+    {
+        while (!cancellationToken.IsCancellationRequested)
+        {
+            List<PreviousResultId> previous;
+            bool registered;
+            lock (_gate)
+            {
+                registered = _workspaceRegistered;
+                previous = [.. _workspaceResultIds.Select(pair => new PreviousResultId { Uri = pair.Key.Value, Value = pair.Value })];
+            }
+
+            if (!registered)
+            {
+                await Task.Delay(WorkspaceRetryDelay, cancellationToken);
+                continue;
+            }
+
+            var response = await connection.SendRequestAsync(
+                LspMethods.WorkspaceDiagnostic,
+                new WorkspaceDiagnosticParams { Identifier = WorkspaceIdentifier, PreviousResultIds = previous },
+                LspJsonContext.Default.WorkspaceDiagnosticParams,
+                LspJsonContext.Default.WorkspaceDiagnosticReport,
+                cancellationToken);
+            cancellationToken.ThrowIfCancellationRequested();
+
+            if (response.IsFailure)
+            {
+                if (response.Error.Code == JsonRpcCodes.Disconnected)
+                    return;
+
+                if (response.Error.Code != JsonRpcCodes.FromErrorCode(JsonRpcErrorCodes.ServerCancelled))
+                    LogWorkspacePullFailed(_logger, response.Error.Message);
+
+                await Task.Delay(WorkspaceRetryDelay, cancellationToken);
+                continue;
+            }
+
+            var changed = ApplyWorkspaceReport(response.Value);
+            if (!changed)
+                await Task.Delay(WorkspaceRetryDelay, cancellationToken);
+        }
+    }
+
+    private bool ApplyWorkspaceReport(WorkspaceDiagnosticReport? report)
+    {
+        var changed = false;
+        foreach (var item in report?.Items ?? [])
+        {
+            if (ParseUri(item.Uri) is not { } uri)
+                continue;
+
+            lock (_gate)
+            {
+                if (item.ResultId is { } resultId)
+                    _workspaceResultIds[uri] = resultId;
+                else
+                    _workspaceResultIds.Remove(uri);
+            }
+
+            if (item.Kind != DiagnosticReportKind.Full)
+                continue;
+
+            changed = true;
+            Store(uri, WorkspaceSource, [.. (item.Items ?? []).Select(diagnostic => diagnostic.ToEditorDiagnostic(uri))]);
+        }
+
+        return changed;
+    }
+
+    private void Store(DocumentUri uri, string source, IReadOnlyList<EditorDiagnostic> diagnostics)
+    {
+        lock (_gate)
+        {
+            if (!_bySource.TryGetValue(uri, out var sources))
+            {
+                if (diagnostics.Count == 0)
+                    return;
+
+                _bySource[uri] = sources = [];
+            }
+
+            if (diagnostics.Count == 0)
+                sources.Remove(source);
+            else
+                sources[source] = diagnostics;
+        }
+
+        Publish(uri);
+    }
+
+    private void Publish(DocumentUri uri)
+    {
+        IReadOnlyList<EditorDiagnostic> merged;
+        lock (_gate)
+        {
+            if (_bySource.TryGetValue(uri, out var sources) && sources.Count == 0)
+                _bySource.Remove(uri);
+
+            merged = _bySource.TryGetValue(uri, out var remaining) ? Merge(remaining) : [];
+        }
+
+        DiagnosticsChanged?.Invoke(uri, merged);
+    }
+
+    private static DocumentUri? ParseUri(string value) => DocumentUri.Parse(value) is { IsSuccess: true } parsed ? parsed.Value : null;
+
+    private static IReadOnlyList<EditorDiagnostic> Merge(Dictionary<string, IReadOnlyList<EditorDiagnostic>> sources) =>
+        [.. sources.Values.SelectMany(list => list).Distinct()];
+
+    [LoggerMessage(Level = LogLevel.Debug, Message = "Provider de diagnostics registrado: {Identifier} (workspace: {Workspace})")]
+    private static partial void LogProviderRegistered(ILogger logger, string identifier, bool workspace);
+
+    [LoggerMessage(Level = LogLevel.Warning, Message = "Falha no pull de diagnostics de {DocumentUri} ({Identifier}): {Reason}")]
+    private static partial void LogPullFailed(ILogger logger, DocumentUri documentUri, string identifier, string reason);
+
+    [LoggerMessage(Level = LogLevel.Warning, Message = "Falha no pull de diagnostics do workspace: {Reason}")]
+    private static partial void LogWorkspacePullFailed(ILogger logger, string reason);
+}

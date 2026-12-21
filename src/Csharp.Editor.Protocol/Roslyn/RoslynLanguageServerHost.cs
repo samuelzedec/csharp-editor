@@ -129,7 +129,14 @@ public sealed class RoslynLanguageServerHost(
     private void ConfigureConnection(Session session)
     {
         var connection = session.Connection;
-        DefaultServerRequestHandlers.Register(connection);
+        DefaultServerRequestHandlers.Register(
+            connection,
+            registrations =>
+            {
+                foreach (var feature in _features.OfType<Lsp.Diagnostics.DiagnosticsFeature>())
+                    feature.OnRegistrations(registrations);
+            },
+            RoslynConfiguration.Values);
 
         connection.AddNotificationHandler(RoslynMethods.ProjectInitializationComplete, (_, _) =>
         {

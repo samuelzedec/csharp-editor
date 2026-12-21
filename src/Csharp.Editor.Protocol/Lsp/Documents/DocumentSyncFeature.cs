@@ -30,6 +30,12 @@ public sealed partial class DocumentSyncFeature : ILanguageServerFeature, IAsync
         _loop = Task.Run(ProcessAsync);
     }
 
+    /// <summary>Documento enviado ao servidor (didOpen, didChange ou reabertura), com a versão enviada.</summary>
+    public event Action<DocumentUri, int>? DocumentSynced;
+
+    /// <summary>Documento fechado no servidor (didClose).</summary>
+    public event Action<DocumentUri>? DocumentClosed;
+
     public void Open(DocumentUri uri, string languageId, string text) => Post(new OpenEvent(uri, languageId, text));
 
     /// <param name="version">Versão do documento depois das mudanças; precisa crescer a cada chamada.</param>
@@ -98,6 +104,7 @@ public sealed partial class DocumentSyncFeature : ILanguageServerFeature, IAsync
             case OpenEvent open:
                 _documents[open.Uri] = new OpenDocument(open.LanguageId, 1, new DocumentText(open.Text));
                 await SendOpenAsync(open.Uri, _documents[open.Uri]);
+                NotifySynced(open.Uri, 1);
                 break;
 
             case ChangeEvent change when _documents.TryGetValue(change.Uri, out var document):
@@ -113,6 +120,7 @@ public sealed partial class DocumentSyncFeature : ILanguageServerFeature, IAsync
                     TextDocument = new VersionedTextDocumentIdentifier { Uri = change.Uri.Value, Version = change.Version },
                     ContentChanges = [.. change.Changes.Select(c => new TextDocumentContentChangeEvent { Range = LspRange.From(c.Range), Text = c.Text })],
                 }, LspJsonContext.Default.DidChangeTextDocumentParams);
+                NotifySynced(change.Uri, change.Version);
                 break;
 
             case SaveEvent save when _documents.ContainsKey(save.Uri):
@@ -121,12 +129,17 @@ public sealed partial class DocumentSyncFeature : ILanguageServerFeature, IAsync
 
             case CloseEvent close when _documents.Remove(close.Uri):
                 await SendAsync(LspMethods.DidClose, new DidCloseTextDocumentParams { TextDocument = new TextDocumentIdentifier { Uri = close.Uri.Value } }, LspJsonContext.Default.DidCloseTextDocumentParams);
+                DocumentClosed?.Invoke(close.Uri);
                 break;
 
             case SessionStartedEvent started:
                 _connection = started.Connection;
                 foreach (var (uri, document) in _documents)
+                {
                     await SendOpenAsync(uri, document);
+                    NotifySynced(uri, document.Version);
+                }
+
                 LogReopened(_logger, _documents.Count);
                 started.Ready.TrySetResult();
                 break;
@@ -143,6 +156,12 @@ public sealed partial class DocumentSyncFeature : ILanguageServerFeature, IAsync
                 snapshot.Result.TrySetResult(_documents.ToDictionary(pair => pair.Key, pair => (pair.Value.Version, pair.Value.Text.Content)));
                 break;
         }
+    }
+
+    private void NotifySynced(DocumentUri uri, int version)
+    {
+        if (_connection is not null)
+            DocumentSynced?.Invoke(uri, version);
     }
 
     private Task SendOpenAsync(DocumentUri uri, OpenDocument document) =>

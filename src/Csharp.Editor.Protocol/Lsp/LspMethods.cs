@@ -18,6 +18,7 @@ public static class LspMethods
     public const string DidClose = "textDocument/didClose";
     public const string Diagnostic = "textDocument/diagnostic";
     public const string DiagnosticRefresh = "workspace/diagnostic/refresh";
+    public const string WorkspaceDiagnostic = "workspace/diagnostic";
     public const string Completion = "textDocument/completion";
     public const string CompletionResolve = "completionItem/resolve";
     public const string Hover = "textDocument/hover";
