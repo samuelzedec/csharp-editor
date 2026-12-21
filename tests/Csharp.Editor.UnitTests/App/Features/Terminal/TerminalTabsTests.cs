@@ -65,26 +65,49 @@ public sealed class TerminalTabsTests : IAsyncDisposable
         panel.ActiveTab!.Panes.Count.ShouldBe(2);
     }
 
-    [Fact(DisplayName = "Deve fechar a aba inteira pelo × e passar para a vizinha")]
+    [Fact(DisplayName = "Deve fechar só um terminal da divisão pelo × e manter o outro na aba")]
     [Trait("Category", "Success")]
-    public async Task CloseTabAsync_ShouldCloseAllPanesAndActivateNeighbor()
+    public async Task CloseAsync_SplitPane_ShouldKeepTheOther()
     {
         // Arrange
         var panel = CreatePanel();
         panel.Show();
-        var firstTab = panel.ActiveTab!;
-        await StartAsync(panel.Active!);
-        await StartAsync(panel.Split()!);
+        var left = panel.Active!;
+        var tab = panel.ActiveTab!;
+        await StartAsync(left);
+        var right = panel.Split()!;
+        await StartAsync(right, 40);
+        panel.NewTab();
+
+        // Act
+        await panel.CloseAsync(right);
+
+        // Assert
+        _launcher.Started.Select(session => session.IsDisposed).ShouldBe([false, true]);
+        panel.Tabs.Count.ShouldBe(2);
+        tab.Panes.ShouldHaveSingleItem().ShouldBeSameAs(left);
+        tab.IsSplit.ShouldBeFalse();
+        tab.CanSplit.ShouldBeTrue();
+    }
+
+    [Fact(DisplayName = "Deve passar para a aba vizinha ao fechar o único terminal da aba ativa")]
+    [Trait("Category", "Success")]
+    public async Task CloseAsync_LastPaneOfActiveTab_ShouldActivateNeighbor()
+    {
+        // Arrange
+        var panel = CreatePanel();
+        panel.Show();
+        var first = panel.Active!;
         var other = panel.NewTab();
 
         // Act
-        panel.ActivateTab(firstTab);
-        await panel.CloseTabAsync(firstTab);
+        panel.ActivatePane(first);
+        await panel.CloseAsync(first);
 
         // Assert
-        _launcher.Started.Take(2).ShouldAllBe(session => session.IsDisposed);
         panel.Tabs.ShouldHaveSingleItem().Panes.ShouldHaveSingleItem().ShouldBeSameAs(other);
         panel.Active.ShouldBeSameAs(other);
+        other.IsActive.ShouldBeTrue();
     }
 
     [Fact(DisplayName = "Deve avisar que o painel ficou vazio ao fechar o último terminal")]
@@ -125,9 +148,10 @@ public sealed class TerminalTabsTests : IAsyncDisposable
         panel.ActiveTab.ShouldBeSameAs(firstTab);
         panel.Active.ShouldBeSameAs(left);
         firstTab.IsActive.ShouldBeTrue();
+        firstTab.Panes.Select(pane => pane.IsActive).ShouldBe([true, false]);
     }
 
-    [Theory(DisplayName = "Deve renomear a aba e voltar ao título do shell com nome vazio")]
+    [Theory(DisplayName = "Deve renomear o terminal focado e voltar ao título do shell com nome vazio")]
     [Trait("Category", "Success")]
     [InlineData("build", "build")]
     [InlineData("   ", "zsh")]
@@ -137,18 +161,23 @@ public sealed class TerminalTabsTests : IAsyncDisposable
         var panel = CreatePanel();
         panel.Show();
         await StartAsync(panel.Active!);
-        var tab = panel.ActiveTab!;
+        var right = panel.Split()!;
+        await StartAsync(right);
+        TerminalInstanceViewModel? started = null;
+        panel.RenameStarted += instance => started = instance;
 
         // Act
         panel.BeginRename();
-        var renaming = (tab.IsRenaming, tab.RenameText);
-        tab.RenameText = typed;
-        tab.ConfirmRename();
+        var renaming = (right.IsRenaming, right.RenameText, panel.Renaming);
+        right.RenameText = typed;
+        right.ConfirmRename();
 
         // Assert
-        renaming.ShouldBe((true, "zsh"));
-        tab.IsRenaming.ShouldBeFalse();
-        tab.Title.ShouldBe(expected);
+        renaming.ShouldBe((true, "zsh", right));
+        started.ShouldBeSameAs(right);
+        right.IsRenaming.ShouldBeFalse();
+        right.DisplayTitle.ShouldBe(expected);
+        panel.ActiveTab!.Panes[0].DisplayTitle.ShouldBe("zsh");
     }
 
     [Fact(DisplayName = "Deve criar, dividir, renomear e fechar pelos comandos e esconder o painel no fim")]
@@ -168,16 +197,21 @@ public sealed class TerminalTabsTests : IAsyncDisposable
         await commands.ExecuteAsync(CommandIds.TerminalSplit);
         var canSplitAgain = commands.CanExecute(CommandIds.TerminalSplit);
         await commands.ExecuteAsync(CommandIds.TerminalRename);
-        viewModel.Terminal.ActiveTab!.RenameText = "testes";
+        viewModel.Terminal.Active!.RenameText = "testes";
         await commands.ExecuteAsync(CommandIds.TerminalRenameConfirm);
-        var renamed = viewModel.Terminal.ActiveTab.Title;
-        await commands.ExecuteAsync(CommandIds.TerminalClose, viewModel.Terminal.Tabs[1]);
+        var renamed = viewModel.Terminal.Active.DisplayTitle;
+        var splitTab = viewModel.Terminal.ActiveTab!;
+        await commands.ExecuteAsync(CommandIds.TerminalClose, splitTab.Panes[1]);
+        var afterClosingOne = (viewModel.Terminal.Tabs.Count, splitTab.Panes.Count);
+        await commands.ExecuteAsync(CommandIds.TerminalSelect, viewModel.Terminal.Tabs[0].Panes[0]);
         await commands.ExecuteAsync(CommandIds.TerminalClose);
+        await commands.ExecuteAsync(CommandIds.TerminalClose, splitTab.Panes[0]);
 
         // Assert
         afterFirst.ShouldBe((true, 1));
         canSplitAgain.ShouldBeFalse();
         renamed.ShouldBe("testes");
+        afterClosingOne.ShouldBe((2, 1));
         viewModel.Terminal.Tabs.ShouldBeEmpty();
         viewModel.ToolWindows.IsTerminalVisible.ShouldBeFalse();
     }
