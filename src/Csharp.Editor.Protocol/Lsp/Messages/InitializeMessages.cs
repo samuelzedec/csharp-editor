@@ -101,6 +101,7 @@ public sealed class CompletionCapabilities
 {
     public bool? DynamicRegistration { get; init; }
     public CompletionItemCapabilities? CompletionItem { get; init; }
+    public CompletionItemKindCapabilities? CompletionItemKind { get; init; }
     public bool? ContextSupport { get; init; }
     public CompletionListCapabilities? CompletionList { get; init; }
 }
@@ -114,6 +115,11 @@ public sealed class CompletionItemCapabilities
     public bool? InsertReplaceSupport { get; init; }
     public ResolveSupportCapabilities? ResolveSupport { get; init; }
     public bool? LabelDetailsSupport { get; init; }
+}
+
+public sealed class CompletionItemKindCapabilities
+{
+    public IReadOnlyList<int> ValueSet { get; init; } = [];
 }
 
 public sealed class CompletionListCapabilities

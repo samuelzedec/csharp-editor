@@ -27,6 +27,7 @@ public static class ClientCapabilitiesFactory
             {
                 DynamicRegistration = false,
                 ContextSupport = true,
+                CompletionItemKind = new CompletionItemKindCapabilities { ValueSet = [.. Enumerable.Range(1, 25)] },
                 CompletionItem = new CompletionItemCapabilities
                 {
                     SnippetSupport = false,

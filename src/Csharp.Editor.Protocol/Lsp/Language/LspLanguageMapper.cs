@@ -1,0 +1,139 @@
+using System.Text.Json;
+using System.Text.Json.Nodes;
+
+using Csharp.Editor.Core.Language;
+using Csharp.Editor.Core.Text;
+using Csharp.Editor.Protocol.Lsp.Messages;
+
+namespace Csharp.Editor.Protocol.Lsp.Language;
+
+/// <summary>
+/// Converte as respostas LSP (que têm várias formas possíveis) nos modelos do Core. Lidas como
+/// <see cref="JsonElement"/> porque são uniões: lista ou objeto, <c>Location</c> ou <c>LocationLink</c>…
+/// </summary>
+public static class LspLanguageMapper
+{
+    public static CompletionList ToCompletionList(JsonElement result)
+    {
+        JsonElement items;
+        var isIncomplete = false;
+        JsonElement? defaultData = null;
+        switch (result.ValueKind)
+        {
+            case JsonValueKind.Array:
+                items = result;
+                break;
+            case JsonValueKind.Object when result.TryGetProperty("items", out var list) && list.ValueKind == JsonValueKind.Array:
+                items = list;
+                isIncomplete = result.TryGetProperty("isIncomplete", out var incomplete) && incomplete.ValueKind == JsonValueKind.True;
+                if (result.TryGetProperty("itemDefaults", out var defaults) && defaults.ValueKind == JsonValueKind.Object && defaults.TryGetProperty("data", out var data))
+                    defaultData = data;
+                break;
+            default:
+                return CompletionList.Empty;
+        }
+
+        var entries = new List<CompletionEntry>(items.GetArrayLength());
+        foreach (var item in items.EnumerateArray())
+        {
+            if (String(item, "label") is not { } label)
+                continue;
+
+            var kind = item.TryGetProperty("kind", out var kindElement) && kindElement.TryGetInt32(out var lspKind) && lspKind is >= 1 and <= 25
+                ? (CompletionKind)(lspKind - 1)
+                : CompletionKind.Text;
+            var handle = JsonObject.Create(item);
+            if (handle is not null && !handle.ContainsKey("data") && defaultData is { } shared)
+                handle["data"] = JsonNode.Parse(shared.GetRawText());
+
+            entries.Add(new CompletionEntry(
+                label,
+                kind,
+                String(item, "detail"),
+                Markup(item, "documentation"),
+                InsertText(item),
+                String(item, "filterText"),
+                String(item, "sortText"),
+                handle));
+        }
+
+        return new CompletionList(entries, isIncomplete);
+    }
+
+    public static HoverInfo? ToHover(JsonElement result)
+    {
+        if (result.ValueKind != JsonValueKind.Object || !result.TryGetProperty("contents", out var contents))
+            return null;
+
+        var text = MarkupText(contents);
+        if (string.IsNullOrWhiteSpace(text))
+            return null;
+
+        TextRange? range = result.TryGetProperty("range", out var rangeElement) && rangeElement.ValueKind == JsonValueKind.Object
+            ? rangeElement.Deserialize(LspJsonContext.Default.LspRange)?.ToTextRange()
+            : null;
+        return new HoverInfo(MarkdownText.ToPlainText(text).Trim(), range);
+    }
+
+    /// <summary>
+    /// <c>Location</c>, <c>Location[]</c> ou <c>LocationLink[]</c>. Arquivo gerado pelo servidor a partir de
+    /// metadata (pasta <c>MetadataAsSource</c>, sem fonte na solução) é marcado como metadata.
+    /// </summary>
+    public static IReadOnlyList<DefinitionLocation> ToDefinitions(JsonElement result)
+    {
+        var locations = new List<DefinitionLocation>();
+        if (result.ValueKind == JsonValueKind.Object)
+            Add(result);
+        else if (result.ValueKind == JsonValueKind.Array)
+        {
+            foreach (var item in result.EnumerateArray())
+                Add(item);
+        }
+
+        return locations;
+
+        void Add(JsonElement location)
+        {
+            var uriText = String(location, "uri") ?? String(location, "targetUri");
+            var rangeElement = location.TryGetProperty("range", out var range) ? range
+                : location.TryGetProperty("targetSelectionRange", out var selection) ? selection
+                : default;
+            if (uriText is null || rangeElement.ValueKind != JsonValueKind.Object || DocumentUri.Parse(uriText) is not { IsSuccess: true } uri)
+                return;
+
+            var textRange = rangeElement.Deserialize(LspJsonContext.Default.LspRange)?.ToTextRange() ?? default;
+            var isMetadata = !uriText.StartsWith("file:", StringComparison.OrdinalIgnoreCase)
+                || uriText.Contains("MetadataAsSource", StringComparison.OrdinalIgnoreCase);
+            locations.Add(new DefinitionLocation(uri.Value, textRange, isMetadata));
+        }
+    }
+
+    public static string? String(JsonElement element, string property) =>
+        element.ValueKind == JsonValueKind.Object && element.TryGetProperty(property, out var value) && value.ValueKind == JsonValueKind.String
+            ? value.GetString()
+            : null;
+
+    public static string? Markup(JsonElement element, string property) =>
+        element.ValueKind == JsonValueKind.Object && element.TryGetProperty(property, out var value) && MarkupText(value) is { Length: > 0 } text
+            ? MarkdownText.ToPlainText(text).Trim()
+            : null;
+
+    private static string? MarkupText(JsonElement value) => value.ValueKind switch
+    {
+        JsonValueKind.String => value.GetString(),
+        JsonValueKind.Object => String(value, "value"),
+        JsonValueKind.Array => string.Join("\n\n", value.EnumerateArray().Select(MarkupText).Where(text => !string.IsNullOrWhiteSpace(text))),
+        _ => null,
+    };
+
+    private static string? InsertText(JsonElement item)
+    {
+        if (String(item, "textEditText") is { } editText)
+            return editText;
+
+        if (item.TryGetProperty("textEdit", out var edit) && String(edit, "newText") is { } newText)
+            return newText;
+
+        return String(item, "insertText");
+    }
+}
