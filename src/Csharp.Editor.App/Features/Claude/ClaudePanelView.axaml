@@ -135,7 +135,7 @@
     </DataTemplate>
   </UserControl.DataTemplates>
 
-  <Grid RowDefinitions="Auto,*,Auto">
+  <Grid RowDefinitions="Auto,Auto,*,Auto">
     <Border Grid.Row="0" Classes="ClaudeHeader">
       <DockPanel>
         <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" Spacing="2" IsVisible="{Binding IsReady}">
@@ -174,7 +174,7 @@
                       </DataTemplate>
                     </ItemsControl.ItemTemplate>
                   </ItemsControl>
-                  <TextBlock Classes="ClaudeFootnote" Margin="8,6,8,2" TextWrapping="Wrap" Text="Trocar de conta guarda esta conversa no histórico e começa outra." />
+                  <TextBlock Classes="ClaudeFootnote" Margin="8,6,8,2" TextWrapping="Wrap" Text="Numa conversa já começada, a outra conta abre numa aba nova." />
                 </StackPanel>
               </Flyout>
             </Button.Flyout>
@@ -201,48 +201,81 @@
               </Flyout>
             </Button.Flyout>
           </Button>
-          <Button Classes="Agent Ghost" Content="Nova conversa" Command="{Binding NewSessionCommand}" />
         </StackPanel>
         <StackPanel Orientation="Horizontal" Spacing="8" VerticalAlignment="Center">
           <TextBlock Text="Claude" FontWeight="SemiBold" VerticalAlignment="Center" />
-          <TextBlock Classes="ClaudeFootnote" Text="{Binding Model}" VerticalAlignment="Center" />
+          <TextBlock Classes="ClaudeFootnote" Text="{Binding Active.Model, FallbackValue={x:Null}}" VerticalAlignment="Center" />
         </StackPanel>
       </DockPanel>
     </Border>
 
-    <Border Grid.Row="1" Classes="ClaudeWorking" ZIndex="1" IsVisible="{Binding IsRunning}" />
+    <Border Grid.Row="1" Classes="ClaudeTabs" IsVisible="{Binding IsReady}">
+      <DockPanel>
+        <Button DockPanel.Dock="Right" Classes="ClaudeTabAdd" ToolTip.Tip="Nova conversa" Command="{Binding NewSessionCommand}">
+          <Path Data="M5,0 L5,10 M0,5 L10,5" />
+        </Button>
+        <ItemsControl ItemsSource="{Binding Tabs}">
+            <ItemsControl.ItemsPanel>
+              <ItemsPanelTemplate><claude:ClaudeTabsPanel /></ItemsPanelTemplate>
+            </ItemsControl.ItemsPanel>
+            <ItemsControl.ItemTemplate>
+              <DataTemplate x:DataType="claude:ClaudeConversationViewModel">
+                <Button Classes="ClaudeTab"
+                        Classes.Active="{Binding IsActive}"
+                        ToolTip.Tip="{Binding Title}"
+                        Command="{Binding $parent[UserControl].((claude:ClaudePanelViewModel)DataContext).SelectTabCommand}"
+                        CommandParameter="{Binding}">
+                  <DockPanel>
+                    <Button DockPanel.Dock="Right"
+                            Classes="ClaudeTabClose"
+                            ToolTip.Tip="Fechar conversa"
+                            Command="{Binding $parent[UserControl].((claude:ClaudePanelViewModel)DataContext).CloseTabCommand}"
+                            CommandParameter="{Binding}">
+                      <Path Data="M0,0 L7,7 M7,0 L0,7" />
+                    </Button>
+                    <Ellipse DockPanel.Dock="Left" Classes="TabDot" Classes.Running="{Binding IsRunning}" Classes.Attention="{Binding NeedsAttention}" />
+                    <TextBlock Classes="ClaudeTabTitle" Text="{Binding Title}" />
+                  </DockPanel>
+                </Button>
+              </DataTemplate>
+            </ItemsControl.ItemTemplate>
+          </ItemsControl>
+      </DockPanel>
+    </Border>
 
-    <ScrollViewer Grid.Row="1" Name="Conversation" HorizontalScrollBarVisibility="Disabled" IsVisible="{Binding IsReady}">
-      <Panel Margin="16,6,16,12">
-        <ItemsControl ItemsSource="{Binding Items}" />
-        <StackPanel Spacing="8" Margin="0,24,0,0" IsVisible="{Binding IsConversationEmpty}">
-          <TextBlock Classes="ClaudeHeading" Text="{Binding Heading}" Margin="0,0,0,8" />
-          <Button Classes="ClaudeSuggestion" Content="Explique a arquitetura desta solução" Command="{Binding SuggestCommand}" CommandParameter="Explique a arquitetura desta solução: projetos, dependências e por onde começar a ler." />
-          <Button Classes="ClaudeSuggestion" Content="Revise o arquivo aberto" Command="{Binding SuggestCommand}" CommandParameter="Revise o arquivo aberto no editor: bugs, casos não tratados e o que dá para simplificar." />
-          <Button Classes="ClaudeSuggestion" Content="Escreva testes para a seleção" Command="{Binding SuggestCommand}" CommandParameter="Escreva testes para o trecho selecionado, no estilo dos testes que já existem." />
+    <Border Grid.Row="2" Classes="ClaudeWorking" ZIndex="1" IsVisible="{Binding IsRunning}" />
+
+    <ScrollViewer Grid.Row="2" Name="Conversation" HorizontalScrollBarVisibility="Disabled" IsVisible="{Binding IsReady}">
+      <Panel Margin="16,6,16,12" DataContext="{Binding Active}">
+        <ItemsControl x:DataType="claude:ClaudeConversationViewModel" ItemsSource="{Binding Items}" />
+        <StackPanel x:DataType="claude:ClaudeConversationViewModel" Spacing="8" Margin="0,24,0,0" IsVisible="{Binding IsConversationEmpty}">
+          <TextBlock Classes="ClaudeHeading" Text="{Binding $parent[UserControl].((claude:ClaudePanelViewModel)DataContext).Heading}" Margin="0,0,0,8" />
+          <Button Classes="ClaudeSuggestion" Content="Explique a arquitetura desta solução" Command="{Binding $parent[UserControl].((claude:ClaudePanelViewModel)DataContext).SuggestCommand}" CommandParameter="Explique a arquitetura desta solução: projetos, dependências e por onde começar a ler." />
+          <Button Classes="ClaudeSuggestion" Content="Revise o arquivo aberto" Command="{Binding $parent[UserControl].((claude:ClaudePanelViewModel)DataContext).SuggestCommand}" CommandParameter="Revise o arquivo aberto no editor: bugs, casos não tratados e o que dá para simplificar." />
+          <Button Classes="ClaudeSuggestion" Content="Escreva testes para a seleção" Command="{Binding $parent[UserControl].((claude:ClaudePanelViewModel)DataContext).SuggestCommand}" CommandParameter="Escreva testes para o trecho selecionado, no estilo dos testes que já existem." />
         </StackPanel>
       </Panel>
     </ScrollViewer>
 
-    <StackPanel Grid.Row="1" Margin="20" Spacing="12" VerticalAlignment="Center" IsVisible="{Binding NeedsTrust}">
+    <StackPanel Grid.Row="2" Margin="20" Spacing="12" VerticalAlignment="Center" IsVisible="{Binding NeedsTrust}">
       <TextBlock Classes="ClaudeHeading" Text="Confiar nesta pasta?" />
       <TextBlock Classes="Muted" TextWrapping="Wrap" Text="{Binding Folder}" />
       <TextBlock TextWrapping="Wrap" LineHeight="20" Text="O Claude Code lê os arquivos daqui e executa os hooks e servidores MCP definidos no projeto. Só continue se você conhece a origem do código." />
       <Button Classes="Agent Accent" Content="Confiar e começar" HorizontalAlignment="Left" Margin="0,4,0,0" Command="{Binding TrustCommand}" />
     </StackPanel>
 
-    <StackPanel Grid.Row="2" IsVisible="{Binding IsReady}">
-      <Border Classes="ConflictBar" Margin="12,0,12,6" IsVisible="{Binding HasProblem}">
+    <StackPanel Grid.Row="3" IsVisible="{Binding IsReady}">
+      <Border Classes="ConflictBar" Margin="12,0,12,6" IsVisible="{Binding Active.HasProblem, FallbackValue=False}">
         <StackPanel Spacing="8">
-          <SelectableTextBlock TextWrapping="Wrap" Text="{Binding Problem}" />
+          <SelectableTextBlock TextWrapping="Wrap" Text="{Binding Active.Problem, FallbackValue={x:Null}}" />
           <Button Classes="Agent"
                   HorizontalAlignment="Left"
                   Content="Abrir no terminal"
                   Command="{Binding OpenInTerminalCommand}"
-                  IsVisible="{Binding NeedsLogin}" />
+                  IsVisible="{Binding Active.NeedsLogin, FallbackValue=False}" />
         </StackPanel>
       </Border>
-      <TextBlock Classes="ClaudeFootnote" Margin="18,0,0,2" Text="{Binding Activity}" IsVisible="{Binding IsRunning}" />
+      <TextBlock Classes="ClaudeFootnote" Margin="18,0,0,2" Text="{Binding Active.Activity, FallbackValue={x:Null}}" IsVisible="{Binding IsRunning}" />
       <Border Classes="Composer">
         <StackPanel>
           <StackPanel Orientation="Horizontal" Margin="6,4,6,0" IsVisible="{Binding HasContext}">
@@ -263,7 +296,7 @@
                    Classes="ComposerInput"
                    commands:CommandScope.Context="claudeInput"
                    PlaceholderText="Pergunte ou peça uma mudança"
-                   Text="{Binding Input}" />
+                   Text="{Binding Active.Input, FallbackValue={x:Null}}" />
           <DockPanel Margin="6,2,2,2">
             <Button DockPanel.Dock="Right" Classes="Agent Accent ComposerSend" ToolTip.Tip="Enviar (Enter)" Command="{Binding SendCommand}" IsVisible="{Binding !IsRunning}">
               <Path Data="M7,12 L7,2 M2.5,6.5 L7,2 L11.5,6.5" Stroke="{DynamicResource Editor.Background.TitleBar}" StrokeThickness="1.8" StrokeLineCap="Round" StrokeJoin="Round" />
@@ -271,11 +304,11 @@
             <Button DockPanel.Dock="Right" Classes="Agent ComposerSend" ToolTip.Tip="Parar (Esc)" Command="{Binding StopCommand}" IsVisible="{Binding IsRunning}">
               <Border Width="10" Height="10" CornerRadius="2" Background="{DynamicResource Editor.Foreground}" />
             </Button>
-            <CheckBox Classes="ComposerOption" Content="Aprovar edições automaticamente" IsChecked="{Binding AutoApproveEdits}" />
+            <CheckBox Classes="ComposerOption" Content="Aprovar edições automaticamente" IsChecked="{Binding Active.AutoApproveEdits, FallbackValue=False}" />
           </DockPanel>
         </StackPanel>
       </Border>
-      <TextBlock Classes="ClaudeFootnote" Classes.High="{Binding IsUsageHigh}" Margin="18,0,0,8" Text="{Binding UsageText}" IsVisible="{Binding UsageText, Converter={x:Static ObjectConverters.IsNotNull}}" />
+      <TextBlock Classes="ClaudeFootnote" Classes.High="{Binding Active.IsUsageHigh, FallbackValue=False}" Margin="18,0,0,8" Text="{Binding Active.UsageText, FallbackValue={x:Null}}" IsVisible="{Binding Active.UsageText, Converter={x:Static ObjectConverters.IsNotNull}, FallbackValue=False}" />
     </StackPanel>
   </Grid>
 </UserControl>

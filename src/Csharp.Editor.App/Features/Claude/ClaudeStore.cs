@@ -24,6 +24,12 @@ internal sealed record ClaudeSolutionState
     /// <summary>Comando da conta escolhida por último nesta solução (ADR-0017).</summary>
     public string? Account { get; init; }
 
+    /// <summary>Conversas abertas em abas, na ordem. Nulo num estado gravado antes das abas.</summary>
+    public IReadOnlyList<string>? OpenTabs { get; init; }
+
+    /// <summary>Aba que estava à vista.</summary>
+    public string? ActiveTab { get; init; }
+
     /// <summary>Da mais recente para a mais antiga.</summary>
     public IReadOnlyList<SavedConversation> Conversations { get; init; } = [];
 

@@ -68,6 +68,9 @@ internal static class CommandIds
     public const string ClaudeSend = "claude.send";
     public const string ClaudeStop = "claude.stop";
     public const string ClaudeNewSession = "claude.newSession";
+    public const string ClaudeCloseConversation = "claude.closeConversation";
+    public const string ClaudeNextConversation = "claude.nextConversation";
+    public const string ClaudePreviousConversation = "claude.previousConversation";
     public const string ClaudeOpenInTerminal = "claude.openInTerminal";
     public const string ClaudeAcceptEdit = "claude.acceptEdit";
     public const string ClaudeRejectEdit = "claude.rejectEdit";

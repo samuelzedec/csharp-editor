@@ -8,7 +8,8 @@ namespace Csharp.Editor.App.Features.Claude;
 
 /// <summary>
 /// Leva cada edição pedida pelo Claude ao editor, uma por vez, e espera a decisão. Depois de aceita, o
-/// diff continua na aba até o agente gravar, para o texto antigo não piscar no meio. Tudo na UI thread.
+/// diff continua na aba até o agente gravar, para o texto antigo não piscar no meio. Uma fila só para todas
+/// as conversas: cada edição sabe de qual veio. Tudo na UI thread.
 /// </summary>
 internal sealed partial class EditReviewQueue : ObservableObject
 {
@@ -36,7 +37,9 @@ internal sealed partial class EditReviewQueue : ObservableObject
     /// Mostra o diff e espera. Devolve nulo se não der para montar o diff (arquivo binário, trecho que não
     /// está no arquivo): quem chamou pede a aprovação de outro jeito.
     /// </summary>
-    public async Task<AgentPermissionDecision?> ReviewAsync(AgentPermissionRequest request, string filePath, CancellationToken cancellationToken)
+    /// <param name="owner">Conversa que pediu; só ela encerra os diffs dela.</param>
+    /// <param name="source">Nome da conversa, mostrado no editor quando há mais de uma.</param>
+    public async Task<AgentPermissionDecision?> ReviewAsync(AgentPermissionRequest request, string filePath, object? owner, string? source, CancellationToken cancellationToken)
     {
         UpdateWaiting(+1);
         try
@@ -50,7 +53,7 @@ internal sealed partial class EditReviewQueue : ObservableObject
 
         try
         {
-            return await ShowAsync(request, filePath, cancellationToken);
+            return await ShowAsync(request, filePath, owner, source, cancellationToken);
         }
         finally
         {
@@ -58,7 +61,7 @@ internal sealed partial class EditReviewQueue : ObservableObject
         }
     }
 
-    private async Task<AgentPermissionDecision?> ShowAsync(AgentPermissionRequest request, string filePath, CancellationToken cancellationToken)
+    private async Task<AgentPermissionDecision?> ShowAsync(AgentPermissionRequest request, string filePath, object? owner, string? source, CancellationToken cancellationToken)
     {
         var path = Path.GetFullPath(filePath);
         var isNewFile = !await Task.Run(() => File.Exists(path), cancellationToken);
@@ -76,14 +79,14 @@ internal sealed partial class EditReviewQueue : ObservableObject
         if (diff is null)
             return null;
 
-        var review = new EditReview(path, diff, isNewFile) { Waiting = _waiting };
+        var review = new EditReview(path, diff, isNewFile) { Waiting = _waiting, Source = source };
         var previous = editor.ActiveTab;
         var tab = isNewFile ? editor.OpenProvisional(path) : await editor.OpenAsync(path);
         if (tab is null)
             return null;
 
         tab.Review = review;
-        var shown = _shown = new Shown(request.ToolUseId, tab, review, previous);
+        var shown = _shown = new Shown(request.ToolUseId, owner, tab, review, previous);
         Current = review;
         var decision = AgentPermissionDecision.Allowed;
         try
@@ -152,10 +155,10 @@ internal sealed partial class EditReviewQueue : ObservableObject
             Restore(shown);
     }
 
-    /// <summary>O turno acabou: nenhum diff aceito pode ficar preso na tela.</summary>
-    public async Task FinishAllAsync()
+    /// <summary>O turno da conversa acabou: nenhum diff aceito dela pode ficar preso na tela.</summary>
+    public async Task FinishAllAsync(object? owner)
     {
-        foreach (var toolUseId in _applying.Keys.ToList())
+        foreach (var (toolUseId, _) in _applying.Where(pair => pair.Value.Owner == owner).ToList())
             await FinishAsync(toolUseId);
     }
 
@@ -184,7 +187,7 @@ internal sealed partial class EditReviewQueue : ObservableObject
             review.Waiting = _waiting;
     }
 
-    private sealed record Shown(string ToolUseId, EditorDocumentViewModel Tab, EditReview Review, EditorDocumentViewModel? Previous)
+    private sealed record Shown(string ToolUseId, object? Owner, EditorDocumentViewModel Tab, EditReview Review, EditorDocumentViewModel? Previous)
     {
         public TaskCompletionSource<AgentPermissionDecision> Decision { get; } = new();
     }

@@ -52,13 +52,21 @@
             <Button Classes="Agent Accent" Command="{Binding AcceptReview}" Content="Aceitar" ToolTip.Tip="Aceitar (⌘↵ ou Ctrl+Enter)" IsVisible="{Binding ActiveTab.Review.IsPending, FallbackValue=False}" />
             <TextBlock Classes="Muted" Text="Gravando…" VerticalAlignment="Center" IsVisible="{Binding ActiveTab.Review.IsApplying, FallbackValue=False}" />
           </StackPanel>
-          <StackPanel Orientation="Horizontal" Spacing="10" VerticalAlignment="Center">
-            <Ellipse Classes="AgentDot" />
-            <TextBlock Classes="ReviewTitle" Text="{Binding ActiveTab.Review.Title, FallbackValue={x:Null}}" />
-            <TextBlock Classes="DiffCount Added" Text="{Binding ActiveTab.Review.AddedText, FallbackValue={x:Null}}" />
-            <TextBlock Classes="DiffCount Removed" Text="{Binding ActiveTab.Review.RemovedText, FallbackValue={x:Null}}" />
-            <TextBlock Classes="Muted" Text="{Binding ActiveTab.Review.WaitingText, FallbackValue={x:Null}}" />
-          </StackPanel>
+          <DockPanel VerticalAlignment="Center" Margin="0,0,10,0">
+            <StackPanel DockPanel.Dock="Left" Orientation="Horizontal" Spacing="10">
+              <Ellipse Classes="AgentDot" />
+              <TextBlock Classes="ReviewTitle" Text="{Binding ActiveTab.Review.Title, FallbackValue={x:Null}}" />
+              <TextBlock Classes="DiffCount Added" Text="{Binding ActiveTab.Review.AddedText, FallbackValue={x:Null}}" />
+              <TextBlock Classes="DiffCount Removed" Text="{Binding ActiveTab.Review.RemovedText, FallbackValue={x:Null}}" />
+              <TextBlock Classes="Muted" Text="{Binding ActiveTab.Review.WaitingText, FallbackValue={x:Null}}" />
+            </StackPanel>
+            <TextBlock Classes="Muted"
+                       Margin="10,0,0,0"
+                       VerticalAlignment="Center"
+                       TextTrimming="CharacterEllipsis"
+                       Text="{Binding ActiveTab.Review.SourceText, FallbackValue={x:Null}}"
+                       ToolTip.Tip="{Binding ActiveTab.Review.SourceText, FallbackValue={x:Null}}" />
+          </DockPanel>
         </DockPanel>
         <TextBox Name="ReviewComment"
                  Classes="AgentField"

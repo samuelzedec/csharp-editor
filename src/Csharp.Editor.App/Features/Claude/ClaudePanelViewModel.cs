@@ -18,41 +18,18 @@ using Microsoft.Extensions.Logging.Abstractions;
 namespace Csharp.Editor.App.Features.Claude;
 
 /// <summary>
-/// Painel do Claude: a conversa, os pedidos de aprovação e o contexto do editor. Os eventos chegam do
-/// processo em outra thread e entram em lote na UI thread; todo o resto roda nela.
+/// Painel do Claude: as conversas em abas, as contas, o histórico e o contexto do editor (ADR-0017). Cada aba
+/// é uma <see cref="ClaudeConversationViewModel"/>; as edições de todas passam pela mesma fila no editor.
 /// </summary>
 internal sealed partial class ClaudePanelViewModel : ObservableObject
 {
-    private static readonly HashSet<string> ReadOnlyTools = new(StringComparer.Ordinal) { "Read", "Grep", "Glob", "LS", "WebFetch", "WebSearch", "TodoWrite" };
-
-    private readonly IAgentSessionFactory _sessions;
     private readonly IAgentAccounts _accountFinder;
-    private readonly EditorWorkspaceViewModel _editor;
-    private readonly IUiDispatcher _ui;
     private readonly IClaudeStore _store;
-    private readonly TimeProvider _time;
-    private readonly ILogger _logger;
-    private readonly Lock _inboxGate = new();
-    private readonly HashSet<string> _allowedForSession = new(StringComparer.Ordinal);
-    private readonly Dictionary<string, ToolItem> _tools = new(StringComparer.Ordinal);
-    private readonly Queue<(UserMessageItem Item, string Message)> _queue = new();
-    private readonly HashSet<string> _mayChangeFiles = new(StringComparer.Ordinal);
-    private List<AgentEvent> _inbox = [];
     private ClaudeSolutionState _state = ClaudeSolutionState.Empty;
-    private IAgentSession? _session;
-
-    /// <summary>Conta em que a conversa da tela foi feita; o seletor já pode estar em outra.</summary>
-    private string? _conversationAccount;
     private IReadOnlyList<string> _extraCommands = [];
     private Task? _accountsLoaded;
-    private bool _selectingAccount;
     private EditorDocumentViewModel? _observedTab;
     private string? _root;
-    private string? _sessionId;
-    private bool _isStarted;
-    private bool _apiKeyWarned;
-    private bool _isResetting;
-    private int _generation;
 
     public ClaudePanelViewModel(
         IAgentSessionFactory sessions,
@@ -63,12 +40,12 @@ internal sealed partial class ClaudePanelViewModel : ObservableObject
         TimeProvider? time = null,
         ILogger<ClaudePanelViewModel>? logger = null)
     {
-        (_sessions, _accountFinder, _editor, _ui, _store) = (sessions, accounts, editor, ui, store);
-        _time = time ?? TimeProvider.System;
-        _logger = logger ?? NullLogger<ClaudePanelViewModel>.Instance;
+        (Sessions, _accountFinder, Editor, Ui, _store) = (sessions, accounts, editor, ui, store);
+        Time = time ?? TimeProvider.System;
+        Logger = logger ?? NullLogger<ClaudePanelViewModel>.Instance;
         Reviews = new EditReviewQueue(editor);
         Reviews.PropertyChanged += (_, _) => AvailabilityChanged?.Invoke();
-        Items.CollectionChanged += OnItemsChanged;
+        Tabs.CollectionChanged += OnTabsChanged;
         editor.PropertyChanged += (_, e) =>
         {
             if (e.PropertyName == nameof(EditorWorkspaceViewModel.ActiveTab))
@@ -76,20 +53,50 @@ internal sealed partial class ClaudePanelViewModel : ObservableObject
         };
     }
 
-    public ObservableCollection<ConversationItem> Items { get; } = [];
+    internal IAgentSessionFactory Sessions { get; }
+    internal EditorWorkspaceViewModel Editor { get; }
+    internal IUiDispatcher Ui { get; }
+    internal TimeProvider Time { get; }
+    internal ILogger Logger { get; }
+    internal string? Root => _root;
 
-    /// <summary>Contas do Claude encontradas na máquina (ADR-0017).</summary>
+    public EditReviewQueue Reviews { get; }
+
+    /// <summary>Conversas abertas, na ordem das abas. Com a solução aberta, sempre há pelo menos uma.</summary>
+    public ObservableCollection<ClaudeConversationViewModel> Tabs { get; } = [];
+
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(Account), nameof(IsRunning))]
+    public partial ClaudeConversationViewModel? Active { get; private set; }
+
+    partial void OnActiveChanged(ClaudeConversationViewModel? oldValue, ClaudeConversationViewModel? newValue)
+    {
+        if (oldValue is not null)
+        {
+            oldValue.PropertyChanged -= OnActiveConversationChanged;
+            oldValue.IsActive = false;
+        }
+
+        if (newValue is not null)
+        {
+            newValue.IsActive = true;
+            newValue.PropertyChanged += OnActiveConversationChanged;
+        }
+
+        MarkSelectedAccount();
+        AvailabilityChanged?.Invoke();
+    }
+
+    /// <summary>Contas do Claude encontradas na máquina.</summary>
     public ObservableCollection<ClaudeAccountOption> Accounts { get; } = [];
 
-    /// <summary>Conta das próximas mensagens. Trocar numa conversa já começada abre outra conversa.</summary>
-    [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(HasAccountChoice))]
-    public partial ClaudeAccountOption? Account { get; set; }
+    /// <summary>Conta da aba atual.</summary>
+    public ClaudeAccountOption? Account => Active?.Account;
 
     /// <summary>O seletor de conta só aparece quando há mais de uma.</summary>
     public bool HasAccountChoice => Accounts.Count > 1;
 
-    public EditReviewQueue Reviews { get; }
+    public bool IsRunning => Active?.IsRunning == true;
 
     /// <summary>Algo que muda a disponibilidade dos comandos mudou.</summary>
     public event Action? AvailabilityChanged;
@@ -121,44 +128,6 @@ internal sealed partial class ClaudePanelViewModel : ObservableObject
     public string? Folder => _root;
 
     [ObservableProperty]
-    public partial string Input { get; set; } = string.Empty;
-
-    [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(IsConversationEmpty))]
-    public partial bool IsRunning { get; private set; }
-
-    /// <summary>O que o Claude está fazendo agora ("Pensando", "Esperando sua revisão").</summary>
-    [ObservableProperty]
-    public partial string? Activity { get; private set; }
-
-    public bool IsConversationEmpty => Items.Count == 0;
-
-    [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(HasProblem))]
-    public partial string? Problem { get; private set; }
-
-    public bool HasProblem => Problem is not null;
-
-    /// <summary>O Claude Code não está conectado a uma conta: o aviso oferece abri-lo no terminal para entrar.</summary>
-    [ObservableProperty]
-    public partial bool NeedsLogin { get; private set; }
-
-    partial void OnProblemChanged(string? value) => NeedsLogin = false;
-
-    [ObservableProperty]
-    public partial string? Model { get; private set; }
-
-    [ObservableProperty]
-    public partial string? UsageText { get; private set; }
-
-    [ObservableProperty]
-    public partial bool IsUsageHigh { get; private set; }
-
-    /// <summary>Grava as edições sem mostrar o diff antes. Só para esta conversa, e só dentro da solução.</summary>
-    [ObservableProperty]
-    public partial bool AutoApproveEdits { get; set; }
-
-    [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(HasContext))]
     public partial string? FileContext { get; private set; }
 
@@ -172,9 +141,7 @@ internal sealed partial class ClaudePanelViewModel : ObservableObject
 
     public bool HasHistory => History.Count > 0;
 
-    partial void OnIsRunningChanged(bool value) => AvailabilityChanged?.Invoke();
-
-    /// <summary>Carrega o que foi guardado da solução e mostra a última conversa. Não inicia processo nenhum.</summary>
+    /// <summary>Carrega o que foi guardado da solução e reabre as abas. Não inicia processo nenhum.</summary>
     public async Task OpenSolutionAsync(string root, string name)
     {
         await CloseSolutionAsync();
@@ -188,14 +155,37 @@ internal sealed partial class ClaudePanelViewModel : ObservableObject
         if (_root != root)
             return;
 
-        SelectAccountQuietly(_state.Account);
         SolutionName = name;
         OnPropertyChanged(nameof(Folder));
         HistoryChanged();
-        if (_state.Conversations is [var last, ..])
-            Show(last);
-
+        RestoreTabs();
         AvailabilityChanged?.Invoke();
+    }
+
+    /// <summary>
+    /// As abas da última vez, na mesma ordem. Um estado gravado antes das abas só tem o histórico: a mais
+    /// recente volta, como antes.
+    /// </summary>
+    private void RestoreTabs()
+    {
+        var saved = _state.OpenTabs is { } open
+            ? [.. open.Select(id => _state.Conversations.FirstOrDefault(conversation => conversation.SessionId == id)).OfType<SavedConversation>()]
+            : _state.Conversations.Take(1).ToList();
+
+        foreach (var conversation in saved)
+            Tabs.Add(Restore(conversation));
+
+        if (Tabs.Count == 0)
+            Tabs.Add(new ClaudeConversationViewModel(this, DefaultAccount()));
+
+        Active = Tabs.FirstOrDefault(tab => tab.SessionId is not null && tab.SessionId == _state.ActiveTab) ?? Tabs[^1];
+    }
+
+    private ClaudeConversationViewModel Restore(SavedConversation conversation)
+    {
+        var tab = new ClaudeConversationViewModel(this, AccountFor(conversation.Account) ?? DefaultAccount());
+        tab.Show(conversation);
+        return tab;
     }
 
     public async Task CloseSolutionAsync()
@@ -203,11 +193,16 @@ internal sealed partial class ClaudePanelViewModel : ObservableObject
         if (_root is null)
             return;
 
-        await SaveAsync();
+        await SaveAllAsync();
         _root = null;
         SolutionName = null;
         IsTrusted = false;
-        await ResetAsync();
+        var tabs = Tabs.ToList();
+        Active = null;
+        Tabs.Clear();
+        foreach (var tab in tabs)
+            await tab.CloseAsync();
+
         _state = ClaudeSolutionState.Empty;
         HistoryChanged();
     }
@@ -237,7 +232,9 @@ internal sealed partial class ClaudePanelViewModel : ObservableObject
     [RelayCommand]
     private void Suggest(string text)
     {
-        Input = text;
+        if (Active is { } tab)
+            tab.Input = text;
+
         RequestFocus();
     }
 
@@ -252,7 +249,7 @@ internal sealed partial class ClaudePanelViewModel : ObservableObject
         }
 
         if (_root is { } root && FileLink.Parse(url, root) is { } link)
-            await _editor.OpenAsync(link.Path, link.Position);
+            await Editor.OpenAsync(link.Path, link.Position);
     }
 
     public Action<Uri>? OpenBrowser { get; set; }
@@ -261,28 +258,20 @@ internal sealed partial class ClaudePanelViewModel : ObservableObject
     private async Task OpenToolFileAsync(ToolItem item)
     {
         if (item.FilePath is { } path)
-            await _editor.OpenAsync(path);
+            await Editor.OpenAsync(path);
     }
 
-    /// <summary>Envia o que está na caixa. Durante uma resposta, a mensagem espera a vez.</summary>
-    public async Task SendAsync()
-    {
-        var text = Input.Trim();
-        if (text.Length == 0 || !IsReady || _isResetting)
-            return;
+    public Task SendAsync() => Active?.SendAsync() ?? Task.CompletedTask;
 
-        Input = string.Empty;
-        var (message, labels) = ComposeMessage(text);
-        await SubmitAsync(text, message, labels);
-    }
+    public Task StopAsync() => Active?.StopAsync() ?? Task.CompletedTask;
 
     /// <summary>
-    /// Pede a correção de um problema do código, sem mexer no que está na caixa. Se a pasta ainda não é
-    /// confiável, o pedido espera na caixa pela decisão do usuário.
+    /// Pede a correção de um problema do código na aba atual, sem mexer no que está na caixa. Se a pasta
+    /// ainda não é confiável, o pedido espera na caixa pela decisão do usuário.
     /// </summary>
     public async Task FixAsync(EditorDiagnostic problem)
     {
-        if (_root is not { } root || _isResetting)
+        if (_root is not { } root || Active is not { } tab)
             return;
 
         var path = problem.Uri.ToFilePath() is { IsSuccess: true } file ? ToolCaption.Relative(file.Value, root) : problem.Uri.Value;
@@ -291,93 +280,15 @@ internal sealed partial class ClaudePanelViewModel : ObservableObject
         var text = $"Corrija o {kind}{code} em {path}:{problem.Range.Start.Line + 1}: {problem.Message}";
         if (!IsReady)
         {
-            ReturnToInput([text]);
+            tab.ReturnToInput([text]);
             return;
         }
 
-        await SubmitAsync(text, text, []);
+        await tab.AskAsync(text);
     }
 
-    private async Task SubmitAsync(string text, string message, IReadOnlyList<string> labels)
-    {
-        var item = new UserMessageItem(text, labels) { IsQueued = IsRunning };
-        Items.Add(item);
-        if (IsRunning)
-        {
-            _queue.Enqueue((item, message));
-            return;
-        }
-
-        await DeliverAsync(item, message);
-    }
-
-    private async Task DeliverAsync(UserMessageItem item, string message)
-    {
-        var generation = _generation;
-        IsRunning = true;
-        item.IsQueued = false;
-        Problem = null;
-        Activity = "Iniciando";
-        var saved = await _editor.SaveAllAsync();
-        if (generation != _generation)
-            return;
-
-        if (!saved)
-        {
-            Fail(_editor.Notice ?? "Não foi possível salvar os arquivos abertos.", item);
-            return;
-        }
-
-        if (!_isStarted)
-        {
-            var started = await Session().StartAsync(_root!, _sessionId, CancellationToken.None);
-            if (generation != _generation)
-                return;
-
-            if (started.IsFailure)
-            {
-                Fail(started.Error.Message, item);
-                NeedsLogin = started.Error.Code == Csharp.Editor.Protocol.Agent.ClaudeCodes.NotLoggedIn;
-                return;
-            }
-
-            _isStarted = true;
-        }
-
-        var sent = await Session().SendAsync(message, CancellationToken.None);
-        if (generation != _generation)
-            return;
-
-        if (sent.IsFailure)
-            Fail(sent.Error.Message, item);
-        else
-            Activity = "Pensando";
-    }
-
-    /// <summary>A mensagem não saiu: volta para a caixa, com o motivo à vista.</summary>
-    private void Fail(string reason, UserMessageItem item)
-    {
-        LogFailed(_logger, reason);
-        Problem = reason;
-        Items.Remove(item);
-        ReturnToInput([item.Text, .. TakeQueue()]);
-        FinishTurn();
-    }
-
-    private IReadOnlyList<string> TakeQueue()
-    {
-        var texts = _queue.Select(queued => queued.Item.Text).ToList();
-        foreach (var (item, _) in _queue)
-            Items.Remove(item);
-
-        _queue.Clear();
-        return texts;
-    }
-
-    private void ReturnToInput(IEnumerable<string> texts) =>
-        Input = string.Join("\n\n", texts.Append(Input).Where(text => text.Length > 0));
-
-    private (string Message, IReadOnlyList<string> Labels) ComposeMessage(string text)
+    /// <summary>Mensagem com o contexto do editor que o usuário deixou nas etiquetas.</summary>
+    internal (string Message, IReadOnlyList<string> Labels) ComposeMessage(string text)
     {
         if (!HasContext || _observedTab is not { } tab)
             return (text, []);
@@ -402,17 +313,103 @@ internal sealed partial class ClaudePanelViewModel : ObservableObject
         return (context.Append("</contexto_da_ide>").ToString(), labels);
     }
 
-    /// <summary>Ao sair da IDE: guarda a conversa e encerra o processo.</summary>
+    /// <summary>Nome da conversa na faixa de revisão do editor; só quando há mais de uma aba.</summary>
+    internal string? SourceOf(ClaudeConversationViewModel tab) => Tabs.Count > 1 ? tab.Title : null;
+
+    /// <summary>Ao sair da IDE: guarda as conversas e encerra os processos.</summary>
     public async Task ShutdownAsync()
     {
-        await SaveAsync();
-        await DropSessionAsync();
+        await SaveAllAsync();
+        foreach (var tab in Tabs.ToList())
+            await tab.CloseAsync();
     }
 
-    public Task StopAsync()
+    /// <summary>Abre uma aba nova. Se a atual ainda está vazia, ela mesma serve.</summary>
+    public Task NewSessionAsync()
     {
-        Activity = "Parando";
-        return _session?.InterruptAsync(CancellationToken.None) ?? Task.CompletedTask;
+        if (_root is not null && Active is not { HasStarted: false })
+            Open(new ClaudeConversationViewModel(this, DefaultAccount()));
+
+        RequestFocus();
+        return PersistAsync();
+    }
+
+    [RelayCommand]
+    private void SelectTab(ClaudeConversationViewModel tab)
+    {
+        if (!Tabs.Contains(tab))
+            return;
+
+        Active = tab;
+        RequestFocus();
+        _ = PersistAsync();
+    }
+
+    public void SelectNextTab() => SelectRelative(+1);
+
+    public void SelectPreviousTab() => SelectRelative(-1);
+
+    private void SelectRelative(int step)
+    {
+        if (Active is not { } active || Tabs.Count < 2)
+            return;
+
+        SelectTab(Tabs[(Tabs.IndexOf(active) + step + Tabs.Count) % Tabs.Count]);
+    }
+
+    public Task CloseActiveTabAsync() => Active is { } tab ? CloseTabAsync(tab) : Task.CompletedTask;
+
+    /// <summary>
+    /// Fecha a aba: a conversa fica no histórico e o processo dela é encerrado. A última aba dá lugar a uma
+    /// vazia.
+    /// </summary>
+    [RelayCommand]
+    private async Task CloseTabAsync(ClaudeConversationViewModel tab)
+    {
+        var index = Tabs.IndexOf(tab);
+        if (index < 0)
+            return;
+
+        await SaveAsync(tab);
+        Tabs.RemoveAt(index);
+        if (Tabs.Count == 0)
+            Tabs.Add(new ClaudeConversationViewModel(this, DefaultAccount()));
+
+        if (Active == tab)
+            Active = Tabs[Math.Min(index, Tabs.Count - 1)];
+
+        await tab.CloseAsync();
+        await PersistAsync();
+    }
+
+    /// <summary>Uma conversa do histórico: se já está numa aba, vai para ela; senão abre numa aba nova.</summary>
+    [RelayCommand]
+    private Task ResumeAsync(SavedConversation conversation)
+    {
+        if (Tabs.FirstOrDefault(tab => tab.SessionId == conversation.SessionId) is { } open)
+        {
+            SelectTab(open);
+            return Task.CompletedTask;
+        }
+
+        Open(Restore(conversation));
+        RequestFocus();
+        return PersistAsync();
+    }
+
+    /// <summary>Põe a aba ao lado da atual e a mostra. Uma aba atual vazia e parada é substituída.</summary>
+    private void Open(ClaudeConversationViewModel tab)
+    {
+        if (Active is { HasStarted: false } empty && empty.Input.Length == 0)
+        {
+            Tabs[Tabs.IndexOf(empty)] = tab;
+            Active = tab;
+            _ = empty.CloseAsync();
+            return;
+        }
+
+        Tabs.Insert(Active is { } active ? Tabs.IndexOf(active) + 1 : Tabs.Count, tab);
+        Active = tab;
     }
 
     /// <summary>Configurações do usuário: comandos de outras contas, além das encontradas sozinhas.</summary>
@@ -421,14 +418,10 @@ internal sealed partial class ClaudePanelViewModel : ObservableObject
         if (extraCommands.SequenceEqual(_extraCommands))
             return;
 
-        _extraCommands = extraCommands;
+        _extraCommands = [.. extraCommands];
         _accountsLoaded = null;
         if (_root is not null)
-        {
-            var chosen = Account?.Command;
             await LoadAccountsAsync();
-            SelectAccountQuietly(chosen);
-        }
     }
 
     /// <summary>Procura as contas uma vez (o <c>auth status</c> de cada uma leva um instante) e reaproveita depois.</summary>
@@ -447,183 +440,91 @@ internal sealed partial class ClaudePanelViewModel : ObservableObject
         }
         catch (Exception exception) when (exception is not OperationCanceledException)
         {
-            LogAccountsFailed(_logger, exception);
+            LogAccountsFailed(Logger, exception);
             found = [];
         }
 
-        _selectingAccount = true;
-        try
-        {
-            Accounts.Clear();
-            foreach (var account in found)
-                Accounts.Add(new ClaudeAccountOption(account));
-        }
-        finally
-        {
-            _selectingAccount = false;
-        }
+        Accounts.Clear();
+        foreach (var account in found)
+            Accounts.Add(new ClaudeAccountOption(account));
 
         OnPropertyChanged(nameof(HasAccountChoice));
+        MarkSelectedAccount();
     }
 
-    /// <summary>Escolhe a conta sem abrir conversa nova: a guardada, senão a primeira conectada.</summary>
-    private void SelectAccountQuietly(string? command)
-    {
-        _selectingAccount = true;
-        try
-        {
-            Account = Accounts.FirstOrDefault(account => account.Command == command)
-                ?? Accounts.FirstOrDefault(account => account.IsLoggedIn)
-                ?? Accounts.FirstOrDefault();
-        }
-        finally
-        {
-            _selectingAccount = false;
-        }
-    }
+    /// <summary>Conta das abas novas: a última escolhida na solução, senão a primeira conectada.</summary>
+    private ClaudeAccountOption? DefaultAccount() =>
+        AccountFor(_state.Account)
+        ?? Accounts.FirstOrDefault(account => account.IsLoggedIn)
+        ?? Accounts.FirstOrDefault();
 
-    [RelayCommand]
-    private void SelectAccount(ClaudeAccountOption account) => Account = account;
-
-    partial void OnAccountChanged(ClaudeAccountOption? oldValue, ClaudeAccountOption? newValue)
-    {
-        oldValue?.IsSelected = false;
-        newValue?.IsSelected = true;
-        if (_selectingAccount || newValue is null || oldValue?.Command == newValue.Command)
-            return;
-
-        _ = SwitchAccountAsync(newValue);
-    }
-
-    /// <summary>A conversa é da conta: com mensagens, ela vai para o histórico e a próxima começa na conta nova.</summary>
-    private async Task SwitchAccountAsync(ClaudeAccountOption account)
-    {
-        if (Items.Count > 0 || IsRunning)
-        {
-            await SaveAsync();
-            await ResetAsync();
-        }
-
-        await DropSessionAsync();
-        if (_root is { } root)
-        {
-            _state = _state with { Account = account.Command };
-            await _store.SaveAsync(root, _state, CancellationToken.None);
-        }
-
-        RequestFocus();
-    }
-
-    /// <summary>A sessão nasce na primeira mensagem, com a conta escolhida naquele momento.</summary>
-    private IAgentSession Session()
-    {
-        if (_session is { } current)
-            return current;
-
-        _conversationAccount = Account?.Command;
-        var session = _sessions.Create(new AgentSessionOptions(_conversationAccount), DecideAsync);
-        session.EventReceived += Receive;
-        _session = session;
-        return session;
-    }
-
-    private async Task DropSessionAsync()
-    {
-        if (_session is not { } session)
-            return;
-
-        _session = null;
-        _isStarted = false;
-        session.EventReceived -= Receive;
-        await session.DisposeAsync();
-    }
-
-    public async Task NewSessionAsync()
-    {
-        await SaveAsync();
-        await ResetAsync();
-        RequestFocus();
-    }
-
-    [RelayCommand]
-    private async Task ResumeAsync(SavedConversation conversation)
-    {
-        if (conversation.SessionId == _sessionId)
-            return;
-
-        await SaveAsync();
-        await ResetAsync();
-        if (conversation.Account is { } command && command != Account?.Command && Accounts.Any(account => account.Command == command))
-        {
-            await DropSessionAsync();
-            SelectAccountQuietly(command);
-        }
-
-        Show(conversation);
-        RequestFocus();
-    }
+    private ClaudeAccountOption? AccountFor(string? command) =>
+        command is null ? null : Accounts.FirstOrDefault(account => account.Command == command);
 
     /// <summary>
-    /// Limpa a conversa e encerra o processo dela. Até ele parar, nada entra nem sai: um evento atrasado
-    /// apareceria na conversa seguinte.
+    /// Escolha no seletor. A aba vazia passa a usar a conta; numa conversa já começada, a conta nova abre
+    /// em outra aba, e a conversa continua na dela.
     /// </summary>
-    private async Task ResetAsync()
+    [RelayCommand]
+    private async Task SelectAccountAsync(ClaudeAccountOption account)
     {
-        _generation++;
-        _isResetting = true;
-        try
-        {
-            CancelDecisions();
-            _isStarted = false;
-            _queue.Clear();
-            _tools.Clear();
-            _mayChangeFiles.Clear();
-            _allowedForSession.Clear();
-            Items.Clear();
-            AutoApproveEdits = false;
-            _apiKeyWarned = false;
-            _sessionId = null;
-            _conversationAccount = null;
-            Problem = null;
-            Activity = null;
-            IsRunning = false;
-            if (_session is { } session)
-                await session.StopAsync(CancellationToken.None);
-
-            await Reviews.FinishAllAsync();
-        }
-        finally
-        {
-            _isResetting = false;
-        }
-    }
-
-    /// <summary>Remonta na tela uma conversa guardada; o Claude Code só a retoma no próximo envio.</summary>
-    private void Show(SavedConversation conversation)
-    {
-        _sessionId = conversation.SessionId;
-        _conversationAccount = conversation.Account;
-        foreach (var entry in conversation.Entries)
-        {
-            Items.Add(entry.Kind switch
-            {
-                SavedEntryKind.User => new UserMessageItem(entry.Text, entry.Detail is { } label ? [label] : []),
-                SavedEntryKind.Assistant => new AssistantMessageItem { Text = entry.Text, IsCompleted = true },
-                SavedEntryKind.Tool => new ToolItem(string.Empty, entry.Text, entry.Detail, null, isNested: false) { State = entry.ToolState },
-                _ => new NoticeItem(entry.Text, entry.IsError),
-            });
-        }
-    }
-
-    /// <summary>Guarda a conversa atual, se já houver uma.</summary>
-    private async Task SaveAsync()
-    {
-        if (_root is not { } root || _sessionId is not { } sessionId || Items.OfType<UserMessageItem>().FirstOrDefault() is not { } first)
+        if (_root is null || Active is not { } tab || tab.Account?.Command == account.Command)
             return;
 
-        var title = first.Text.ReplaceLineEndings(" ");
-        var entries = Items.Select(ToEntry).OfType<SavedEntry>().ToList();
-        _state = _state.With(new SavedConversation(sessionId, title.Length > 80 ? string.Concat(title.AsSpan(0, 80), "…") : title, _time.GetUtcNow(), entries, _conversationAccount ?? Account?.Command));
+        _state = _state with { Account = account.Command };
+        if (tab.HasStarted)
+            Open(new ClaudeConversationViewModel(this, account));
+        else
+            await tab.UseAccountAsync(account);
+
+        OnPropertyChanged(nameof(Account));
+        MarkSelectedAccount();
+        RequestFocus();
+        await PersistAsync();
+    }
+
+    private void MarkSelectedAccount()
+    {
+        foreach (var option in Accounts)
+            option.IsSelected = option.Command == Active?.Account?.Command;
+    }
+
+    /// <summary>Guarda a conversa da aba, se já houver uma, e as abas abertas.</summary>
+    internal async Task SaveAsync(ClaudeConversationViewModel tab)
+    {
+        if (_root is null)
+            return;
+
+        if (tab.ToSaved(Time.GetUtcNow()) is { } saved)
+            _state = _state.With(saved);
+
+        await PersistAsync();
+    }
+
+    private async Task SaveAllAsync()
+    {
+        if (_root is null)
+            return;
+
+        foreach (var tab in Tabs)
+        {
+            if (tab.ToSaved(Time.GetUtcNow()) is { } saved)
+                _state = _state.With(saved);
+        }
+
+        await PersistAsync();
+    }
+
+    private async Task PersistAsync()
+    {
+        if (_root is not { } root)
+            return;
+
+        _state = _state with
+        {
+            OpenTabs = [.. Tabs.Select(tab => tab.SessionId).OfType<string>()],
+            ActiveTab = Active?.SessionId,
+        };
         HistoryChanged();
         await _store.SaveAsync(root, _state, CancellationToken.None);
     }
@@ -634,290 +535,29 @@ internal sealed partial class ClaudePanelViewModel : ObservableObject
         OnPropertyChanged(nameof(HasHistory));
     }
 
-    private static SavedEntry? ToEntry(ConversationItem item) => item switch
+    /// <summary>Uma aba mudou de estado: só a atual mexe nos comandos.</summary>
+    internal void ConversationChanged(ClaudeConversationViewModel tab)
     {
-        UserMessageItem user => new SavedEntry(SavedEntryKind.User, user.Text, user.Context.FirstOrDefault()),
-        AssistantMessageItem { Text.Length: > 0 } assistant => new SavedEntry(SavedEntryKind.Assistant, assistant.Text),
-        ToolItem tool => new SavedEntry(SavedEntryKind.Tool, tool.Verb, tool.Target) { ToolState = tool.State },
-        NoticeItem notice => new SavedEntry(SavedEntryKind.Notice, notice.Text, IsError: notice.IsError),
-        _ => null,
-    };
-
-    /// <summary>
-    /// Pedido de aprovação do Claude Code, em thread de background. Edição vai para o editor; o resto vira
-    /// cartão na conversa. Cancelado quando ele para de esperar.
-    /// </summary>
-    public Task<AgentPermissionDecision> DecideAsync(AgentPermissionRequest request, CancellationToken cancellationToken)
-    {
-        var completion = new TaskCompletionSource<AgentPermissionDecision>(TaskCreationOptions.RunContinuationsAsynchronously);
-        _ui.Post(async () =>
-        {
-            try
-            {
-                var decision = await DecideOnUiAsync(request, cancellationToken);
-                if (decision is AgentPermissionDecision.Deny && _tools.TryGetValue(request.ToolUseId, out var refused))
-                    refused.IsRefused = true;
-
-                completion.SetResult(decision);
-            }
-            catch (OperationCanceledException)
-            {
-                completion.SetCanceled(cancellationToken);
-            }
-            catch (Exception exception)
-            {
-                completion.SetException(exception);
-            }
-        });
-        return completion.Task;
+        if (tab == Active)
+            AvailabilityChanged?.Invoke();
     }
 
-    private async Task<AgentPermissionDecision> DecideOnUiAsync(AgentPermissionRequest request, CancellationToken cancellationToken)
+    private void OnActiveConversationChanged(object? sender, PropertyChangedEventArgs e)
     {
-        var filePath = request switch
-        {
-            AgentEditRequest edit => edit.FilePath,
-            AgentWriteRequest write => write.FilePath,
-            _ => null,
-        };
-
-        if (filePath is not null)
-        {
-            if (AutoApproveEdits && CanAutoApprove(filePath))
-                return AgentPermissionDecision.Allowed;
-
-            Activity = "Esperando sua revisão";
-            if (await Reviews.ReviewAsync(request, filePath, cancellationToken) is { } reviewed)
-                return reviewed;
-        }
-
-        return request switch
-        {
-            AgentQuestionRequest questions => await AskAsync(new QuestionsItem(questions.Questions), cancellationToken),
-            AgentPlanRequest plan => await AskAsync(new PlanApprovalItem(plan.Plan), cancellationToken),
-            AgentCommandRequest command => await ApproveActionAsync("Executar este comando?", command.Description, command.Command, request, cancellationToken),
-            AgentToolRequest tool => await ApproveActionAsync($"Permitir {tool.ToolName}?", null, tool.Input, request, cancellationToken),
-            AgentEditRequest edit => await ApproveActionAsync($"Editar {ToolCaption.Relative(edit.FilePath, _root)}?", "Não foi possível mostrar o diff no editor.", $"{edit.OldText}\n→\n{edit.NewText}", request, cancellationToken),
-            AgentWriteRequest write => await ApproveActionAsync($"Gravar {ToolCaption.Relative(write.FilePath, _root)}?", "Não foi possível mostrar o diff no editor.", write.Content, request, cancellationToken),
-            _ => new AgentPermissionDecision.Deny("Pedido desconhecido pela IDE."),
-        };
+        if (e.PropertyName == nameof(ClaudeConversationViewModel.IsRunning))
+            OnPropertyChanged(nameof(IsRunning));
+        else if (e.PropertyName == nameof(ClaudeConversationViewModel.Account))
+            OnPropertyChanged(nameof(Account));
     }
 
-    private async Task<AgentPermissionDecision> ApproveActionAsync(string title, string? description, string content, AgentPermissionRequest request, CancellationToken cancellationToken)
-    {
-        var key = $"{request.ToolName}\n{content}";
-        if (_allowedForSession.Contains(key))
-            return AgentPermissionDecision.Allowed;
-
-        return await AskAsync(new ActionApprovalItem(title, description, content, () => _allowedForSession.Add(key)), cancellationToken);
-    }
-
-    private async Task<AgentPermissionDecision> AskAsync(DecisionItem item, CancellationToken cancellationToken)
-    {
-        InsertBeforeQueued(item);
-        Activity = "Esperando você";
-        await using var registration = cancellationToken.Register(() => _ui.Post(item.Cancel));
-        try
-        {
-            return await item.Decision;
-        }
-        finally
-        {
-            if (IsRunning)
-                Activity = "Pensando";
-        }
-    }
-
-    /// <summary>
-    /// Só arquivo comum da solução. Em <c>.claude</c>, <c>.git</c>, <c>.mcp.json</c> e afins, uma edição pode
-    /// virar comando executado sem perguntar: esses sempre passam pela revisão.
-    /// </summary>
-    private bool CanAutoApprove(string path)
-    {
-        if (_root is not { } root)
-            return false;
-
-        var relative = Path.GetRelativePath(root, Path.GetFullPath(path));
-        return !Path.IsPathRooted(relative) && !relative.Split(Path.DirectorySeparatorChar).Any(part => part.StartsWith('.'));
-    }
-
-    /// <summary>Na thread de leitura: acumula e agenda uma única passada na UI thread.</summary>
-    private void Receive(AgentEvent received)
-    {
-        lock (_inboxGate)
-        {
-            _inbox.Add(received);
-            if (_inbox.Count > 1)
-                return;
-        }
-
-        _ui.Post(Drain);
-    }
-
-    private void Drain()
-    {
-        List<AgentEvent> received;
-        lock (_inboxGate)
-            (received, _inbox) = (_inbox, []);
-
-        if (_isResetting)
-            return;
-
-        foreach (var item in received)
-            Apply(item);
-    }
-
-    private void Apply(AgentEvent received)
-    {
-        switch (received)
-        {
-            case AgentSessionStarted started:
-                _sessionId = started.SessionId;
-                Model = ModelName(started.Model);
-                if (started.UsesApiKey && !_apiKeyWarned)
-                {
-                    _apiKeyWarned = true;
-                    Items.Add(new NoticeItem("Esta conversa usa uma chave de API (ANTHROPIC_API_KEY), cobrada por uso, e não a sua assinatura.", isError: true));
-                }
-
-                break;
-            case AgentThinking:
-                Activity = "Pensando";
-                break;
-            case AgentTextDelta delta:
-                CurrentText().Text += delta.Text;
-                Activity = "Escrevendo";
-                break;
-            case AgentTextCompleted completed:
-                var text = CurrentText();
-                (text.Text, text.IsCompleted) = (completed.Text, true);
-                break;
-            case AgentToolStarted started:
-                AddTool(started.Call);
-                break;
-            case AgentToolFinished finished:
-                _ = FinishToolAsync(finished);
-                break;
-            case AgentUsageChanged usage:
-                ShowUsage(usage.Usage);
-                break;
-            case AgentTurnFinished finished:
-                EndTurn(finished);
-                break;
-            case AgentProcessExited exited:
-                ShowExit(exited.Detail);
-                ReturnToInput(TakeQueue());
-                FinishTurn();
-                break;
-        }
-    }
-
-    private void ShowExit(string? detail)
-    {
-        if (detail?.Contains("No conversation found", StringComparison.OrdinalIgnoreCase) == true)
-        {
-            (_sessionId, _isStarted) = (null, false);
-            Problem = "O Claude Code não tem mais esta conversa. A próxima mensagem começa outra, sem o histórico acima.";
-            return;
-        }
-
-        Problem = string.IsNullOrWhiteSpace(detail)
-            ? "O Claude Code parou. Envie outra mensagem para retomar a conversa."
-            : $"O Claude Code parou: {detail}";
-    }
-
-    private AssistantMessageItem CurrentText()
-    {
-        if (Items.ElementAtOrDefault(Items.Count - _queue.Count - 1) is AssistantMessageItem { IsCompleted: false } current)
-            return current;
-
-        var item = new AssistantMessageItem();
-        InsertBeforeQueued(item);
-        return item;
-    }
-
-    /// <summary>Mensagens na fila ficam sempre no fim, depois da resposta que ainda está chegando.</summary>
-    private void InsertBeforeQueued(ConversationItem item) => Items.Insert(Items.Count - _queue.Count, item);
-
-    private void AddTool(AgentToolCall call)
-    {
-        if (call.Name == ToolCaption.ToolSearch || _tools.ContainsKey(call.Id))
-            return;
-
-        var item = new ToolItem(call.Id, ToolCaption.VerbFor(call.Name), ToolCaption.TargetFor(call, _root), call.FilePath, call.ParentId is not null);
-        _tools[call.Id] = item;
-        InsertBeforeQueued(item);
-        Activity = "Trabalhando";
-        if (!ReadOnlyTools.Contains(call.Name) && !ToolCaption.IsIdeTool(call.Name))
-            _mayChangeFiles.Add(call.Id);
-    }
-
-    private async Task FinishToolAsync(AgentToolFinished finished)
-    {
-        if (_tools.TryGetValue(finished.ToolUseId, out var item))
-            item.Finish(finished.IsError, finished.Output);
-
-        await Reviews.FinishAsync(finished.ToolUseId);
-        if (_mayChangeFiles.Remove(finished.ToolUseId))
-            await _editor.ReconcileWithDiskAsync();
-    }
-
-    private void ShowUsage(AgentUsage usage)
-    {
-        IsUsageHigh = usage.IsBlocked || usage.Utilization >= 0.8;
-        var reset = usage.ResetsAt is { } at ? $", renova às {TimeZoneInfo.ConvertTime(at, _time.LocalTimeZone):HH:mm}" : string.Empty;
-        if (usage.IsBlocked)
-        {
-            UsageText = "Limite atingido";
-            Problem = $"O limite do seu plano foi atingido{reset}.";
-        }
-        else if (usage.Utilization is { } utilization)
-        {
-            UsageText = $"{utilization:P0} do limite{reset}";
-        }
-    }
-
-    private void EndTurn(AgentTurnFinished finished)
-    {
-        if (finished.Outcome == AgentTurnOutcome.Interrupted)
-            InsertBeforeQueued(new NoticeItem("Interrompido por você.", isError: false));
-        else if (finished.Outcome == AgentTurnOutcome.Failed)
-            Problem ??= finished.Message ?? "O Claude não conseguiu terminar.";
-
-        FinishTurn();
-        if (_queue.TryDequeue(out var next))
-            _ = DeliverAsync(next.Item, next.Message);
-    }
-
-    private void FinishTurn()
-    {
-        CancelDecisions();
-        foreach (var tool in _tools.Values.Where(tool => tool.IsRunning))
-            tool.Finish(isError: true, null);
-
-        if (Items.OfType<AssistantMessageItem>().LastOrDefault() is { } text)
-            text.IsCompleted = true;
-
-        _tools.Clear();
-        _mayChangeFiles.Clear();
-        IsRunning = false;
-        Activity = null;
-        _ = Reviews.FinishAllAsync();
-        _ = SaveAsync();
-    }
-
-    private void CancelDecisions()
-    {
-        foreach (var item in Items.OfType<DecisionItem>())
-            item.Cancel();
-    }
+    private void OnTabsChanged(object? sender, NotifyCollectionChangedEventArgs e) => AvailabilityChanged?.Invoke();
 
     private void ObserveActiveTab()
     {
         if (_observedTab is not null)
             _observedTab.PropertyChanged -= OnTabChanged;
 
-        _observedTab = _editor.ActiveTab;
+        _observedTab = Editor.ActiveTab;
         if (_observedTab is not null)
             _observedTab.PropertyChanged += OnTabChanged;
 
@@ -936,22 +576,6 @@ internal sealed partial class ClaudePanelViewModel : ObservableObject
             ? range.Start.Line == range.End.Line ? $"{tab.Title}:{range.Start.Line + 1}" : $"{tab.Title}:{range.Start.Line + 1}-{range.End.Line + 1}"
             : null;
 
-    private void OnItemsChanged(object? sender, NotifyCollectionChangedEventArgs e) => OnPropertyChanged(nameof(IsConversationEmpty));
-
-    /// <summary><c>claude-opus-5-5-20260801</c> → <c>Opus 5.5</c>.</summary>
-    internal static string? ModelName(string? id)
-    {
-        if (id is null || !id.StartsWith("claude-", StringComparison.Ordinal))
-            return id;
-
-        var parts = id["claude-".Length..].Split('[')[0].Split('-');
-        var version = string.Join('.', parts.Skip(1).TakeWhile(part => part.Length <= 2));
-        return $"{char.ToUpperInvariant(parts[0][0])}{parts[0][1..]} {version}".TrimEnd();
-    }
-
     [LoggerMessage(Level = LogLevel.Warning, Message = "Não foi possível procurar as contas do Claude")]
     private static partial void LogAccountsFailed(ILogger logger, Exception exception);
-
-    [LoggerMessage(Level = LogLevel.Warning, Message = "Mensagem ao Claude não enviada: {Reason}")]
-    private static partial void LogFailed(ILogger logger, string reason);
 }

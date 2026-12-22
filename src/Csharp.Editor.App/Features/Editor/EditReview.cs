@@ -29,6 +29,11 @@ internal sealed partial class EditReview : ObservableObject
 
     public string Title => IsNewFile ? "O Claude quer criar este arquivo" : "O Claude quer editar este arquivo";
 
+    /// <summary>Conversa que pediu a edição, quando há mais de uma aberta.</summary>
+    public string? Source { get; init; }
+
+    public string? SourceText => Source is { } source ? $"na conversa “{source}”" : null;
+
     public string AddedText => $"+{Diff.Added}";
 
     public string RemovedText => $"−{Diff.Removed}";

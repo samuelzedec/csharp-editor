@@ -489,6 +489,17 @@ internal sealed partial class MainWindowViewModel : ObservableObject
         Register(CommandIds.ClaudeSend, "Enviar mensagem ao Claude", Claude.SendAsync, () => Claude.IsReady);
         Register(CommandIds.ClaudeStop, "Parar o Claude", Claude.StopAsync, () => Claude.IsRunning);
         Register(CommandIds.ClaudeNewSession, "Nova conversa com o Claude", Claude.NewSessionAsync, () => Claude.IsReady);
+        Register(CommandIds.ClaudeCloseConversation, "Fechar conversa do Claude", Claude.CloseActiveTabAsync, () => Claude.IsReady);
+        Register(CommandIds.ClaudeNextConversation, "Próxima conversa do Claude", () =>
+        {
+            Claude.SelectNextTab();
+            return Task.CompletedTask;
+        }, () => Claude.Tabs.Count > 1);
+        Register(CommandIds.ClaudePreviousConversation, "Conversa anterior do Claude", () =>
+        {
+            Claude.SelectPreviousTab();
+            return Task.CompletedTask;
+        }, () => Claude.Tabs.Count > 1);
         _commands.Register(CommandIds.ClaudeOpenInTerminal, "Abrir Claude no terminal", _ => OpenClaudeInTerminalAsync(), _ => IsSolutionOpen);
         RegisterReview(CommandIds.ClaudeAcceptEdit, "Aceitar edição do Claude", Claude.Reviews.Accept);
         RegisterReview(CommandIds.ClaudeRejectEdit, "Rejeitar edição do Claude", Claude.Reviews.Reject);
