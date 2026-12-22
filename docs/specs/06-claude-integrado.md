@@ -86,10 +86,25 @@ O terminal é o da Fase 1C; esta etapa só o liga ao Claude.
   editor não vale: o Claude do terminal grava direto no disco, e a IDE traz a mudança como qualquer outra
   alteração externa.
 
+## Contas, abas, modelo e uso (ADR-0017)
+
+- **Contas:** o painel lista o `claude` e os scripts `claude-*` ao lado dele ou no PATH, mais os comandos
+  em Configurações → Claude → Outras contas. Cada um vale como conta se responder ao `auth status`. O
+  seletor no cabeçalho mostra a organização ("Pessoal" na conta pessoal) e o plano, com comando e e-mail na
+  lista. Só aparece com mais de uma conta. Trocar de conta numa conversa com mensagens guarda a conversa
+  no histórico e começa outra; retomar uma conversa do histórico volta para a conta dela.
+- **Abas:** cada conversa é uma aba com processo, servidor MCP e aprovação próprios. As edições propostas
+  entram numa fila só no editor, marcadas com a aba de origem. As abas abertas ficam guardadas por solução.
+- **Modelo e effort:** dois seletores no rodapé da caixa de mensagem, com a lista que o próprio Claude Code
+  informa. A troca vale a partir da próxima mensagem, sem reiniciar a conversa.
+- **Uso:** a borda de cima da caixa de mensagem mede a janela de contexto (roxa, âmbar a partir de 70%,
+  vermelha a partir de 90%). Clicar nela mostra os tokens por categoria, as janelas de 5 horas e semanal
+  com o horário de renovação e o consumo da última resposta.
+
 ## Regras
 
 - A IDE não toca em login, token ou configuração do Claude Code. Sem conta conectada, ela instrui a rodar
-  `claude` no terminal.
+  o comando da conta no terminal.
 - Nada que o Claude do painel grava pelas ferramentas de arquivo deixa de passar pela IDE (o do terminal
   grava direto). Aprovação automática é escolha do
   usuário, desligada por padrão e válida só para a sessão.
@@ -104,5 +119,5 @@ O terminal é o da Fase 1C; esta etapa só o liga ao Claude.
 
 ## Fora de escopo
 
-SSH no terminal, outros agentes e ACP, aceitar só parte de uma edição, várias conversas
-simultâneas, imagens no chat, inspeções da Fase 3 e distribuição a terceiros.
+SSH no terminal, outros agentes e ACP, aceitar só parte de uma edição, imagens no chat, inspeções da
+Fase 3 e distribuição a terceiros.

@@ -43,3 +43,23 @@ A resposta é um **texto** com um destes JSON:
 - Depois de interromper, a resposta seguinte levou cerca de 6 s, com a carga do processo novo. A IDE o
   inicia logo após a interrupção, sem esperar o próximo envio.
 - **Não verificado:** Windows e Linux.
+
+## Contas, modelo, effort e uso (ADR-0017)
+
+Claude Code 2.1.355, mesma máquina. Mensagens de controle enviadas pelo stdin do processo já aberto, no
+formato `{"type":"control_request","request_id":…,"request":{"subtype":…}}`. A resposta chega como
+`control_response`, com `subtype` `success` ou `error`.
+
+| # | Pergunta | Resultado |
+| --- | --- | --- |
+| 1 | Lista de modelos e effort? | `initialize` devolve `models`, com `displayName` e `supportedEffortLevels` de cada um, e a `account` |
+| 2 | Trocar de modelo no meio da conversa? | `set_model` devolve o modelo resolvido e vale no turno seguinte |
+| 3 | Trocar o effort? | `set_effort` não existe. `apply_flag_settings` com `effortLevel` muda o `applied.effort` do `get_settings` sem reiniciar |
+| 4 | Janela de contexto? | `get_context_usage` traz total, máximo, porcentagem e categorias |
+| 5 | Limites do plano? | `rate_limit_event` traz `unifiedWindows` com as janelas de 5 horas e semanal (`utilization`, `resetsAt`) |
+| 6 | Mais de uma conta? | Cada conta é um comando: um script como `claude-4tech` define `CLAUDE_CONFIG_DIR` e chama o `claude`. `auth status` (JSON) traz `loggedIn`, `orgName` e `subscriptionType` |
+
+- Numa conta pessoal, `orgName` vem como `<e-mail>'s Organization`. O painel a chama de "Pessoal".
+- O `result` também traz `modelUsage` com `contextWindow` e o custo de lista, e `--effort` existe como flag
+  para quando o processo recomeça.
+- **Não verificado:** Windows e Linux, e se as mensagens de controle sobrevivem às próximas versões do CLI.
