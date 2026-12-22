@@ -59,3 +59,53 @@ sobrevive a reabrir.
 Smoke no binário AOT: `keymap.json` com preset `vscode` carregou 46 atalhos; trocado para
 `visualstudio` com o app aberto, recompôs com 50, sem problemas. A seção Atalhos não foi vista na
 tela (a ferramenta de clique não alcança a IDE). Suíte completa: 938 testes; AOT sem warnings de IL.
+
+## E3 — Importar keymap
+
+- **Comando `keymap.import` ("Importar keymap…")**, no menu ao lado de "Abrir keymap do usuário". Não
+  precisa de solução aberta.
+  1. Lista as IDEs encontradas, só para leitura: o `keybindings.json` do VS Code e os produtos da
+     JetBrains com `keymaps/*.xml` (`~/Library/Application Support`, `%APPDATA%` ou `~/.config`).
+     Também aceita escolher um arquivo.
+  2. Mostra o relatório: conflitos, mapeados, não mapeados, ignorados e reservados pelo sistema.
+  3. Só grava se você aplicar. O `keymap.json` anterior vai para `keymap.json.bak`, e o novo traz o
+     preset de partida e só as diferenças dele. Cancelar não muda nada.
+- **Formatos** (`Features/Commands/Import`; só o .NET, sem pacote novo):
+  - **VS Code:** JSON com comentários e vírgula sobrando, acordes e remoções `-comando`. O `when` só
+    é mapeado quando é uma expressão com `&&` que cita um foco que temos (`editorTextFocus`,
+    `terminalFocus`, `filesExplorerFocus`…). Com `||`, parênteses ou sem foco conhecido, vai para
+    "não mapeados".
+  - **Rider/IntelliJ:** keymap `.xml` (os outros `.xml` da mesma pasta servem de pais), `.zip` do
+    Export Settings (`keymaps/*.xml` e o keymap ativo de `options/keymap.xml`) ou a pasta do produto.
+    A cadeia de pais é seguida até um keymap embutido. O embutido define o preset (`VSCode*` → VS
+    Code, `Visual Studio*` → Visual Studio, os demais → Rider) e o sistema (`Mac OS X`, `OSX`,
+    `macOS` ou uso de `meta`). Cada `<action>` substitui todos os atalhos do comando, e `<action>`
+    vazia deixa o comando sem atalho. Atalhos de mouse e gestos são ignorados.
+  - **Visual Studio:** `.vssettings` (`Shortcut`/`RemoveShortcut`, acordes `Ctrl+K, Ctrl+D`, nomes
+    como `Bkspce` e `PgUp`). Escopos `Global`, `Text Editor` e `Solution Explorer`; os outros vão
+    para "não mapeados".
+- **Tabelas de ações:** só ids conferidos na fonte, em 2026-12-22:
+  - VS Code: a página de atalhos padrão;
+  - Rider: o `$default.xml` do intellij-community;
+  - Visual Studio: a página do learn.microsoft.com.
+
+  Ficaram de fora, por não ter id confirmado ou por ter sentido diferente aqui: `Rerun`, `Stop` e
+  `RunClass` do IntelliJ (são da configuração de execução, não dos testes); testes, terminal novo e
+  dividido e abrir pasta do VS Code; `Tools.Options` e `View.Terminal` do Visual Studio. Command
+  palette, Quick Open e Search Everywhere entram quando os comandos existirem (E5).
+- **Sem contexto na origem:** vale o contexto do comando no preset; por exemplo, comentar continua
+  só no editor.
+- **Ctrl → Cmd:** keymap de Windows/Linux importado no macOS mostra a opção já marcada, e o relatório
+  muda na hora ao alternar. No macOS, `Cmd+Q` (exceto para sair), `Cmd+H`, `Cmd+Tab`, `Cmd+Space` e
+  `Ctrl+←/→` nunca são aplicados.
+- **XML:** lido sem DTD. Do `.zip` só se leem as entradas de keymap, até 4 MB cada.
+
+Testes: fixtures em `tests/…/Commands/Import/Fixtures`:
+- `keybindings.json` de Windows;
+- `.xml` do Rider com pai do usuário e o `.zip` de Export Settings com três keymaps e o ativo;
+- `.vssettings`.
+
+Cobrem o resultado esperado de cada formato, a conversão Ctrl → Cmd e os reservados, o preset pelo
+pai embutido, arquivo inválido, a detecção das IDEs, a gravação com `.bak` e o comando de ponta a
+ponta (aplicar e cancelar). Suíte completa: 956 testes; AOT sem warnings de IL. As duas janelas
+(origem e relatório) não foram vistas na tela.
