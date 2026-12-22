@@ -13,8 +13,8 @@
     <ListBox DockPanel.Dock="Top"
              Name="TabStrip"
              Classes="EditorTabs"
-             ItemsSource="{Binding Tabs}"
-             SelectedItem="{Binding ActiveTab}"
+             ItemsSource="{Binding Items}"
+             SelectedItem="{Binding ActiveItem}"
              IsVisible="{Binding HasTabs}"
              ScrollViewer.HorizontalScrollBarVisibility="Auto"
              ScrollViewer.VerticalScrollBarVisibility="Disabled">
@@ -23,7 +23,18 @@
           <StackPanel Orientation="Horizontal" />
         </ItemsPanelTemplate>
       </ListBox.ItemsPanel>
-      <ListBox.ItemTemplate>
+      <ListBox.DataTemplates>
+        <DataTemplate x:DataType="editor:ContentTab">
+          <StackPanel Orientation="Horizontal" Spacing="6" ToolTip.Tip="{Binding ToolTip}">
+            <PathIcon Width="13" Height="13" Foreground="{DynamicResource Editor.Foreground.Muted}" Data="{Binding IconData, Converter={x:Static editor:GeometryText.Instance}}" />
+            <TextBlock Text="{Binding Title}" />
+            <Button Classes="TabClose"
+                    Content="×"
+                    ToolTip.Tip="Fechar"
+                    Command="{Binding $parent[ListBox].((editor:EditorWorkspaceViewModel)DataContext).CloseTab}"
+                    CommandParameter="{Binding}" />
+          </StackPanel>
+        </DataTemplate>
         <DataTemplate x:DataType="editor:EditorDocumentViewModel">
           <StackPanel Orientation="Horizontal" Spacing="6" ToolTip.Tip="{Binding FilePath}">
             <Image Width="14" Height="14" Source="{Binding Icon, Converter={x:Static explorer:FileIconConverter.Instance}}" />
@@ -37,7 +48,7 @@
                     CommandParameter="{Binding}" />
           </StackPanel>
         </DataTemplate>
-      </ListBox.ItemTemplate>
+      </ListBox.DataTemplates>
     </ListBox>
     <TextBlock DockPanel.Dock="Top"
                Classes="ExplorerNotice"
@@ -90,7 +101,8 @@
       </DockPanel>
     </Border>
     <Panel>
-      <Grid Name="EditorHost" ColumnDefinitions="*,0,0" IsVisible="{Binding HasTabs}">
+      <ContentControl Content="{Binding ActiveOther}" IsVisible="{Binding ActiveOther, Converter={x:Static ObjectConverters.IsNotNull}}" />
+      <Grid Name="EditorHost" ColumnDefinitions="*,0,0" IsVisible="{Binding HasTextTab}">
         <ae:TextEditor Name="Editor"
                        Grid.Column="0"
                        Classes="CodeEditor"

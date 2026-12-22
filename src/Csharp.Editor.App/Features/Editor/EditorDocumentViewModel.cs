@@ -14,7 +14,7 @@ namespace Csharp.Editor.App.Features.Editor;
 /// texto na UI; cada mudança vira um <see cref="TextChange"/> com posições UTF-16 do texto anterior,
 /// entregue em lote quando a edição termina (<see cref="ChangesReady"/>).
 /// </summary>
-internal sealed partial class EditorDocumentViewModel : ObservableObject
+internal sealed partial class EditorDocumentViewModel : WorkspaceTab
 {
     private readonly List<TextChange> _pending = [];
 
