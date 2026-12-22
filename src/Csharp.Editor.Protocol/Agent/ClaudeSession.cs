@@ -206,6 +206,19 @@ public sealed class ClaudeSession : IAgentSession
         var settings = await ControlAsync(run, id => ClaudeControl.Request(id, ClaudeControl.GetSettings), CancellationToken.None).ConfigureAwait(false);
         if (ClaudeControl.Capabilities(initialize?.Body, settings?.Body) is { } capabilities)
             Raise(run, capabilities);
+
+        await AnnounceContextAsync(run).ConfigureAwait(false);
+    }
+
+    /// <summary>Ocupação da janela de contexto, para o medidor da caixa de mensagem.</summary>
+    private async Task AnnounceContextAsync(Run run)
+    {
+        if (run.IsStopping)
+            return;
+
+        var usage = await ControlAsync(run, id => ClaudeControl.Request(id, ClaudeControl.GetContextUsage), CancellationToken.None).ConfigureAwait(false);
+        if (ClaudeControl.Context(usage?.Body) is { } context)
+            Raise(run, new AgentContextChanged(context));
     }
 
     public async Task StopAsync(CancellationToken cancellationToken)
@@ -257,6 +270,8 @@ public sealed class ClaudeSession : IAgentSession
                         run.IsTurnActive = false;
 
                     Raise(run, received);
+                    if (received is AgentTurnFinished)
+                        _ = AnnounceContextAsync(run);
                 }
             }
         }

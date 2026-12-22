@@ -81,19 +81,39 @@ internal static class ClaudeEventMapper
         if (message.Object("rate_limit_info") is not { } info)
             return [];
 
-        var window = info.String("rateLimitType") is { } type ? info.Object("unifiedWindows")?.Object(type) : null;
-        var resetsAt = info.Number("resetsAt") is { } seconds ? DateTimeOffset.FromUnixTimeSeconds((long)seconds) : (DateTimeOffset?)null;
-        return [new AgentUsageChanged(new AgentUsage(info.String("status") == "rejected", window?.Number("utilization"), resetsAt))];
+        var current = info.String("rateLimitType");
+        var windows = info.Object("unifiedWindows");
+        AgentLimit? Limit(string name)
+        {
+            var window = windows?.Object(name);
+            if (window?.Number("utilization") is not { } utilization)
+                return null;
+
+            var resetsAt = window.Value.Number("resetsAt") ?? (current == name ? info.Number("resetsAt") : null);
+            return new AgentLimit(utilization, resetsAt is { } seconds ? DateTimeOffset.FromUnixTimeSeconds((long)seconds) : null);
+        }
+
+        return [new AgentUsageChanged(new AgentUsage(info.String("status") == "rejected", Limit("five_hour"), Limit("seven_day")))];
+    }
+
+    private static AgentTokens? Tokens(JsonElement message)
+    {
+        if (message.Object("usage") is not { } usage)
+            return null;
+
+        long Count(string name) => (long)(usage.Number(name) ?? 0);
+        return new AgentTokens(Count("input_tokens"), Count("cache_read_input_tokens"), Count("cache_creation_input_tokens"), Count("output_tokens"));
     }
 
     private static AgentTurnFinished TurnFinished(JsonElement message)
     {
+        var tokens = Tokens(message);
         if (message.String("terminal_reason")?.StartsWith("aborted", StringComparison.Ordinal) == true)
-            return new AgentTurnFinished(AgentTurnOutcome.Interrupted, null);
+            return new AgentTurnFinished(AgentTurnOutcome.Interrupted, null, tokens);
 
         return message.Boolean("is_error") || message.String("subtype") is not "success"
-            ? new AgentTurnFinished(AgentTurnOutcome.Failed, message.String("result") ?? message.String("subtype"))
-            : new AgentTurnFinished(AgentTurnOutcome.Completed, null);
+            ? new AgentTurnFinished(AgentTurnOutcome.Failed, message.String("result") ?? message.String("subtype"), tokens)
+            : new AgentTurnFinished(AgentTurnOutcome.Completed, null, tokens);
     }
 
     private static IEnumerable<JsonElement> Content(JsonElement message) =>

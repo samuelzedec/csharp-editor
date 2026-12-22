@@ -16,6 +16,9 @@ internal static class ClaudeControl
     public const string GetSettings = "get_settings";
     public const string SetModel = "set_model";
     public const string ApplyFlagSettings = "apply_flag_settings";
+    public const string GetContextUsage = "get_context_usage";
+
+    private static readonly string[] OutsideContext = ["free", "buffer", "deferred"];
 
     public static byte[] Request(string requestId, string subtype, Action<Utf8JsonWriter>? body = null)
     {
@@ -82,6 +85,34 @@ internal static class ClaudeControl
             return null;
 
         return new AgentCapabilities(models, applied?.String("model"), applied?.String("effort"));
+    }
+
+    /// <summary>
+    /// Ocupação da janela, do <c>get_context_usage</c>. Entram só as partes que estão de fato na janela:
+    /// espaço livre, reserva da compactação e ferramentas adiadas ficam de fora.
+    /// </summary>
+    public static AgentContext? Context(JsonElement? body)
+    {
+        if (body is not { } usage || usage.Number("totalTokens") is not { } used || usage.Number("maxTokens") is not { } max || max <= 0)
+            return null;
+
+        List<AgentContextPart> parts = [];
+        if (usage.TryGetProperty("categories", out var categories) && categories.ValueKind == JsonValueKind.Array)
+        {
+            foreach (var category in categories.EnumerateArray())
+            {
+                if (category.ValueKind != JsonValueKind.Object || category.String("id") is not { } id || category.Number("tokens") is not ({ } tokens and > 0)
+                    || OutsideContext.Contains(category.String("kind")) || category.Boolean("isDeferred"))
+                    continue;
+
+                parts.Add(new AgentContextPart(id, category.String("name") ?? id, (long)tokens));
+            }
+        }
+
+        var autoCompact = usage.TryGetProperty("isAutoCompactEnabled", out var enabled) && enabled.ValueKind == JsonValueKind.False
+            ? null
+            : usage.Number("autoCompactThreshold");
+        return new AgentContext((long)used, (long)max, autoCompact is { } at ? (long)at : null, [.. parts.OrderByDescending(part => part.Tokens)]);
     }
 }
 
