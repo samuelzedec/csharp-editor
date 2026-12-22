@@ -1,0 +1,123 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:database="using:Csharp.Editor.App.Features.Database"
+             xmlns:core="using:Csharp.Editor.Core.Data"
+             xmlns:commands="using:Csharp.Editor.App.Features.Commands"
+             xmlns:ae="https://github.com/avaloniaui/avaloniaedit"
+             x:Class="Csharp.Editor.App.Features.Database.TableTabView"
+             x:DataType="database:TableTabViewModel"
+             x:CompileBindings="True"
+             commands:CommandScope.Context="tableFocus">
+  <DockPanel>
+    <Border DockPanel.Dock="Top" Classes="DbToolbar">
+      <DockPanel>
+        <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" Spacing="4" IsVisible="{Binding IsDataSection}">
+          <TextBlock Classes="DbStatus" Text="{Binding RowCountText}" Margin="0,0,2,0" />
+          <Button Classes="DbTool" Content="Contar" Command="{Binding Commands.Count, FallbackValue={x:Null}}" ToolTip.Tip="Contar as linhas com os filtros atuais" />
+          <Border Width="1" Background="{DynamicResource Editor.Border}" Margin="4,2" />
+          <TextBlock Classes="DbStatus" Text="{Binding PageText}" Margin="2,0" />
+          <Button Classes="DbTool" Command="{Binding Commands.Previous, FallbackValue={x:Null}}" ToolTip.Tip="Página anterior">
+            <PathIcon Data="M10,3L5,8l5,5z" />
+          </Button>
+          <Button Classes="DbTool" Command="{Binding Commands.Next, FallbackValue={x:Null}}" ToolTip.Tip="Próxima página">
+            <PathIcon Data="M6,3l5,5l-5,5z" />
+          </Button>
+          <Button Classes="DbTool" Command="{Binding Commands.Reload, FallbackValue={x:Null}}" ToolTip.Tip="Recarregar">
+            <PathIcon Data="M8,2a6,6 0 1 0 5.7,7.9l-1.9,-0.6A4,4 0 1 1 10.9,5.1L9,7h5V2l-1.7,1.7A6,6 0 0 0 8,2z" />
+          </Button>
+        </StackPanel>
+        <ListBox Classes="DbSections" ItemsSource="{Binding Sections}" SelectedItem="{Binding Section}">
+          <ListBox.ItemsPanel>
+            <ItemsPanelTemplate>
+              <StackPanel Orientation="Horizontal" />
+            </ItemsPanelTemplate>
+          </ListBox.ItemsPanel>
+        </ListBox>
+      </DockPanel>
+    </Border>
+
+    <Border DockPanel.Dock="Top" Classes="DbToolbar" IsVisible="{Binding IsDataSection}">
+      <DockPanel>
+        <StackPanel DockPanel.Dock="Left" Orientation="Horizontal" Spacing="4" Margin="0,0,8,0">
+          <Button Classes="DbTool" Command="{Binding Commands.AddFilter, FallbackValue={x:Null}}" ToolTip.Tip="Adicionar filtro">
+            <StackPanel Orientation="Horizontal" Spacing="4">
+              <PathIcon Data="M1,2h14l-5.5,6.5V14l-3,-1.5V8.5z" />
+              <TextBlock Text="Filtro" VerticalAlignment="Center" />
+            </StackPanel>
+          </Button>
+          <Button Classes="DbTool" Content="Limpar" Command="{Binding Commands.ClearFilters, FallbackValue={x:Null}}" IsVisible="{Binding HasFilters}" />
+        </StackPanel>
+        <ItemsControl ItemsSource="{Binding Filters}" VerticalAlignment="Center">
+          <ItemsControl.ItemsPanel>
+            <ItemsPanelTemplate>
+              <WrapPanel />
+            </ItemsPanelTemplate>
+          </ItemsControl.ItemsPanel>
+          <ItemsControl.ItemTemplate>
+            <DataTemplate x:DataType="database:FilterChip">
+              <Border Classes="FilterChip">
+                <StackPanel Orientation="Horizontal" Spacing="2">
+                  <TextBlock Text="{Binding Text}" />
+                  <Button Classes="TabClose" Content="×" ToolTip.Tip="Tirar o filtro" Click="OnRemoveFilter" />
+                </StackPanel>
+              </Border>
+            </DataTemplate>
+          </ItemsControl.ItemTemplate>
+        </ItemsControl>
+      </DockPanel>
+    </Border>
+
+    <Border DockPanel.Dock="Top" Classes="FilterEditor" IsVisible="{Binding IsEditingFilter}" commands:CommandScope.Context="tableFilterFocus">
+      <StackPanel Orientation="Horizontal" Spacing="6">
+        <ComboBox Name="FilterColumnBox" MinWidth="160" ItemsSource="{Binding FilterColumns}" SelectedItem="{Binding FilterColumn}">
+          <ComboBox.ItemTemplate>
+            <DataTemplate x:DataType="core:ResultColumn">
+              <TextBlock Text="{Binding Name}" />
+            </DataTemplate>
+          </ComboBox.ItemTemplate>
+        </ComboBox>
+        <ComboBox MinWidth="130" ItemsSource="{Binding FilterOperators}" SelectedItem="{Binding FilterOperator}">
+        </ComboBox>
+        <TextBox Name="FilterValueBox" MinWidth="200" Text="{Binding FilterValue}" PlaceholderText="{Binding ValueHint}" IsVisible="{Binding NeedsValue}" />
+        <TextBlock Classes="DbStatus" Text="e" IsVisible="{Binding NeedsSecondValue}" />
+        <TextBox MinWidth="140" Text="{Binding FilterSecondValue}" PlaceholderText="{Binding ValueHint}" IsVisible="{Binding NeedsSecondValue}" />
+        <CheckBox Content="Ignorar maiúsculas" IsChecked="{Binding FilterIgnoreCase}" IsVisible="{Binding CanIgnoreCase}" FontSize="12" />
+        <Button Classes="Primary" Content="Aplicar" Command="{Binding Commands.ApplyFilter, FallbackValue={x:Null}}" ToolTip.Tip="Aplicar (Enter)" />
+        <Button Content="Cancelar" Command="{Binding Commands.CancelFilter, FallbackValue={x:Null}}" ToolTip.Tip="Cancelar (Esc)" />
+      </StackPanel>
+    </Border>
+
+    <Border DockPanel.Dock="Top" Classes="DbError" IsVisible="{Binding HasError}">
+      <SelectableTextBlock Text="{Binding Error}" TextWrapping="Wrap" FontSize="12" />
+    </Border>
+
+    <Panel>
+      <DockPanel IsVisible="{Binding IsDataSection}">
+        <Border DockPanel.Dock="Right" Classes="ValuePanel" Width="300" IsVisible="{Binding HasValue}">
+          <DockPanel>
+            <DockPanel DockPanel.Dock="Top" Margin="10,8,6,0">
+              <Button DockPanel.Dock="Right" Classes="TabClose" Content="×" ToolTip.Tip="Fechar o painel de valor" Click="OnCloseValue" />
+              <TextBlock Classes="DbStatus" Text="{Binding ValueTitle}" TextTrimming="CharacterEllipsis" />
+            </DockPanel>
+            <TextBlock DockPanel.Dock="Top" Classes="DbStatus" Margin="10,4,0,0" Text="buscando o valor inteiro…" IsVisible="{Binding IsValueLoading}" />
+            <ScrollViewer>
+              <SelectableTextBlock Classes="CellValue" Text="{Binding ValueText}" />
+            </ScrollViewer>
+          </DockPanel>
+        </Border>
+        <database:ResultGrid Name="DataGrid" Data="{Binding Grid}" commands:CommandScope.Context="databaseGrid" />
+      </DockPanel>
+      <database:ResultGrid Name="DetailGrid" Data="{Binding DetailGrid}" IsVisible="{Binding IsDetailSection}" commands:CommandScope.Context="databaseGrid" />
+      <ae:TextEditor Name="DdlEditor"
+                     Classes="CodeEditor"
+                     IsReadOnly="True"
+                     ShowLineNumbers="True"
+                     FontFamily="{StaticResource Font.Code}"
+                     FontSize="13"
+                     HorizontalScrollBarVisibility="Auto"
+                     VerticalScrollBarVisibility="Auto"
+                     IsVisible="{Binding IsDdlSection}" />
+      <TextBlock Classes="DbStatus" Text="carregando…" HorizontalAlignment="Center" VerticalAlignment="Top" Margin="0,40,0,0" IsVisible="{Binding IsLoading}" />
+    </Panel>
+  </DockPanel>
+</UserControl>

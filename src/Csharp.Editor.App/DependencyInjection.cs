@@ -76,6 +76,14 @@ internal static class DependencyInjection
             services.AddSingleton<StatusBarViewModel>();
             services.AddSingleton<Features.Claude.IClaudeStore, Features.Claude.ClaudeStore>();
             services.AddSingleton<Features.Claude.ClaudePanelViewModel>();
+            services.AddSingleton(new Csharp.Editor.Protocol.Data.DataServerOptions(paths.LogsDirectory, [AppContext.BaseDirectory, Environment.CurrentDirectory]));
+            services.AddSingleton<Csharp.Editor.Protocol.Data.IDataClient>(provider => new Csharp.Editor.Protocol.Data.DataServerClient(
+                provider.GetRequiredService<Csharp.Editor.Protocol.Data.DataServerOptions>(),
+                provider.GetRequiredService<ILoggerFactory>()));
+            services.AddSingleton<Features.Database.IConnectionStore, Features.Database.ConnectionStore>();
+            services.AddSingleton<Features.Database.DatabaseDialogs>();
+            services.AddSingleton<Features.Database.IDatabaseDialogs>(provider => provider.GetRequiredService<Features.Database.DatabaseDialogs>());
+            services.AddSingleton<Features.Database.DatabaseViewModel>();
             services.AddSingleton<MainWindowViewModel>();
             services.AddSingleton<MainWindow>();
             return services;

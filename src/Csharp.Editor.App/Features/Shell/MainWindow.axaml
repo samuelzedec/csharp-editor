@@ -2,6 +2,7 @@
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         xmlns:shell="using:Csharp.Editor.App.Features.Shell"
         xmlns:explorer="using:Csharp.Editor.App.Features.Explorer"
+        xmlns:database="using:Csharp.Editor.App.Features.Database"
         xmlns:problems="using:Csharp.Editor.App.Features.Problems"
         xmlns:status="using:Csharp.Editor.App.Features.StatusBar"
         xmlns:welcome="using:Csharp.Editor.App.Features.Welcome"
@@ -54,7 +55,14 @@
             </DockPanel>
           </Border>
           <Border Name="ExplorerPane" Grid.Column="1" Classes="SidePanel">
-            <explorer:ExplorerView DataContext="{Binding Explorer}" />
+            <Panel>
+              <Panel IsVisible="{Binding !ToolWindows.IsDatabaseView}">
+                <explorer:ExplorerView DataContext="{Binding Explorer}" />
+              </Panel>
+              <Panel IsVisible="{Binding ToolWindows.IsDatabaseView}">
+                <database:DatabaseView DataContext="{Binding Database}" />
+              </Panel>
+            </Panel>
           </Border>
           <GridSplitter Name="ExplorerSplitter" Grid.Column="2" Classes="Splitter" ResizeDirection="Columns" />
           <Grid Name="CenterArea" Grid.Column="3" RowDefinitions="*,4,200">

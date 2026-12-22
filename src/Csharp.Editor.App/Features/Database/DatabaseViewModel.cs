@@ -1,0 +1,581 @@
+using System.Collections.ObjectModel;
+
+using CommunityToolkit.Mvvm.ComponentModel;
+
+using Csharp.Editor.App.Infrastructure;
+using Csharp.Editor.Core.Common;
+using Csharp.Editor.Core.Data;
+using Csharp.Editor.Protocol.Data;
+
+using Microsoft.Extensions.Logging;
+using Microsoft.Extensions.Logging.Abstractions;
+
+namespace Csharp.Editor.App.Features.Database;
+
+/// <summary>
+/// Visão Banco de dados da barra lateral: conexões salvas e, abertas, a árvore schema → tipo → objeto,
+/// carregada sob demanda. Abrir um objeto vira uma aba no workspace (ADR-0020).
+/// </summary>
+internal sealed partial class DatabaseViewModel : ObservableObject
+{
+    private readonly IDataClient _client;
+    private readonly IConnectionStore _store;
+    private readonly IDatabaseDialogs _dialogs;
+    private readonly IDialogService? _confirm;
+    private readonly ILogger<DatabaseViewModel> _logger;
+    private readonly List<DatabaseNode> _roots = [];
+    private ConnectionList _list = ConnectionList.Empty;
+
+    public DatabaseViewModel(
+        IDataClient client,
+        IConnectionStore store,
+        IDatabaseDialogs dialogs,
+        IDialogService? confirm = null,
+        ILogger<DatabaseViewModel>? logger = null)
+    {
+        _client = client;
+        _store = store;
+        _dialogs = dialogs;
+        _confirm = confirm;
+        _logger = logger ?? NullLogger<DatabaseViewModel>.Instance;
+        if (client is DataServerClient server)
+            server.Restarted += () => Dispatch(OnServerRestarted);
+    }
+
+    public IDataClient Client => _client;
+
+    /// <summary>Uma conexão fechou (desconectar, apagar, servidor reiniciado): as abas dela precisam fechar.</summary>
+    public event Action<OpenConnection>? ConnectionClosed;
+
+    /// <summary>Nós visíveis, na ordem da árvore.</summary>
+    public ObservableCollection<DatabaseNode> Nodes { get; } = [];
+
+    public IReadOnlyList<ConnectionProfile> Profiles => _list.Profiles;
+
+    [ObservableProperty]
+    public partial DatabaseNode? SelectedNode { get; set; }
+
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(HasNotice))]
+    public partial string? Notice { get; set; }
+
+    public bool HasNotice => Notice is not null;
+
+    public bool IsEmpty => _roots.Count == 0;
+
+    /// <summary>Filtro de nome dos objetos já carregados (sem ir ao banco).</summary>
+    [ObservableProperty]
+    public partial string Filter { get; set; } = string.Empty;
+
+    partial void OnFilterChanged(string value) => Rebuild();
+
+    /// <summary>Abre um objeto como aba; ligado pela janela (o workspace é dela).</summary>
+    public Func<OpenConnection, SchemaObject, IReadOnlyList<ColumnFilter>?, Task>? OpenObject { get; set; }
+
+    // Comandos do registro (ADR-0009), ligados pela janela; os botões e o menu de contexto usam estes.
+    public System.Windows.Input.ICommand? NewConnectionCommand { get; set; }
+
+    public System.Windows.Input.ICommand? ImportCommand { get; set; }
+
+    public System.Windows.Input.ICommand? RefreshCommand { get; set; }
+
+    public System.Windows.Input.ICommand? ConnectCommand { get; set; }
+
+    public System.Windows.Input.ICommand? DisconnectCommand { get; set; }
+
+    public System.Windows.Input.ICommand? EditCommand { get; set; }
+
+    public System.Windows.Input.ICommand? DeleteCommand { get; set; }
+
+    public System.Windows.Input.ICommand? ForgetPasswordCommand { get; set; }
+
+    public System.Windows.Input.ICommand? OpenCommand { get; set; }
+
+    /// <summary>Executa no fluxo da UI; os testes deixam como chamada direta.</summary>
+    public Action<Action> Dispatch { get; set; } = action => action();
+
+    public async Task LoadAsync(CancellationToken cancellationToken)
+    {
+        _list = await _store.LoadAsync(cancellationToken);
+        _roots.Clear();
+        foreach (var profile in _list.Profiles)
+            _roots.Add(ConnectionNode(profile));
+
+        Rebuild();
+    }
+
+    private static DatabaseNode ConnectionNode(ConnectionProfile profile) =>
+        new(DatabaseNodeKind.Connection, profile.Name, 0, null)
+        {
+            Profile = profile,
+            Detail = Describe(profile),
+        };
+
+    private static string Describe(ConnectionProfile profile)
+    {
+        var engine = profile.Kind == DatabaseKind.Oracle ? "Oracle" : "PostgreSQL";
+        var where = profile.Host.StartsWith('(') ? profile.Database : $"{profile.Host}/{profile.Database}";
+        return string.IsNullOrEmpty(where) ? engine : $"{engine}, {where}";
+    }
+
+    /// <summary>Remonta a lista visível a partir das raízes e do que está aberto.</summary>
+    private void Rebuild()
+    {
+        var selected = SelectedNode;
+        Nodes.Clear();
+        foreach (var root in _roots)
+            Add(root);
+
+        SelectedNode = selected is not null && Nodes.Contains(selected) ? selected : null;
+        OnPropertyChanged(nameof(IsEmpty));
+    }
+
+    private void Add(DatabaseNode node)
+    {
+        if (node.Kind == DatabaseNodeKind.Object && Filter.Length > 0 && !node.Name.Contains(Filter, StringComparison.OrdinalIgnoreCase))
+            return;
+
+        Nodes.Add(node);
+        if (!node.IsExpanded)
+            return;
+
+        foreach (var child in node.Children)
+            Add(child);
+    }
+
+    // ---- abrir e fechar nós ----
+
+    /// <summary>Enter ou duplo clique: abre a conexão, expande o grupo ou abre o objeto numa aba.</summary>
+    public async Task ActivateAsync(DatabaseNode? node, CancellationToken cancellationToken)
+    {
+        node ??= SelectedNode;
+        if (node is null)
+            return;
+
+        if (node.Kind == DatabaseNodeKind.Object)
+        {
+            await OpenAsync(node, null, cancellationToken);
+            return;
+        }
+
+        await ToggleAsync(node, cancellationToken);
+    }
+
+    public async Task ToggleAsync(DatabaseNode node, CancellationToken cancellationToken)
+    {
+        if (!node.CanExpand)
+            return;
+
+        if (node.IsExpanded)
+        {
+            node.IsExpanded = false;
+            Rebuild();
+            return;
+        }
+
+        if (!node.IsLoaded && !await LoadChildrenAsync(node, cancellationToken))
+            return;
+
+        node.IsExpanded = true;
+        Rebuild();
+    }
+
+    private async Task<bool> LoadChildrenAsync(DatabaseNode node, CancellationToken cancellationToken)
+    {
+        switch (node.Kind)
+        {
+            case DatabaseNodeKind.Connection:
+                return await ConnectAsync(node, cancellationToken) is not null;
+            case DatabaseNodeKind.Schema:
+                if (node.ConnectionNode.Connection is not { } connection)
+                    return false;
+
+                node.Children.Clear();
+                foreach (var kind in connection.Capabilities.ObjectKinds)
+                    node.Children.Add(new DatabaseNode(DatabaseNodeKind.Group, DatabaseIcons.GroupTitle(kind), node.Depth + 1, node) { Schema = node.Schema, ObjectKind = kind });
+
+                node.IsLoaded = true;
+                return true;
+            case DatabaseNodeKind.Group:
+                return await LoadObjectsAsync(node, cancellationToken);
+            default:
+                return false;
+        }
+    }
+
+    private async Task<bool> LoadObjectsAsync(DatabaseNode group, CancellationToken cancellationToken)
+    {
+        if (group.ConnectionNode.Connection is not { } connection || group.Schema is not { } schema)
+            return false;
+
+        group.Detail = "carregando…";
+        var objects = await _client.ObjectsAsync(connection.ConnectionId, schema, group.ObjectKind, cancellationToken);
+        group.Detail = null;
+        group.Children.Clear();
+        if (objects.IsFailure)
+        {
+            group.Children.Add(Message(group, objects.Error.Message));
+        }
+        else
+        {
+            foreach (var target in objects.Value!)
+            {
+                group.Children.Add(new DatabaseNode(DatabaseNodeKind.Object, target.Name, group.Depth + 1, group)
+                {
+                    Schema = target.Schema,
+                    ObjectKind = target.Kind,
+                    Target = target,
+                    IsInvalid = !target.IsValid,
+                    Detail = target.IsValid ? null : "inválido",
+                });
+            }
+
+            if (objects.Value!.Count == 0)
+                group.Children.Add(Message(group, "Nenhum objeto"));
+            else
+                group.Detail = objects.Value.Count.ToString(System.Globalization.CultureInfo.InvariantCulture);
+        }
+
+        group.IsLoaded = objects.IsSuccess;
+        return true;
+    }
+
+    private static DatabaseNode Message(DatabaseNode parent, string text) =>
+        new(DatabaseNodeKind.Message, text, parent.Depth + 1, parent) { IsDimmed = true };
+
+    // ---- conectar ----
+
+    /// <summary>
+    /// Abre a conexão: se o servidor não tem a senha, pergunta, manda por <c>connection/unlock</c> e tenta de
+    /// novo. Senha errada volta a perguntar dizendo o motivo.
+    /// </summary>
+    public async Task<OpenConnection?> ConnectAsync(DatabaseNode node, CancellationToken cancellationToken)
+    {
+        node = node.ConnectionNode;
+        if (node.Connection is { } open)
+            return open;
+
+        if (node.Profile is not { } profile || node.State == ConnectionState.Connecting)
+            return null;
+
+        node.State = ConnectionState.Connecting;
+        node.Detail = "conectando…";
+        Notice = null;
+        try
+        {
+            var result = await _client.OpenAsync(profile, cancellationToken);
+            string? problem = null;
+            while (result.IsFailure && result.Error.Code == DataCodes.NeedsPassword)
+            {
+                if (await _dialogs.AskPasswordAsync(profile, problem) is not { } answer)
+                {
+                    Disconnected(node);
+                    return null;
+                }
+
+                var unlocked = await _client.UnlockAsync(profile.Id, answer.Password, answer.Remember, cancellationToken);
+                if (unlocked.IsFailure)
+                {
+                    Failed(node, unlocked.Error);
+                    return null;
+                }
+
+                if (answer.Remember && !unlocked.Value)
+                    Notice = "O cofre do sistema não guardou a senha; ela vale até fechar a IDE.";
+
+                result = await _client.OpenAsync(profile, cancellationToken);
+                problem = result.IsFailure && result.Error.Code == DataCodes.NeedsPassword ? result.Error.Message : null;
+            }
+
+            if (result.IsFailure)
+            {
+                Failed(node, result.Error);
+                return null;
+            }
+
+            var opened = result.Value!;
+            var connection = new OpenConnection(profile, opened.ConnectionId, opened.Capabilities, opened.CurrentSchema);
+            node.Connection = connection;
+            node.State = ConnectionState.Connected;
+            node.Detail = opened.Server.Version;
+            await LoadSchemasAsync(node, connection, cancellationToken);
+            return connection;
+        }
+        catch (OperationCanceledException)
+        {
+            Disconnected(node);
+            throw;
+        }
+    }
+
+    private async Task LoadSchemasAsync(DatabaseNode node, OpenConnection connection, CancellationToken cancellationToken)
+    {
+        var schemas = await _client.SchemasAsync(connection.ConnectionId, cancellationToken);
+        node.Children.Clear();
+        if (schemas.IsFailure)
+        {
+            node.Children.Add(Message(node, schemas.Error.Message));
+            node.IsLoaded = true;
+            return;
+        }
+
+        var current = connection.Profile.DefaultSchema ?? connection.CurrentSchema;
+        var ordered = schemas.Value!
+            .OrderByDescending(schema => string.Equals(schema, current, StringComparison.OrdinalIgnoreCase))
+            .ThenBy(schema => schema, StringComparer.OrdinalIgnoreCase);
+        foreach (var schema in ordered)
+        {
+            var child = new DatabaseNode(DatabaseNodeKind.Schema, schema, node.Depth + 1, node)
+            {
+                Schema = schema,
+                IsBold = string.Equals(schema, current, StringComparison.OrdinalIgnoreCase),
+            };
+            node.Children.Add(child);
+        }
+
+        node.IsLoaded = true;
+        if (node.Children.FirstOrDefault(child => child.IsBold) is { } mine && await LoadChildrenAsync(mine, cancellationToken))
+            mine.IsExpanded = true;
+    }
+
+    private void Disconnected(DatabaseNode node)
+    {
+        if (node.Connection is { } closed)
+            ConnectionClosed?.Invoke(closed);
+
+        node.State = ConnectionState.Disconnected;
+        node.Connection = null;
+        node.Detail = node.Profile is { } profile ? Describe(profile) : null;
+    }
+
+    private void Failed(DatabaseNode node, Error error)
+    {
+        node.State = ConnectionState.Failed;
+        node.Connection = null;
+        node.Detail = node.Profile is { } profile ? Describe(profile) : null;
+        Notice = $"{node.Name}: {error.Message}";
+        LogConnectFailed(_logger, node.Name, error.Code ?? error.Type.ToString());
+    }
+
+    public async Task DisconnectAsync(DatabaseNode? node, CancellationToken cancellationToken)
+    {
+        node = (node ?? SelectedNode)?.ConnectionNode;
+        if (node?.Connection is not { } connection)
+            return;
+
+        var closed = await _client.CloseAsync(connection.ConnectionId, cancellationToken);
+        if (closed.IsFailure)
+            Notice = closed.Error.Message;
+
+        Disconnected(node);
+        node.Children.Clear();
+        node.IsLoaded = false;
+        node.IsExpanded = false;
+        Rebuild();
+    }
+
+    /// <summary>Recarrega o que está embaixo do nó (ou a conexão inteira), indo de novo ao banco.</summary>
+    public async Task RefreshAsync(DatabaseNode? node, CancellationToken cancellationToken)
+    {
+        node ??= SelectedNode;
+        if (node is null)
+            return;
+
+        if (node.Kind == DatabaseNodeKind.Object)
+            node = node.Parent!;
+        if (node.Kind == DatabaseNodeKind.Message)
+            node = node.Parent!;
+
+        if (node.Kind == DatabaseNodeKind.Connection)
+        {
+            if (node.Connection is { } connection)
+                await LoadSchemasAsync(node, connection, cancellationToken);
+        }
+        else if (node.Kind == DatabaseNodeKind.Group)
+        {
+            await LoadObjectsAsync(node, cancellationToken);
+        }
+
+        Rebuild();
+    }
+
+    private void OnServerRestarted()
+    {
+        foreach (var root in _roots.Where(root => root.Connection is not null))
+        {
+            Disconnected(root);
+            root.Children.Clear();
+            root.IsLoaded = false;
+            root.IsExpanded = false;
+        }
+
+        Notice = "O servidor de dados reiniciou; abra as conexões de novo.";
+        Rebuild();
+    }
+
+    /// <summary>A conexão aberta de um perfil, abrindo se precisar (usado pelas abas e, depois, pelo console).</summary>
+    public async Task<OpenConnection?> EnsureOpenAsync(string profileId, CancellationToken cancellationToken) =>
+        _roots.FirstOrDefault(root => root.Profile?.Id == profileId) is { } node ? await ConnectAsync(node, cancellationToken) : null;
+
+    // ---- abrir objetos ----
+
+    public async Task OpenAsync(DatabaseNode node, IReadOnlyList<ColumnFilter>? filters, CancellationToken cancellationToken)
+    {
+        if (node.Target is not { } target || OpenObject is null)
+            return;
+
+        if (await ConnectAsync(node, cancellationToken) is { } connection)
+            await OpenObject(connection, target, filters);
+    }
+
+    // ---- conexões salvas ----
+
+    public async Task NewConnectionAsync(CancellationToken cancellationToken)
+    {
+        var editor = new ConnectionEditorViewModel(_client);
+        if (await _dialogs.EditConnectionAsync(editor))
+            await SaveAsync(editor, cancellationToken);
+    }
+
+    public async Task EditConnectionAsync(DatabaseNode? node, CancellationToken cancellationToken)
+    {
+        if ((node ?? SelectedNode)?.ConnectionNode is not { Profile: { } profile } connection)
+            return;
+
+        var editor = new ConnectionEditorViewModel(_client, profile);
+        if (!await _dialogs.EditConnectionAsync(editor))
+            return;
+
+        if (connection.Connection is not null)
+            await DisconnectAsync(connection, cancellationToken);
+
+        await SaveAsync(editor, cancellationToken);
+    }
+
+    private async Task SaveAsync(ConnectionEditorViewModel editor, CancellationToken cancellationToken)
+    {
+        var built = editor.Build();
+        if (built.IsFailure)
+        {
+            Notice = built.Error.Message;
+            return;
+        }
+
+        var profile = built.Value!;
+        if (editor.Password.Length > 0)
+        {
+            var unlocked = await _client.UnlockAsync(profile.Id, editor.Password, editor.Remember, cancellationToken);
+            if (unlocked.IsFailure)
+                Notice = unlocked.Error.Message;
+            else if (editor.Remember && !unlocked.Value)
+                Notice = "O cofre do sistema não guardou a senha; ela vale até fechar a IDE.";
+        }
+
+        _list = _list.Save(profile);
+        await _store.SaveAsync(_list, cancellationToken);
+        var index = _roots.FindIndex(root => root.Profile?.Id == profile.Id);
+        var node = ConnectionNode(profile);
+        if (index >= 0)
+            _roots[index] = node;
+        else
+            _roots.Add(node);
+
+        Rebuild();
+        SelectedNode = node;
+    }
+
+    public async Task DeleteConnectionAsync(DatabaseNode? node, CancellationToken cancellationToken)
+    {
+        if ((node ?? SelectedNode)?.ConnectionNode is not { Profile: { } profile } connection)
+            return;
+
+        if (_confirm is not null && !await _confirm.ConfirmAsync(
+            "Apagar conexão",
+            $"Apagar a conexão {profile.Name}?",
+            "A senha guardada no cofre do sistema também é apagada.",
+            "Apagar"))
+        {
+            return;
+        }
+
+        if (connection.Connection is not null)
+            await DisconnectAsync(connection, cancellationToken);
+
+        var forgotten = await _client.ForgetAsync(profile.Id, cancellationToken);
+        if (forgotten.IsFailure)
+            Notice = forgotten.Error.Message;
+
+        _list = _list.Remove(profile.Id);
+        await _store.SaveAsync(_list, cancellationToken);
+        _roots.Remove(connection);
+        Rebuild();
+    }
+
+    /// <summary>Esquece a senha (memória e cofre): a próxima conexão pergunta de novo.</summary>
+    public async Task ForgetPasswordAsync(DatabaseNode? node, CancellationToken cancellationToken)
+    {
+        if ((node ?? SelectedNode)?.ConnectionNode is not { Profile: { } profile })
+            return;
+
+        var forgotten = await _client.ForgetAsync(profile.Id, cancellationToken);
+        Notice = forgotten.IsFailure ? forgotten.Error.Message : $"Senha de {profile.Name} esquecida.";
+    }
+
+    /// <summary>Traz os perfis do OraView que ainda não existem aqui. Só perfis: a senha é pedida ao conectar.</summary>
+    public async Task<int> ImportOraViewAsync(string? path, CancellationToken cancellationToken)
+    {
+        path ??= OraViewProfiles.Locate();
+        if (path is null)
+        {
+            Notice = "Não encontrei as conexões do OraView neste computador.";
+            return 0;
+        }
+
+        IReadOnlyList<ConnectionProfile> found;
+        try
+        {
+            found = await OraViewProfiles.ReadAsync(path, cancellationToken);
+        }
+        catch (Exception exception) when (exception is IOException or UnauthorizedAccessException or System.Text.Json.JsonException)
+        {
+            LogImportFailed(_logger, path, exception);
+            Notice = "Não consegui ler as conexões do OraView.";
+            return 0;
+        }
+
+        var added = found.Where(profile => _list.Profiles.All(existing => existing.Id != profile.Id)).ToList();
+        foreach (var profile in added)
+        {
+            _list = _list.Save(profile);
+            _roots.Add(ConnectionNode(profile));
+        }
+
+        if (added.Count > 0)
+            await _store.SaveAsync(_list, cancellationToken);
+
+        Notice = added.Count switch
+        {
+            0 when found.Count > 0 => "As conexões do OraView já estão aqui.",
+            0 => "O OraView não tem conexões salvas.",
+            1 => "1 conexão importada do OraView. A senha é pedida na primeira vez que conectar.",
+            _ => $"{added.Count} conexões importadas do OraView. A senha é pedida na primeira vez que conectar.",
+        };
+        Rebuild();
+        return added.Count;
+    }
+
+    /// <summary>Ao fechar a solução ou a IDE: fecha as conexões abertas (o servidor desfaz o que estiver pendente).</summary>
+    public async Task CloseAllAsync(CancellationToken cancellationToken)
+    {
+        foreach (var root in _roots.Where(root => root.Connection is not null).ToList())
+            await DisconnectAsync(root, cancellationToken);
+    }
+
+    public void DismissNotice() => Notice = null;
+
+    [LoggerMessage(Level = LogLevel.Warning, Message = "Conexão {Name} não abriu ({Code})")]
+    private static partial void LogConnectFailed(ILogger logger, string name, string code);
+
+    [LoggerMessage(Level = LogLevel.Warning, Message = "Falha ao ler as conexões do OraView em {Path}")]
+    private static partial void LogImportFailed(ILogger logger, string path, Exception exception);
+}

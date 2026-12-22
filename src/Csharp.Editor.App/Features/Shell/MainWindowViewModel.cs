@@ -1,6 +1,7 @@
 using CommunityToolkit.Mvvm.ComponentModel;
 
 using Csharp.Editor.App.Features.Commands;
+using Csharp.Editor.App.Features.Database;
 using Csharp.Editor.App.Features.Editor;
 using Csharp.Editor.App.Features.Explorer;
 using Csharp.Editor.App.Features.Problems;
@@ -61,9 +62,11 @@ internal sealed partial class MainWindowViewModel : ObservableObject
         IClipboardText? clipboard = null,
         IFocusedText? focusedText = null,
         Csharp.Editor.Protocol.Lsp.Restore.RestoreFeature? restore = null,
-        IUrlLauncher? urls = null)
+        IUrlLauncher? urls = null,
+        DatabaseViewModel? database = null)
     {
         (_restore, _urls) = (restore, urls);
+        Database = database;
         (ToolWindows, Claude) = (toolWindows, claude);
         (Terminal, _clipboard) = (terminalPanel, clipboard);
         toolWindows.PropertyChanged += (_, e) =>
@@ -95,6 +98,8 @@ internal sealed partial class MainWindowViewModel : ObservableObject
 
         RegisterCommands();
         RegisterClaudeCommands();
+        RegisterDatabaseCommands();
+        WireDatabase();
         claude.AvailabilityChanged += _commands.RefreshAvailability;
         claude.SendCommand = _commands.Command(CommandIds.ClaudeSend);
         claude.StopCommand = _commands.Command(CommandIds.ClaudeStop);
@@ -235,6 +240,8 @@ internal sealed partial class MainWindowViewModel : ObservableObject
         await ToolWindows.LoadAsync(CancellationToken.None);
         BuildSideBar();
         await Welcome.LoadAsync(CancellationToken.None);
+        if (Database is not null)
+            await Database.LoadAsync(CancellationToken.None);
 
         var (initialPath, behavior, recents) = (InitialPath, _settings.Current.OnStartup, Welcome.Recents);
         var target = await Task.Run(() => StartupTarget.Resolve(initialPath, behavior, recents, path => File.Exists(path) || Directory.Exists(path)));
@@ -404,6 +411,8 @@ internal sealed partial class MainWindowViewModel : ObservableObject
 
         SideBarTop.Clear();
         SideBarTop.Add(Item(CommandIds.ViewToggleExplorer, "folder"));
+        if (Database is not null)
+            SideBarTop.Add(Item(CommandIds.ViewToggleDatabase, "database"));
         SideBarBottom.Clear();
         SideBarBottom.Add(Item(CommandIds.ViewToggleProblems, "tool-problems"));
         SideBarBottom.Add(Item(CommandIds.ViewToggleTerminal, "shell"));
@@ -422,7 +431,8 @@ internal sealed partial class MainWindowViewModel : ObservableObject
         {
             item.IsActive = item.CommandId switch
             {
-                CommandIds.ViewToggleExplorer => ToolWindows.IsExplorerVisible,
+                CommandIds.ViewToggleExplorer => ToolWindows.IsExplorerVisible && !ToolWindows.IsDatabaseView,
+                CommandIds.ViewToggleDatabase => ToolWindows.IsExplorerVisible && ToolWindows.IsDatabaseView,
                 CommandIds.ViewToggleProblems => ToolWindows.IsProblemsVisible,
                 CommandIds.ViewToggleTerminal => ToolWindows.IsTerminalVisible,
                 CommandIds.ClaudeToggle => ToolWindows.IsClaudeVisible,
@@ -704,8 +714,8 @@ internal sealed partial class MainWindowViewModel : ObservableObject
         _commands.Register(
             CommandIds.EditorCloseTab,
             "Fechar aba",
-            parameter => Editor.CloseAsync(parameter as EditorDocumentViewModel),
-            parameter => parameter is EditorDocumentViewModel || Editor.ActiveTab is not null);
+            parameter => Editor.CloseItemAsync(parameter as WorkspaceTab),
+            parameter => parameter is WorkspaceTab || Editor.ActiveItem is not null);
         _commands.Register(
             CommandIds.ExplorerRevealActiveFile,
             "Selecionar arquivo atual no explorer",
@@ -829,6 +839,8 @@ internal sealed partial class MainWindowViewModel : ObservableObject
         await Terminal.CloseAllAsync();
         Terminal.WorkingDirectory = null;
         await Claude.CloseSolutionAsync();
+        if (Database is not null)
+            await Database.CloseAllAsync(CancellationToken.None);
         await _host.CloseAsync(CancellationToken.None);
         Explorer.Clear();
         Problems.SetRoot(null);
@@ -847,9 +859,19 @@ internal sealed partial class MainWindowViewModel : ObservableObject
     /// <summary>Antes de sair: confirma arquivos não salvos. Devolve <c>false</c> se o usuário cancelar.</summary>
     public Task<bool> ConfirmExitAsync() => Editor.ConfirmCloseAllAsync();
 
+    private async Task ShutdownDatabaseAsync()
+    {
+        if (Database is null)
+            return;
+
+        await Database.CloseAllAsync(CancellationToken.None);
+        if (Database.Client is IAsyncDisposable client)
+            await client.DisposeAsync();
+    }
+
     public async Task ShutdownAsync()
     {
-        await Task.WhenAll(Terminal.CloseAllAsync(), Claude.ShutdownAsync(), _host.DisposeAsync().AsTask());
+        await Task.WhenAll(Terminal.CloseAllAsync(), Claude.ShutdownAsync(), _host.DisposeAsync().AsTask(), ShutdownDatabaseAsync());
         await _metrics.DisposeAsync();
     }
 }

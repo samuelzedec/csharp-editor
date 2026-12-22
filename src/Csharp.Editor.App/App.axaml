@@ -1,6 +1,7 @@
 <Application xmlns="https://github.com/avaloniaui"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              xmlns:semi="https://irihi.tech/semi"
+             xmlns:database="using:Csharp.Editor.App.Features.Database"
              x:Class="Csharp.Editor.App.App"
              Name="Csharp.Editor"
              RequestedThemeVariant="Dark">
@@ -12,11 +13,18 @@
       </ResourceDictionary.MergedDictionaries>
     </ResourceDictionary>
   </Application.Resources>
+  <Application.DataTemplates>
+    <!-- Abas não textuais do workspace (ADR-0020): cada tipo escolhe sua view. -->
+    <DataTemplate DataType="database:TableTabViewModel">
+      <database:TableTabView />
+    </DataTemplate>
+  </Application.DataTemplates>
   <Application.Styles>
     <semi:SemiTheme />
     <StyleInclude Source="avares://Semi.Avalonia.AvaloniaEdit/AvaloniaEditSemiTheme.axaml" />
     <StyleInclude Source="avares://Csharp.Editor.App/Theme/Styles.axaml" />
     <StyleInclude Source="avares://Csharp.Editor.App/Theme/Markdown.axaml" />
     <StyleInclude Source="avares://Csharp.Editor.App/Theme/Claude.axaml" />
+    <StyleInclude Source="avares://Csharp.Editor.App/Theme/Database.axaml" />
   </Application.Styles>
 </Application>

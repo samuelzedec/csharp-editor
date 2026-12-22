@@ -18,6 +18,13 @@ internal sealed partial class ToolWindowsViewModel(ILayoutStore store, TimeSpan?
     [ObservableProperty]
     public partial double ExplorerWidth { get; set; } = LayoutState.Default.ExplorerWidth;
 
+    /// <summary>
+    /// O painel da esquerda mostra o Explorer ou o Banco de dados, um de cada vez. Não é salvo: a IDE abre
+    /// no Explorer.
+    /// </summary>
+    [ObservableProperty]
+    public partial bool IsDatabaseView { get; set; }
+
     [ObservableProperty]
     public partial bool IsProblemsVisible { get; set; } = LayoutState.Default.ProblemsVisible;
 
@@ -64,7 +71,23 @@ internal sealed partial class ToolWindowsViewModel(ILayoutStore store, TimeSpan?
         }
     }
 
-    public void ToggleExplorer() => IsExplorerVisible = !IsExplorerVisible;
+    /// <summary>Mostra o Explorer; se ele já está à vista, esconde o painel.</summary>
+    public void ToggleExplorer() => ToggleSide(database: false);
+
+    /// <summary>Mostra o Banco de dados no painel da esquerda; se ele já está à vista, esconde o painel.</summary>
+    public void ToggleDatabase() => ToggleSide(database: true);
+
+    private void ToggleSide(bool database)
+    {
+        if (IsExplorerVisible && IsDatabaseView == database)
+        {
+            IsExplorerVisible = false;
+            return;
+        }
+
+        IsDatabaseView = database;
+        IsExplorerVisible = true;
+    }
 
     /// <summary>Problemas e Terminal dividem o painel de baixo: mostrar um esconde o outro.</summary>
     public void ToggleProblems()
@@ -113,7 +136,7 @@ internal sealed partial class ToolWindowsViewModel(ILayoutStore store, TimeSpan?
     protected override void OnPropertyChanged(System.ComponentModel.PropertyChangedEventArgs e)
     {
         base.OnPropertyChanged(e);
-        if (_loading || e.PropertyName is nameof(Saving) or nameof(State) or nameof(IsTerminalVisible))
+        if (_loading || e.PropertyName is nameof(Saving) or nameof(State) or nameof(IsTerminalVisible) or nameof(IsDatabaseView))
             return;
 
         _pendingSave?.Cancel();

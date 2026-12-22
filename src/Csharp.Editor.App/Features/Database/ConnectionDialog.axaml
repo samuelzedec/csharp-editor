@@ -1,0 +1,80 @@
+<Window xmlns="https://github.com/avaloniaui"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:database="using:Csharp.Editor.App.Features.Database"
+        x:Class="Csharp.Editor.App.Features.Database.ConnectionDialog"
+        x:DataType="database:ConnectionEditorViewModel"
+        x:CompileBindings="True"
+        Title="{Binding Title}"
+        Width="560"
+        SizeToContent="Height"
+        CanResize="False"
+        WindowStartupLocation="CenterOwner"
+        ShowInTaskbar="False"
+        Background="{DynamicResource Editor.Background.Panel}">
+  <StackPanel Margin="20" Spacing="14">
+    <StackPanel Spacing="4">
+      <TextBox Name="ConnectionStringBox"
+               Text="{Binding ConnectionString}"
+               PlaceholderText="Cole uma connection string para preencher os campos"
+               FontFamily="{StaticResource Font.Code}"
+               FontSize="12" />
+      <TextBlock Classes="Muted" FontSize="11" Text="Host=…;Username=…, postgres://usuário@host/banco ou host:1521/serviço do Oracle" />
+    </StackPanel>
+
+    <Grid ColumnDefinitions="110,*" RowDefinitions="Auto,Auto,Auto,Auto,Auto,Auto,Auto,Auto,Auto,Auto,Auto,Auto" RowSpacing="8">
+      <TextBlock Grid.Row="0" Classes="DbLabel" Text="Banco" />
+      <ComboBox Grid.Row="0" Grid.Column="1" ItemsSource="{Binding KindOptions}" SelectedItem="{Binding Kind}" HorizontalAlignment="Stretch" />
+
+      <TextBlock Grid.Row="1" Classes="DbLabel" Text="Nome" />
+      <TextBox Grid.Row="1" Grid.Column="1" Text="{Binding Name}" PlaceholderText="como aparece no painel" />
+
+      <TextBlock Grid.Row="2" Classes="DbLabel" Text="Host" />
+      <Grid Grid.Row="2" Grid.Column="1" ColumnDefinitions="*,8,Auto,8,80">
+        <TextBox Grid.Column="0" Text="{Binding Host}" PlaceholderText="localhost ou (DESCRIPTION=…)" />
+        <TextBlock Grid.Column="2" Classes="DbLabel" Margin="0" Text="Porta" />
+        <TextBox Grid.Column="4" Text="{Binding Port}" />
+      </Grid>
+
+      <TextBlock Grid.Row="3" Classes="DbLabel" Text="{Binding DatabaseLabel}" />
+      <TextBox Grid.Row="3" Grid.Column="1" Text="{Binding Database}" />
+
+      <TextBlock Grid.Row="4" Classes="DbLabel" Text="Usuário" />
+      <TextBox Grid.Row="4" Grid.Column="1" Text="{Binding Username}" />
+
+      <TextBlock Grid.Row="5" Classes="DbLabel" Text="Senha" />
+      <DockPanel Grid.Row="5" Grid.Column="1">
+        <CheckBox DockPanel.Dock="Right" Margin="10,0,0,0" Content="Lembrar no cofre" IsChecked="{Binding Remember}" ToolTip.Tip="Guarda a senha no cofre do sistema (Keychain, Gerenciador de Credenciais ou Secret Service)" />
+        <TextBox Text="{Binding Password}" PasswordChar="•" PlaceholderText="pedida ao conectar se ficar vazia" />
+      </DockPanel>
+
+      <TextBlock Grid.Row="6" Classes="DbLabel" Text="Schema padrão" />
+      <TextBox Grid.Row="6" Grid.Column="1" Text="{Binding DefaultSchema}" PlaceholderText="o do usuário" />
+
+      <TextBlock Grid.Row="7" Classes="DbLabel" Text="Acesso" />
+      <ComboBox Grid.Row="7" Grid.Column="1" ItemsSource="{Binding AccessOptions}" SelectedItem="{Binding Access}" HorizontalAlignment="Stretch" />
+
+      <TextBlock Grid.Row="8" Classes="DbLabel" Text="O Claude vê" />
+      <ComboBox Grid.Row="8" Grid.Column="1" ItemsSource="{Binding ClaudeOptions}" SelectedItem="{Binding Claude}" HorizontalAlignment="Stretch" />
+
+      <TextBlock Grid.Row="9" Classes="DbLabel" Text="Cor" />
+      <ComboBox Grid.Row="9" Grid.Column="1" ItemsSource="{Binding ColorOptions}" SelectedItem="{Binding Color}" HorizontalAlignment="Stretch" />
+
+      <TextBlock Grid.Row="10" Classes="DbLabel" Text="Opções" />
+      <TextBox Grid.Row="10" Grid.Column="1" Text="{Binding Options}" PlaceholderText="SSL Mode=Require" FontFamily="{StaticResource Font.Code}" FontSize="12" />
+    </Grid>
+
+    <TextBlock Text="{Binding Status}"
+               Classes="Muted"
+               Classes.DbStatusError="{Binding StatusIsError}"
+               TextWrapping="Wrap"
+               IsVisible="{Binding HasStatus}" />
+
+    <DockPanel>
+      <Button DockPanel.Dock="Left" Content="Testar conexão" Click="OnTest" IsEnabled="{Binding !IsTesting}" />
+      <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" Spacing="8">
+        <Button Content="Cancelar" IsCancel="True" MinWidth="96" Click="OnCancel" />
+        <Button Classes="Primary" Content="Salvar" IsDefault="True" MinWidth="96" Click="OnSave" />
+      </StackPanel>
+    </DockPanel>
+  </StackPanel>
+</Window>

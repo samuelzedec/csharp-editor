@@ -13,6 +13,18 @@
   </ItemGroup>
 
   <ItemGroup>
+    <!--
+      Servidor de dados (ADR-0019): outro processo. Compila junto para o launcher achar o executável, mas
+      nunca entra como assembly da App (sem driver de banco no processo da UI, nem no AOT).
+    -->
+    <ProjectReference Include="..\Csharp.Editor.Data.Server\Csharp.Editor.Data.Server.csproj"
+                      ReferenceOutputAssembly="false"
+                      Private="false"
+                      SkipGetTargetFrameworkProperties="true"
+                      GlobalPropertiesToRemove="RuntimeIdentifier;SelfContained;PublishAot" />
+  </ItemGroup>
+
+  <ItemGroup>
     <PackageReference Include="Avalonia" />
     <PackageReference Include="Avalonia.Desktop" />
     <PackageReference Include="Avalonia.Fonts.Inter" />
@@ -41,6 +53,16 @@
 
   <ItemGroup>
     <InternalsVisibleTo Include="Csharp.Editor.UnitTests" />
+    <!-- NSubstitute cria os dublês das interfaces internas da App nos testes. -->
+    <InternalsVisibleTo Include="DynamicProxyGenAssembly2" />
   </ItemGroup>
+
+  <!-- No publish, o servidor de dados vai para data-server/, onde o DataServerLauncher procura primeiro. -->
+  <Target Name="PublishDataServer" AfterTargets="Publish">
+    <MSBuild Projects="..\Csharp.Editor.Data.Server\Csharp.Editor.Data.Server.csproj"
+             Targets="Publish"
+             Properties="Configuration=$(Configuration);PublishDir=$(PublishDir)data-server/"
+             RemoveProperties="RuntimeIdentifier;SelfContained;PublishAot;_IsPublishing" />
+  </Target>
 
 </Project>
