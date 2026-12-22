@@ -86,6 +86,8 @@ A Fase 0 entrega um painel básico (indentação, espaços em branco, fonte). Na
 
 ## Barra de execução — Fase 1E
 
+Detalhada em [`08-fase-1e-executar-depurar.md`](08-fase-1e-executar-depurar.md) (E1).
+
 Pedido do autor durante a Fase 1C (2026-12-21):
 
 - Botões de executar, depurar (e parar) no canto superior direito, onde hoje fica a engrenagem de

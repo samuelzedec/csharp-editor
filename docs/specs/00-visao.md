@@ -36,8 +36,10 @@ próximas são escritas quando chegarmos nelas, com o que aprendemos.
 | 1C — Terminal | Terminal integrado com abas e divisões, ajustes de layout (antes da 1B, por decisão do autor) | Não precisar do terminal externo |
 | 1B — Testes | Painel de testes e execução pela margem, estilo Rider (xUnit, NUnit, MSTest; MTP e VSTest) | Rodar e depurar falhas sem terminal |
 | 1D — Atalhos | Presets e importação de keymap (Rider, VS Code, Visual Studio), editor de atalhos, command palette | Quem vem de outra IDE se sente em casa |
-| 1E — Executar e depurar | Build/run, debugger (netcoredbg), decompilação em go-to-definition, git básico | O autor usa a IDE no dia a dia? |
-| 2 — Engine próprio | Backend próprio com índice persistente, find usages rápido, análise da solução, gerenciador NuGet com CPM | Find usages mais rápido que o do servidor oficial |
+| 1E — Executar e depurar | Barra de execução, build/run, debugger (netcoredbg), depurar testes, decompilação em go-to-definition | O autor usa a IDE no dia a dia? |
+| 1F — Pacotes NuGet | Instalados, busca, instalar/atualizar/remover com CPM, vulnerabilidades (antecipado da Fase 2) | Gerenciar pacotes sem terminal |
+| 1G — Git básico | Status no explorer e na margem, commit, branches, pull/push (pode andar em paralelo à 1E) | Commitar sem sair da IDE |
+| 2 — Engine próprio | Backend próprio com índice persistente, find usages rápido, análise da solução, nó Dependencies fiel ao MSBuild | Find usages mais rápido que o do servidor oficial |
 | 3 — Diferencial | Inspeções de arquitetura, DI, EF Core e mensageria; valores inline no debug; IL ↔ C#; Assembly Explorer | Usuários beta trocariam de IDE por isso? |
 | 4 — Plataforma | API de plugins out-of-process; IA usando o índice semântico como contexto | Produto aberto a extensões de terceiros |
 
