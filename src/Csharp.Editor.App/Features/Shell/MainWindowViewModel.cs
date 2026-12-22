@@ -62,8 +62,10 @@ internal sealed partial class MainWindowViewModel : ObservableObject
         IClipboardText? clipboard = null,
         IFocusedText? focusedText = null,
         Csharp.Editor.Protocol.Lsp.Restore.RestoreFeature? restore = null,
-        IUrlLauncher? urls = null)
+        IUrlLauncher? urls = null,
+        Tests.TestMarkersService? testMarkers = null)
     {
+        _testMarkers = testMarkers;
         (_restore, _urls) = (restore, urls);
         (ToolWindows, Claude, Tests) = (toolWindows, claude, tests);
         (Terminal, _clipboard) = (terminalPanel, clipboard);
@@ -90,6 +92,7 @@ internal sealed partial class MainWindowViewModel : ObservableObject
         _host.StatusChanged += status => _ui.Post(() => StatusBar.Status = status);
         _host.ProjectsInitialized += elapsed =>
         {
+            _ui.Post(() => _testMarkers?.RefreshAll());
             metrics.Record("solution.projects_initialized", elapsed.TotalMilliseconds, "ms");
             _ = SampleMemoryAsync();
         };

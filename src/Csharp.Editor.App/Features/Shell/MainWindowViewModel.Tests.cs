@@ -10,6 +10,8 @@ internal sealed partial class MainWindowViewModel
     /// <summary>Abrindo o painel para executar: a execução já descobre, o painel não precisa descobrir antes.</summary>
     private bool _showingTestsForRun;
 
+    private readonly TestMarkersService? _testMarkers;
+
     private void WireTests()
     {
         Tests.RunAllCommand = _commands.Command(CommandIds.TestsRunAll);
@@ -18,6 +20,7 @@ internal sealed partial class MainWindowViewModel
         Tests.RerunLastCommand = _commands.Command(CommandIds.TestsRerunLast);
         Tests.CancelCommand = _commands.Command(CommandIds.TestsCancel);
         Tests.OpenFrameCommand = _commands.Command(CommandIds.TestsOpenLocation);
+        Editor.RunTestMarker = _commands.Command(CommandIds.TestsRunMarker);
         Tests.AvailabilityChanged += _commands.RefreshAvailability;
         Tests.NavigateRequested += (path, line) => _ = OpenFileAsync(path, new TextPosition(Math.Max(0, line - 1), 0));
     }
@@ -34,16 +37,7 @@ internal sealed partial class MainWindowViewModel
         void RegisterRun(string id, string title, Func<Task> run, Func<bool> canExecute) =>
             _commands.Register(id, title, _ =>
             {
-                _showingTestsForRun = true;
-                try
-                {
-                    ToolWindows.ShowTests();
-                }
-                finally
-                {
-                    _showingTestsForRun = false;
-                }
-
+                ShowTestsForRun();
                 return run();
             }, _ => IsSolutionOpen && canExecute());
 
@@ -51,6 +45,19 @@ internal sealed partial class MainWindowViewModel
         RegisterRun(CommandIds.TestsRunSelected, "Executar testes selecionados", Tests.RunSelectedAsync, () => Tests.CanRunSelected);
         RegisterRun(CommandIds.TestsRunFailed, "Executar testes que falharam", Tests.RunFailedAsync, () => Tests.CanRunFailed);
         RegisterRun(CommandIds.TestsRerunLast, "Repetir última execução de testes", Tests.RerunLastAsync, () => Tests.CanRerunLast);
+        RegisterRun(CommandIds.TestsRunAtCursor, "Executar o teste do cursor", () => MarkerAtCursor() is { } marker ? Tests.RunMarkerAsync(marker) : Task.CompletedTask, () => Tests.CanRun && MarkerAtCursor() is not null);
+        _commands.Register(
+            CommandIds.TestsRunMarker,
+            "Executar os testes do marcador",
+            parameter =>
+            {
+                if (parameter is not TestMarker marker)
+                    return Task.CompletedTask;
+
+                ShowTestsForRun();
+                return Tests.RunMarkerAsync(marker);
+            },
+            parameter => parameter is TestMarker && IsSolutionOpen && Tests.CanRun);
         _commands.Register(CommandIds.TestsCancel, "Cancelar execução de testes", _ =>
         {
             Tests.Cancel();
@@ -67,5 +74,34 @@ internal sealed partial class MainWindowViewModel
                 return Task.CompletedTask;
             },
             parameter => parameter is StackFrameLine { IsLink: true } && IsSolutionOpen);
+    }
+
+    private void ShowTestsForRun()
+    {
+        _showingTestsForRun = true;
+        try
+        {
+            ToolWindows.ShowTests();
+        }
+        finally
+        {
+            _showingTestsForRun = false;
+        }
+    }
+
+    /// <summary>
+    /// Marcador do cursor na aba ativa: o método de teste mais próximo acima do cursor e, sem método, a
+    /// classe. A lente marca só o nome, então um método comum logo abaixo de um teste conta como o teste.
+    /// </summary>
+    internal TestMarker? MarkerAtCursor()
+    {
+        if (Editor.ActiveTab is not { Review: null } tab || tab.TestMarkers.Count == 0)
+            return null;
+
+        var line = tab.Caret.Line + 1;
+        var above = tab.TestMarkers.Where(marker => marker.Line is { } markerLine && markerLine <= line).ToList();
+        return above.LastOrDefault(marker => !marker.IsClass)
+            ?? above.LastOrDefault(marker => marker.IsClass)
+            ?? tab.TestMarkers.FirstOrDefault(marker => marker.IsClass);
     }
 }

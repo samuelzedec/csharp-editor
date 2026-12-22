@@ -103,6 +103,9 @@ internal sealed partial class TestsPanelViewModel : ObservableObject
     /// <summary>A disponibilidade das ações mudou (ocupado, seleção, falhas).</summary>
     public event Action? AvailabilityChanged;
 
+    /// <summary>Árvore ou resultados mudaram (a margem do editor recalcula o estado dos marcadores).</summary>
+    public event Action? StateChanged;
+
     /// <summary>Pedido de abrir um arquivo na linha (a partir de 1).</summary>
     public event Action<string, int>? NavigateRequested;
 
@@ -134,6 +137,7 @@ internal sealed partial class TestsPanelViewModel : ObservableObject
         SelectedRow = null;
         Rows = [];
         ResetTraits([]);
+        StateChanged?.Invoke();
         IsBusy = false;
         _status = new TestSessionStatus(TestSessionActivity.Idle);
         UpdateStatus();
@@ -166,6 +170,34 @@ internal sealed partial class TestsPanelViewModel : ObservableObject
     };
 
     public void Cancel() => _session.Cancel();
+
+    /// <summary>
+    /// Executa os testes de um marcador da margem. Antes da primeira descoberta não há ids: a operação
+    /// descobre primeiro e só então procura os testes do marcador na árvore.
+    /// </summary>
+    public Task RunMarkerAsync(TestMarker marker) =>
+        StartAsync(null, async (session, token) =>
+        {
+            List<string> ids = [.. session.Trees.SelectMany(tree => tree.Tests()).Where(marker.Matches).Select(test => test.Id)];
+            if (ids.Count == 0)
+                return Error.NotFound($"O runner não encontrou testes para {marker.DisplayName}.");
+
+            _lastRun = new LastRun(ids);
+            return await session.RunAsync(ids, token);
+        }, isRun: true);
+
+    /// <summary>Estado agregado dos testes do marcador; sem testes conhecidos, não executado.</summary>
+    public TestOutcome OutcomeOf(TestMarker marker)
+    {
+        TestTally total = default;
+        foreach (var test in _trees.SelectMany(tree => tree.Tests()).Where(marker.Matches))
+        {
+            var result = _results.GetValueOrDefault(test.Id);
+            total += TestTally.Of(result?.Outcome ?? TestOutcome.NotRun, result?.Duration);
+        }
+
+        return total.Outcome;
+    }
 
     /// <summary>Ao sair: cancela o que estiver rodando, espera um pouco o fim e libera a sessão.</summary>
     public async Task ShutdownAsync()
@@ -230,7 +262,7 @@ internal sealed partial class TestsPanelViewModel : ObservableObject
         AvailabilityChanged?.Invoke();
     }
 
-    private Task StartAsync(LastRun? run, Func<ITestSession, CancellationToken, Task<Result>> operation)
+    private Task StartAsync(LastRun? run, Func<ITestSession, CancellationToken, Task<Result>> operation, bool isRun = false)
     {
         if (_target is null || IsBusy)
             return Task.CompletedTask;
@@ -241,7 +273,7 @@ internal sealed partial class TestsPanelViewModel : ObservableObject
         IsBusy = true;
         _operationError = null;
         UpdateNotice();
-        return Operation = RunOperationAsync(_generation, run is not null, operation);
+        return Operation = RunOperationAsync(_generation, isRun || run is not null, operation);
     }
 
     private async Task RunOperationAsync(int generation, bool isRun, Func<ITestSession, CancellationToken, Task<Result>> operation)
@@ -314,6 +346,7 @@ internal sealed partial class TestsPanelViewModel : ObservableObject
         Rebuild();
         UpdateNotice();
         UpdateStatus();
+        StateChanged?.Invoke();
     }
 
     private void ApplyResults(IReadOnlyList<TestCaseResult> batch)
@@ -332,6 +365,7 @@ internal sealed partial class TestsPanelViewModel : ObservableObject
         UpdateDetail();
         UpdateStatus();
         AvailabilityChanged?.Invoke();
+        StateChanged?.Invoke();
     }
 
     private void ResetTraits(IEnumerable<string> traits)

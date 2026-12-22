@@ -5,6 +5,7 @@ using Avalonia.Threading;
 using AvaloniaEdit.TextMate;
 
 using Csharp.Editor.App.Features.Settings;
+using Csharp.Editor.App.Features.Tests;
 using Csharp.Editor.Core.Text;
 
 namespace Csharp.Editor.App.Features.Editor;
@@ -27,6 +28,7 @@ internal sealed partial class EditorView : UserControl
     private EditorWorkspaceViewModel? _viewModel;
     private EditorDocumentViewModel? _shownDocument;
     private readonly LightbulbMargin _lightbulb = new();
+    private readonly TestMargin _testMargin = new();
     private ContextMenu? _quickActionsMenu;
     private QuickActionsViewModel? _quickActions;
     private RenameViewModel? _rename;
@@ -63,6 +65,7 @@ internal sealed partial class EditorView : UserControl
             Editor.Focus();
             _ = _quickActions?.RequestAsync();
         };
+        _testMargin.MarkerClicked += ShowTestMenu;
         Editor.TextArea.TextView.ScrollOffsetChanged += (_, _) => _quickActionsMenu?.Close();
         InitializeMarkdown();
         DataContextChanged += (_, _) => Attach(DataContext as EditorWorkspaceViewModel);
@@ -104,7 +107,39 @@ internal sealed partial class EditorView : UserControl
     {
         var margins = Editor.TextArea.LeftMargins;
         margins.Remove(_lightbulb);
-        margins.Insert(Editor.ShowLineNumbers ? Math.Min(1, margins.Count) : 0, _lightbulb);
+        margins.Remove(_testMargin);
+        var index = Editor.ShowLineNumbers ? Math.Min(1, margins.Count) : 0;
+        margins.Insert(index, _lightbulb);
+        margins.Insert(index + 1, _testMargin);
+    }
+
+    /// <summary>Marcadores de teste do documento mostrado; na revisão de edição não há marcadores.</summary>
+    private void ShowTestMarkers()
+    {
+        _testMargin.Markers = _shownDocument is { Review: null } shown ? shown.TestMarkers : [];
+        _testMargin.InvalidateMeasure();
+    }
+
+    /// <summary>Menu Executar do marcador: executar agora; depurar só na Fase 1E.</summary>
+    private void ShowTestMenu(TestMarker marker, Avalonia.Point point)
+    {
+        var run = new MenuItem
+        {
+            Header = marker.IsClass ? $"Executar os testes de {marker.ClassName}" : $"Executar {marker.MethodName}",
+            Command = _viewModel?.RunTestMarker,
+            CommandParameter = marker,
+        };
+        var debug = new MenuItem { Header = "Depurar", IsEnabled = false };
+        ToolTip.SetTip(debug, "Disponível na Fase 1E");
+        var menu = new ContextMenu
+        {
+            ItemsSource = new List<Control> { run, debug },
+            Placement = PlacementMode.Bottom,
+            PlacementRect = new Avalonia.Rect(point, new Avalonia.Size(1, 1)),
+            PlacementTarget = _testMargin,
+        };
+        menu.Closed += (_, _) => Editor.Focus();
+        menu.Open(_testMargin);
     }
 
     private void ApplySettings(UserSettings settings)
@@ -403,6 +438,8 @@ internal sealed partial class EditorView : UserControl
             ApplyIndentation(document.Indentation);
         else if (e.PropertyName == nameof(EditorDocumentViewModel.Diagnostics))
             ShowDiagnostics();
+        else if (e.PropertyName == nameof(EditorDocumentViewModel.TestMarkers))
+            ShowTestMarkers();
         else if (e.PropertyName == nameof(EditorDocumentViewModel.Review))
             ShowDocument(_shownDocument);
     }
@@ -428,6 +465,7 @@ internal sealed partial class EditorView : UserControl
         ShowDiagnostics();
         ShowLineNumbers();
         ShowLightbulb();
+        ShowTestMarkers();
         if (document?.Review is not null)
         {
             _rename?.Cancel();

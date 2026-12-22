@@ -75,6 +75,9 @@ internal sealed partial class EditorWorkspaceViewModel : ObservableObject
     /// <summary>Ir para definição (comando <c>editor.goToDefinition</c>), ligado pelo shell; parâmetro opcional: posição.</summary>
     public System.Windows.Input.ICommand? GoToDefinition { get; set; }
 
+    /// <summary>Executar os testes de um marcador da margem (comando <c>tests.runMarker</c>), ligado pelo shell.</summary>
+    public System.Windows.Input.ICommand? RunTestMarker { get; set; }
+
     /// <summary>Pedido para a view abrir o popup de completion (comando <c>editor.triggerCompletion</c>).</summary>
     public event Action? CompletionRequested;
 

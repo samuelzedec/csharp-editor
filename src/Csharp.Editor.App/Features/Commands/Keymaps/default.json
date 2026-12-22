@@ -45,6 +45,7 @@
     { "key": "Mod+Shift+V", "command": "markdown.togglePreview" },
     { "key": "Mod+1", "command": "view.toggleExplorer" },
     { "key": "Mod+6", "command": "view.toggleProblems" },
+    { "key": "Ctrl+Shift+R", "command": "tests.runAtCursor", "when": "editorFocus" },
     { "key": "Alt+F12", "command": "view.toggleTerminal" },
     { "key": "Mod+Shift+L", "command": "claude.toggle" },
     { "key": "Mod+I", "command": "claude.askSelection" },

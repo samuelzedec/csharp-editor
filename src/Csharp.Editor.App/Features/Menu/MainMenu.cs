@@ -36,6 +36,7 @@ internal static class MainMenu
         [CommandIds.TerminalOpenLink] = "Mod+clique num link da saída do terminal",
         [CommandIds.TerminalSelect] = "clique no nome do terminal na barra de abas",
         [CommandIds.TestsOpenLocation] = "clique numa linha do stack trace no detalhe do painel Testes",
+        [CommandIds.TestsRunMarker] = "menu Executar do ícone de teste na margem do editor",
     };
 
     public static IReadOnlyList<MenuGroup> Build(bool isMacOS)
@@ -117,6 +118,7 @@ internal static class MainMenu
                 Item(CommandIds.TestsRunSelected),
                 Item(CommandIds.TestsRunFailed),
                 Item(CommandIds.TestsRerunLast),
+                Item(CommandIds.TestsRunAtCursor),
                 separator,
                 Item(CommandIds.TestsCancel),
             ]),

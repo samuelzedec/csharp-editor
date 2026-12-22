@@ -69,6 +69,8 @@ internal static class CommandIds
     public const string TestsRerunLast = "tests.rerunLast";
     public const string TestsCancel = "tests.cancel";
     public const string TestsOpenLocation = "tests.openLocation";
+    public const string TestsRunAtCursor = "tests.runAtCursor";
+    public const string TestsRunMarker = "tests.runMarker";
     public const string ClaudeToggle = "claude.toggle";
     public const string ClaudeAskSelection = "claude.askSelection";
     public const string ClaudeFixProblem = "claude.fixProblem";

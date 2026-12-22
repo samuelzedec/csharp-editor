@@ -76,6 +76,13 @@ internal sealed partial class EditorDocumentViewModel : ObservableObject
     [ObservableProperty]
     public partial TextPosition Caret { get; set; }
 
+    /// <summary>Testes e classes de teste marcados na margem (lentes do Roslyn), com o último resultado.</summary>
+    [ObservableProperty]
+    public partial IReadOnlyList<Tests.TestMarker> TestMarkers { get; set; } = [];
+
+    /// <summary>O estado de algum marcador mudou, sem a lista mudar: a margem redesenha.</summary>
+    public void NotifyTestMarkersChanged() => OnPropertyChanged(nameof(TestMarkers));
+
     /// <summary>Diagnostics atuais do servidor para este arquivo.</summary>
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(HasErrors))]
