@@ -578,6 +578,16 @@ internal sealed partial class EditorView : UserControl
             items.Add(fix);
         }
 
+        foreach (var command in menu.Commands)
+        {
+            if (items.Count > 0 && ReferenceEquals(command, menu.Commands[0]))
+                items.Add(new Separator());
+
+            var item = new MenuItem { Header = command.Title };
+            item.Click += (_, _) => command.Command.Execute(null);
+            items.Add(item);
+        }
+
         var textView = Editor.TextArea.TextView;
         var caret = Editor.TextArea.Caret.CalculateCaretRectangle().Translate(new Avalonia.Vector(-textView.HorizontalOffset, -textView.VerticalOffset));
         var contextMenu = new ContextMenu

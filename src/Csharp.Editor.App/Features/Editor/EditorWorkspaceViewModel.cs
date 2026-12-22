@@ -180,6 +180,9 @@ internal sealed partial class EditorWorkspaceViewModel : ObservableObject
     /// <summary>"Corrigir com Claude", com o diagnostic como parâmetro.</summary>
     public System.Windows.Input.ICommand? FixProblem { get; set; }
 
+    /// <summary>Comandos de outras features para o cursor, somados ao menu de ações rápidas (ADR-0020).</summary>
+    public Func<EditorDocumentViewModel, Task<IReadOnlyList<QuickCommand>>>? QuickCommands { get; set; }
+
     /// <summary>Conflito com o disco: fica com o texto de lá, ou com o do editor.</summary>
     [CommunityToolkit.Mvvm.Input.RelayCommand]
     private void ResolveConflict(bool useDisk) => ActiveTab?.ResolveDiskConflict(useDisk);
