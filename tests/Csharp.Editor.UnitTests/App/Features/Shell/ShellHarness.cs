@@ -64,6 +64,8 @@ internal sealed class ShellHarness : IAsyncDisposable
 
     public IAgentSession Agent { get; } = Substitute.For<IAgentSession>();
 
+    public Tests.FakeTestSession TestSession { get; } = new();
+
     public InMemoryClaudeStore ClaudeStates { get; } = new();
 
     public KeymapProvider Keymaps { get; } = new(NullLogger<KeymapProvider>.Instance);
@@ -107,6 +109,7 @@ internal sealed class ShellHarness : IAsyncDisposable
             new ToolWindowsViewModel(Layouts, TimeSpan.Zero),
             new TerminalPanelViewModel(Terminals, new InlineDispatcher(), NullLogger<TerminalPanelViewModel>.Instance),
             new ClaudePanelViewModel(new Claude.FakeAgentSessions(Agent), new Claude.FakeAgentAccounts(), editor, new InlineDispatcher(), ClaudeStates),
+            new Csharp.Editor.App.Features.Tests.TestsPanelViewModel(TestSession, new InlineDispatcher()),
             Clipboard,
             urls: Urls);
     }
