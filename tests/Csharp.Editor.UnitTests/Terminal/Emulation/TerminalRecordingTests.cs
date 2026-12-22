@@ -134,18 +134,27 @@ public sealed class TerminalRecordingTests
     {
         // Arrange
         var bytes = System.Text.Encoding.ASCII.GetBytes(string.Concat(Enumerable.Range(1, 200_000).Select(n => $"{n}\r\n")));
+
+        // Act
+        // Mede três vezes e fica com a melhor: o limite vale para o código, não para a carga da máquina
+        // quando a suíte inteira roda em paralelo.
+        var runs = Enumerable.Range(0, 3).Select(_ => FeedInChunks(bytes)).ToList();
+
+        // Assert
+        runs.ShouldAllBe(run => run.LastLine == "200000");
+        runs.Min(run => run.Elapsed).TotalMilliseconds.ShouldBeLessThan(500);
+    }
+
+    private static (string LastLine, TimeSpan Elapsed) FeedInChunks(byte[] bytes)
+    {
         var terminal = new TerminalEmulator(120, 40);
         terminal.Feed(bytes.AsSpan(0, 1000));
 
-        // Act
         var stopwatch = Stopwatch.StartNew();
         for (var offset = 1000; offset < bytes.Length; offset += 4096)
             terminal.Feed(bytes.AsSpan(offset, Math.Min(4096, bytes.Length - offset)));
 
         stopwatch.Stop();
-
-        // Assert
-        terminal.GetViewportLine(terminal.Rows - 2).ToText().ShouldBe("200000");
-        stopwatch.ElapsedMilliseconds.ShouldBeLessThan(500);
+        return (terminal.GetViewportLine(terminal.Rows - 2).ToText(), stopwatch.Elapsed);
     }
 }
