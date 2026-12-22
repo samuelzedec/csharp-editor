@@ -9,9 +9,12 @@ As abas do workspace são todas `EditorDocumentViewModel`: um arquivo, um texto,
 abas, ao lado dos arquivos, como fazem o Rider e o DataGrip. Uma tabela não tem arquivo nem texto.
 
 ## Decisão
-- As abas passam a ter um tipo comum, `WorkspaceTab`, com o que a faixa de abas e os comandos de aba
-  usam: título, dica, prévia, sujo, fechar e ativar. `EditorDocumentViewModel` vira um caso dele, sem
-  mudar o comportamento atual.
+- As abas passam a ter um tipo comum, `WorkspaceTab`. `EditorDocumentViewModel` vira um caso dele, sem
+  mudar o comportamento atual; as abas sem texto herdam de `ContentTab` (título, dica e ícone).
+- O workspace ganha `Items` (todas as abas, na ordem da faixa) e `ActiveItem` (a aba selecionada).
+  `Tabs` e `ActiveTab` continuam só com arquivos, para quem já usava não mudar: `ActiveTab` fica nulo
+  quando a ativa é uma aba sem texto. `Show` abre ou reaproveita uma aba sem texto e `CloseItemAsync`
+  fecha qualquer aba; fechar tudo fecha também as sem texto.
 - Cada tipo de aba escolhe sua view por `DataTemplate` com `x:DataType`, sem reflection (AOT).
 - Comandos que só fazem sentido em texto (salvar, desfazer, ir para linha) continuam olhando para a
   aba ativa como `EditorDocumentViewModel` e não fazem nada nas outras.

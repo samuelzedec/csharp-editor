@@ -58,6 +58,22 @@ ambiente da empresa, a fase para e volta para discussão.
   contar linhas, chave estrangeira como link, painel de valor e as abas Colunas, Índices, Relações e
   DDL. Fonte de PL/SQL e de funções do PostgreSQL só para leitura.
 
+Como ficou na entrega:
+- A visão alterna com o Explorer no mesmo painel da esquerda (`Mod+7`). Conexões em
+  `connections.json` no diretório de dados do usuário, sem senha. A senha é pedida ao conectar e vai
+  ao servidor por `connection/unlock`; "lembrar" grava no cofre do sistema.
+- Colar uma connection string preenche o diálogo: ADO.NET do Npgsql e do Oracle, URL `postgres://`,
+  JDBC e EZConnect (`ConnectionStrings` no Core). Importar do OraView lê só o `connections.json` dele;
+  vermelho com leitura e escrita vira "confirmar escrita", como lá.
+- A grade é desenhada à mão (`ResultGrid`), sem reflection, e serve também ao console da E3. As setas
+  movem a célula dentro dela; os atalhos vêm do keymap.
+- Os atalhos ficam nos contextos `databaseFocus`, `tableFocus`, `tableFilterFocus` e `databaseGrid`:
+  - `Enter` abre o item e `F5` recarrega a árvore ou a tabela;
+  - `Mod+F` filtra;
+  - `Mod+B` ou `F12` segue a chave estrangeira; `Mod+clique` faz o mesmo na célula;
+  - `Mod+C` copia o valor;
+  - `Alt+PageUp` e `Alt+PageDown` trocam de página.
+
 ### E3 — Console SQL
 - Consoles `.sql` por conexão no diretório de dados do usuário, no editor de texto existente.
 - Executar a instrução do cursor ou a seleção, o script inteiro e cancelar. Resultados na aba
