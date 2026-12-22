@@ -153,3 +153,55 @@ instáveis com os da 1B. AOT sem warnings de IL, e o bundle sobe com o keymap ca
 Não visto na tela: a seção nova e o gravador. Ponto a conferir no macOS: teclas que também são
 atalho do menu nativo (ex.: `Cmd+W`, `Cmd+,`) podem ser consumidas pelo menu antes de chegar ao
 gravador.
+
+## E5 — Command palette, Search Everywhere e arquivos recentes
+
+- **Janela flutuante única** (`Features/Search/QuickPickView`), no topo do workbench. As teclas vêm
+  do keymap no contexto novo `quickPick`, em `common.json` e editáveis no editor de atalhos: ↑/↓
+  navegam, Enter abre, Esc fecha, Tab/Shift+Tab trocam de aba. O clique abre o item, e perder o foco
+  fecha a janela.
+- **Command palette** (`commands.palette`, "Mostrar todas as ações…"):
+  - Busca aproximada pelo título (`FuzzyMatch`): letras em ordem, com bônus para início, começo de
+    palavra e letras seguidas. O id também casa, com peso menor.
+  - Mostra o atalho efetivo. Ação indisponível aparece apagada e não executa.
+  - Os 10 últimos comandos usados ficam no topo com a busca vazia e ganham bônus com busca.
+  - Comandos internos da busca e os que só funcionam com parâmetro (selecionar terminal, marcador de
+    teste…) não aparecem.
+- **Search Everywhere** (`search.everywhere`; também `search.files` e `search.symbols`, que abrem já
+  na aba, para o `Ctrl+P` e o `Ctrl+T` do VS Code):
+  - **Arquivos:** a raiz da solução que o explorer mostra, mais as pastas de projeto fora dela, sem
+    as pastas que o explorer ignora. Índice montado fora da UI thread ao abrir, com limite de 50 mil.
+  - **Símbolos:** `workspace/symbol` pelo cliente LSP que já existia. A cada tecla o pedido anterior é
+    cancelado (debounce de 150 ms), e resultado de geração velha é descartado.
+  - **Tudo:** arquivos, símbolos e ações, até 15 de cada.
+- **Shift duplo:**
+  - O `KeyboardRouter` também ouve o `KeyUp` e usa o `DoubleShiftDetector`: dois toques de Shift
+    sozinho, sem outra tecla no meio, com até 400 ms entre eles.
+  - Vira a tecla especial `DoubleShift` do keymap (mostrada `⇧⇧`): pode ser removida ou trocada,
+    mas não gravada pelo gravador do editor, que ignora modificador sozinho.
+  - Não dispara no terminal.
+  - O roteador deixou de resolver teclas que são só modificador.
+- **Arquivos recentes** (`files.recent`): os últimos 50 por solução, com o arquivo atual por último,
+  na mesma janela e com busca. Fica em `search-history.json` junto com os comandos recentes, e é
+  gravado a cada troca de aba ativa.
+- **Atalhos:**
+
+  | Preset | Palette | Search Everywhere | Recentes |
+  | --- | --- | --- | --- |
+  | Rider | `Mod+Shift+P` | `DoubleShift` | `Mod+E` |
+  | VS Code | `Ctrl+Shift+P`/`⇧⌘P` | `Ctrl+P`/`⌘P` (Arquivos) e `Ctrl+T`/`⌘T` (Símbolos) | — |
+  | Visual Studio | `Ctrl+Q` (no Mac `⇧⌘P`, porque `⌘Q` é sair) | `Ctrl+,` | — |
+
+  Novo menu **Navegar** com os cinco comandos. Os importadores ganharam `showCommands`, `quickOpen`,
+  `showAllSymbols` (VS Code), `GotoAction`, `SearchEverywhere`, `RecentFiles` (IntelliJ) e
+  `Edit.GoToAll`, `Window.QuickLaunch` (Visual Studio).
+
+Testes: busca aproximada, Shift duplo (vale, espaçado demais, outra tecla no meio), palette (atalho,
+indisponível, recentes no topo, não executa indisponível), arquivos sem pastas ignoradas, símbolos
+com cancelamento do pedido anterior e abertura na posição, aba Tudo e troca de aba, recentes por
+solução com o atual por último, e `DoubleShift` no texto do keymap. A fixture do VS Code trocou
+`showAllSymbols` (agora mapeado) por `gotoLine` como ação sem equivalente.
+
+Suíte completa: 997 testes. Uma rodada teve `FileWatchingTests` (integração, servidor real) com
+timeout; passou na seguinte e entra na lista de instáveis. AOT sem warnings de IL; o bundle sobe com a
+SampleSolution e 73 atalhos. A janela não foi vista na tela.
