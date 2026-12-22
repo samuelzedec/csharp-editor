@@ -4,6 +4,8 @@
     <Project Path="src/Csharp.Editor.Protocol/Csharp.Editor.Protocol.csproj" />
     <Project Path="src/Csharp.Editor.Terminal/Csharp.Editor.Terminal.csproj" />
     <Project Path="src/Csharp.Editor.Testing/Csharp.Editor.Testing.csproj" />
+    <Project Path="src/Csharp.Editor.Data/Csharp.Editor.Data.csproj" />
+    <Project Path="src/Csharp.Editor.Data.Server/Csharp.Editor.Data.Server.csproj" />
     <Project Path="src/Csharp.Editor.App/Csharp.Editor.App.csproj" />
   </Folder>
   <Folder Name="/tests/">
