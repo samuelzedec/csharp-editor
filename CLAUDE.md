@@ -54,8 +54,8 @@ src/
   Csharp.Editor.Protocol/          # JSON-RPC + cliente LSP próprio, integração com o Roslyn LSP
   Csharp.Editor.Terminal/          # emulador VT/xterm próprio e sessão PTY, sem UI (ADR-0014)
   Csharp.Editor.Testing/           # clientes próprios de MTP e VSTest para descobrir e rodar testes, sem UI (ADR-0017)
-  Csharp.Editor.Data/              # bancos de dados: abstração, adaptadores Oracle e PostgreSQL, sessões (ADR-0019)
-  Csharp.Editor.Data.Server/       # processo do servidor de dados, JSON-RPC sobre stdio, sem AOT (ADR-0019)
+  Csharp.Editor.Data/              # bancos de dados: abstração, adaptadores Oracle e PostgreSQL, sessões (ADR-0021)
+  Csharp.Editor.Data.Server/       # processo do servidor de dados, JSON-RPC sobre stdio, sem AOT (ADR-0021)
   Csharp.Editor.App/               # Avalonia: shell, editor, painéis (organizado por feature)
 tests/
   Csharp.Editor.UnitTests/
@@ -67,7 +67,7 @@ docs/  specs/ adr/ patterns/ reports/
 Dependências sempre para dentro: `App → Protocol → Core`, `App → Terminal → Core` e `App → Testing → Protocol → Core`
 (o `Testing` usa do `Protocol` só o `JsonRpcConnection`). O servidor de dados é outro processo:
 `Data.Server → Data → Core` e `Data.Server → Protocol`; a App nunca referencia `Data` nem driver de
-banco (ADR-0019). `Core` não depende de nenhum projeto nem
+banco (ADR-0021). `Core` não depende de nenhum projeto nem
 de pacote de UI. Projetos novos (Backend/engine, Debugger, Decompiler, NuGet) só entram via spec/ADR.
 
 ## Regras de arquitetura (não negociáveis)
