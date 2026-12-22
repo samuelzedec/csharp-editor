@@ -109,3 +109,47 @@ Cobrem o resultado esperado de cada formato, a conversão Ctrl → Cmd e os rese
 pai embutido, arquivo inválido, a detecção das IDEs, a gravação com `.bak` e o comando de ponta a
 ponta (aplicar e cancelar). Suíte completa: 956 testes; AOT sem warnings de IL. As duas janelas
 (origem e relatório) não foram vistas na tela.
+
+## E4 — Editor de atalhos
+
+- **Seção Atalhos:** abaixo do preset fica a lista de todos os comandos registrados, cada um com
+  título, atalhos efetivos e contexto ("⌘S · Editor"). O id aparece no tooltip e no detalhe. Um `•`
+  marca comando alterado por você, e um `⚠`, comando em conflito.
+- **Busca:** por texto (título, id ou tecla escrita) e pela tecla pressionada, no campo "Buscar pela
+  tecla", que mostra os comandos cujo atalho começa por ela. Há também o filtro "Só conflitos".
+- **Detalhe do comando:** cada atalho aparece com a origem (preset, seu ou removido) e o conflito,
+  quando há.
+  - **Remover:** tira o atalho. Se era seu, sai do `add`; se era do preset, entra no `remove`.
+  - **Restaurar:** volta um atalho do preset que você tinha removido, inclusive por um `remove` sem
+    tecla; os outros continuam removidos.
+  - **Acrescentar:** grava uma tecla, ou duas com "Acorde", e você escolhe o contexto. O padrão é o
+    contexto do comando no preset.
+  - **Restaurar o preset:** apaga todas as suas sobrescritas do comando.
+- **Conflito ao acrescentar:** mesma tecla num contexto que vale junto (igual, ou um deles global),
+  ou uma tecla que é começo do acorde da outra. Aparece "Manter os dois (vale o de contexto mais
+  específico)", "Substituir" (tira a tecla do outro comando, do jeito certo para a origem dela) e
+  "Cancelar", que não grava nada.
+- **Conflito na lista:** mesma tecla no mesmo contexto, ou começo de acorde em contextos que valem
+  juntos. Global contra contexto específico não conta (o específico vence por regra), senão `Mod+C`
+  copiar e `Mod+C` do terminal apareceriam como conflito. Novo teste: nenhum dos três presets tem
+  conflito, nos dois sistemas.
+- **Gravação:** vai para as sobrescritas (E1) e vale na hora. O `keymap.json` é regravado com um
+  atalho por linha: os comentários do topo ficam, os de dentro das listas se perdem (combinado no
+  plano). As teclas são escritas com `Mod`, para o arquivo servir nos dois sistemas.
+- **Corrigido junto:** as strings saíam com `+` escapado (`Mod\u002BK`), inclusive no `keymap.json`
+  importado da E3. Agora só aspas, barra invertida e controle são escapados, e lista vazia sai `[]`.
+- **Gravador de tecla** (`ShortcutRecorder`): usa `KeyDown` só para capturar a tecla (Tab e Esc
+  inclusive) e não roda nenhuma ação. Entrou na lista de exceções do teste de arquitetura do
+  ADR-0009, com a justificativa, como o `TerminalView`. O roteador de atalhos fica só na janela
+  principal, então nada dispara enquanto se grava.
+
+Testes: listagem, busca por texto e por tecla, acorde que persiste ao reabrir, conflito (cancelar,
+manter os dois e substituir), remover/restaurar/restaurar preset, restaurar com `remove` sem tecla,
+cabeçalho preservado, conflitos de acorde e de contexto, ida e volta da tecla no texto do keymap e o
+escape das strings. Suíte completa: 981 testes. Uma rodada teve `ErrorUnderlineFlowTests` (debounce)
+falhando sob carga; passou isolado cinco vezes e na rodada seguinte. Entra na lista de testes
+instáveis com os da 1B. AOT sem warnings de IL, e o bundle sobe com o keymap carregado.
+
+Não visto na tela: a seção nova e o gravador. Ponto a conferir no macOS: teclas que também são
+atalho do menu nativo (ex.: `Cmd+W`, `Cmd+,`) podem ser consumidas pelo menu antes de chegar ao
+gravador.
