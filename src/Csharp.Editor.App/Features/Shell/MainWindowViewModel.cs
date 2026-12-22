@@ -442,7 +442,7 @@ internal sealed partial class MainWindowViewModel : ObservableObject
         var problems = _keymaps.Problems;
         if (problems.Count > 0)
         {
-            var notice = $"{KeymapNoticePrefix}{problems.Count} atalho(s) ignorado(s). {string.Join(" ", problems.Take(3))}";
+            var notice = $"{KeymapNoticePrefix}{problems.Count} aviso(s). {string.Join(" ", problems.Take(3))}";
             Editor.Notice = notice;
             if (!IsSolutionOpen)
                 Welcome.Notification = notice;

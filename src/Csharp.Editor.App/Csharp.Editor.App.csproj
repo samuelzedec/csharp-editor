@@ -30,7 +30,7 @@
   </ItemGroup>
 
   <ItemGroup>
-    <EmbeddedResource Include="Features/Commands/Keymaps/default.json" LogicalName="Csharp.Editor.App.Keymaps.default.json" />
+    <EmbeddedResource Include="Features/Commands/Keymaps/*.json" LogicalName="Csharp.Editor.App.Keymaps.%(Filename)%(Extension)" />
     <EmbeddedResource Include="Theme/csharp-editor-dark.json" LogicalName="Csharp.Editor.App.Theme.csharp-editor-dark.json" />
     <EmbeddedResource Include="Theme/Grammars/*.tmGrammar.json" LogicalName="Csharp.Editor.App.Grammars.%(Filename)%(Extension)" />
   </ItemGroup>

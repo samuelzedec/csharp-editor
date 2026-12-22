@@ -83,6 +83,18 @@
         </Grid>
       </StackPanel>
 
+      <StackPanel Name="ShortcutsSection" Spacing="10">
+        <TextBlock Classes="SettingsSection" Text="Atalhos" />
+        <Grid ColumnDefinitions="200,*">
+          <TextBlock Text="Preset" VerticalAlignment="Center" />
+          <ComboBox Grid.Column="1" Width="200" ItemsSource="{Binding KeymapPresets}" SelectedItem="{Binding SelectedKeymapPreset}" />
+        </Grid>
+        <TextBlock Classes="SettingsNotice"
+                   TextWrapping="Wrap"
+                   IsVisible="{Binding KeymapFilePath, Converter={x:Static ObjectConverters.IsNotNull}}"
+                   Text="{Binding KeymapFilePath, StringFormat='Seus atalhos ficam em {0} e valem por cima do preset (comando Abrir keymap do usuário).'}" />
+      </StackPanel>
+
       <TextBlock Classes="SettingsNotice" Text="{Binding SettingsFilePath, StringFormat='Salvo em {0}'}" TextWrapping="Wrap" />
     </StackPanel>
   </ScrollViewer>

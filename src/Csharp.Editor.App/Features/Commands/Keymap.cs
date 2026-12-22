@@ -9,7 +9,11 @@ namespace Csharp.Editor.App.Features.Commands;
 
 internal sealed record KeymapFile(IReadOnlyList<KeymapFileBinding> Bindings);
 
-internal sealed record KeymapFileBinding(string Key, string Command, string? When);
+/// <summary>Atalho no JSON: <c>Key</c> nos demais sistemas e <c>Mac</c> no macOS (sem <c>Mac</c>, vale <c>Key</c>; sem tecla para o sistema, não existe nele).</summary>
+internal sealed record KeymapFileBinding(string? Key, string Command, string? When, string? Mac = null)
+{
+    public string? KeyFor(bool isMacOS) => isMacOS ? Mac ?? Key : Key;
+}
 
 /// <summary>
 /// Sobrescritas do usuário em <c>keymap.json</c> (ADR-0009): preset de partida, atalhos acrescentados
@@ -71,7 +75,10 @@ internal sealed class Keymap
         var bindings = new List<KeyBinding>();
         foreach (var binding in file?.Bindings ?? [])
         {
-            var strokes = KeyStroke.ParseSequence(binding.Key, isMacOS);
+            if (binding.KeyFor(isMacOS) is not { } key)
+                continue;
+
+            var strokes = KeyStroke.ParseSequence(key, isMacOS);
             if (strokes.IsFailure)
             {
                 problems.Add(strokes.Error.Message);
@@ -130,14 +137,21 @@ internal sealed class Keymap
                 continue;
             }
 
-            var strokes = KeyStroke.ParseSequence(added.Key, isMacOS);
+            if (added.KeyFor(isMacOS) is not { } key)
+                continue;
+
+            var strokes = KeyStroke.ParseSequence(key, isMacOS);
             if (strokes.IsFailure)
             {
                 problems.Add(strokes.Error.Message);
                 continue;
             }
 
-            additions.Add(new KeyBinding(strokes.Value, added.Command, added.When));
+            var addition = new KeyBinding(strokes.Value, added.Command, added.When);
+            if (bindings.FirstOrDefault(binding => binding.CommandId != addition.CommandId && binding.Context == addition.Context && binding.Strokes.SequenceEqual(addition.Strokes)) is { } taken)
+                problems.Add($"Conflito: {key}{(added.When is null ? string.Empty : $" ({added.When})")} é de {taken.CommandId} no preset e agora vai para {added.Command}.");
+
+            additions.Add(addition);
         }
 
         // Os atalhos do usuário vêm antes, para serem os mostrados em menus e tooltips.

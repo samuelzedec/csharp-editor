@@ -1,0 +1,33 @@
+{
+  "$comment": "Atalhos iguais em todos os presets: confirmações por contexto, área de transferência e os do Claude (que não existem nas outras IDEs). Mod = Cmd no macOS e Ctrl nos demais; 'mac' troca a tecla só no macOS.",
+  "bindings": [
+    { "key": "Enter", "command": "explorer.activate", "when": "explorerFocus" },
+    { "key": "Enter", "command": "explorer.editConfirm", "when": "explorerEditFocus" },
+    { "key": "Escape", "command": "explorer.editCancel", "when": "explorerEditFocus" },
+    { "key": "Enter", "command": "welcome.openSelected", "when": "welcome" },
+    { "key": "Ctrl+Space", "command": "editor.triggerCompletion", "when": "editorFocus" },
+    { "key": "Mod+S", "command": "editor.save" },
+    { "key": "Mod+Z", "command": "edit.undo" },
+    { "key": "Mod+X", "command": "edit.cut" },
+    { "key": "Mod+C", "command": "edit.copy" },
+    { "key": "Mod+V", "command": "edit.paste" },
+    { "key": "Mod+C", "command": "terminal.copy", "when": "terminalFocus" },
+    { "key": "Mod+V", "command": "terminal.paste", "when": "terminalFocus" },
+    { "key": "Enter", "command": "terminal.renameConfirm", "when": "terminalRenameFocus" },
+    { "key": "Escape", "command": "terminal.renameCancel", "when": "terminalRenameFocus" },
+    { "key": "Enter", "command": "rename.confirm", "when": "renameFocus" },
+    { "key": "Escape", "command": "rename.cancel", "when": "renameFocus" },
+    { "key": "Mod+Shift+L", "command": "claude.toggle" },
+    { "key": "Mod+I", "command": "claude.askSelection" },
+    { "key": "Enter", "command": "claude.send", "when": "claudeInput" },
+    { "key": "Esc", "command": "claude.stop", "when": "claudeInput" },
+    { "key": "Mod+T", "command": "claude.newSession", "when": "claudeInput" },
+    { "key": "Mod+W", "command": "claude.closeConversation", "when": "claudeInput" },
+    { "key": "Ctrl+Tab", "command": "claude.nextConversation", "when": "claudeInput" },
+    { "key": "Ctrl+Shift+Tab", "command": "claude.previousConversation", "when": "claudeInput" },
+    { "key": "Mod+Enter", "command": "claude.acceptEdit" },
+    { "key": "Esc", "command": "claude.rejectEdit", "when": "editorFocus" },
+    { "key": "Enter", "command": "claude.rejectEdit", "when": "reviewComment" },
+    { "key": "Esc", "command": "claude.requestChange", "when": "reviewComment" }
+  ]
+}

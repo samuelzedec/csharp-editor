@@ -1,6 +1,7 @@
 using System.Text.Json;
 
 using Csharp.Editor.App.Infrastructure;
+using Csharp.Editor.Core.Common;
 
 using Microsoft.Extensions.Logging;
 
@@ -11,9 +12,23 @@ namespace Csharp.Editor.App.Features.Commands;
 /// fora da UI thread. O arquivo é vigiado: salvar à mão recompõe o keymap e dispara <see cref="Changed"/>
 /// (numa thread de fundo; quem desenha deve voltar para a UI).
 /// </summary>
+/// <summary>Preset embutido: nome gravado no <c>keymap.json</c> e título mostrado nas configurações.</summary>
+internal sealed record KeymapPreset(string Name, string Title)
+{
+    public override string ToString() => Title;
+}
+
 internal sealed partial class KeymapProvider : IDisposable
 {
-    public const string DefaultResourceName = "Csharp.Editor.App.Keymaps.default.json";
+    public static readonly IReadOnlyList<KeymapPreset> Presets =
+    [
+        new(DefaultPreset, "Rider"),
+        new("vscode", "VS Code"),
+        new("visualstudio", "Visual Studio"),
+    ];
+
+    private const string CommonResource = "common";
+
     public const string DefaultPreset = "rider";
     public const string UserFileName = "keymap.json";
 
@@ -23,7 +38,7 @@ internal sealed partial class KeymapProvider : IDisposable
         // "when" (opcional): editorFocus, explorerFocus, terminalFocus, testsFocus, claudeInput...
         // "remove" sem "key" tira todos os atalhos do comando; sem "when", de qualquer contexto.
         {
-          "preset": "rider",
+          "preset": "rider", // rider, vscode ou visualstudio
           "add": [
             // { "key": "Mod+Alt+L", "command": "code.formatDocument", "when": "editorFocus" }
           ],
@@ -56,6 +71,9 @@ internal sealed partial class KeymapProvider : IDisposable
 
     public Keymap? Current { get; private set; }
 
+    /// <summary>Preset em uso (do <c>keymap.json</c>, ou o padrão).</summary>
+    public string PresetName { get; private set; } = DefaultPreset;
+
     /// <summary>Atalhos ignorados na última composição, para o aviso ao usuário.</summary>
     public IReadOnlyList<string> Problems { get; private set; } = [];
 
@@ -75,27 +93,90 @@ internal sealed partial class KeymapProvider : IDisposable
     {
         var problems = new List<string>();
         var isMacOS = OperatingSystem.IsMacOS();
-        using var stream = typeof(KeymapProvider).Assembly.GetManifestResourceStream(DefaultResourceName)
-            ?? throw new InvalidOperationException($"Recurso {DefaultResourceName} não encontrado.");
-        var preset = Keymap.Load(stream, isMacOS, problems);
-        if (preset.IsFailure)
+        var user = ReadUserFile(problems);
+        var preset = Presets.FirstOrDefault(known => string.Equals(known.Name, user?.Preset ?? DefaultPreset, StringComparison.OrdinalIgnoreCase));
+        if (preset is null)
+            problems.Add($"Preset desconhecido: {user?.Preset}; usando {DefaultPreset}.");
+
+        var name = preset?.Name ?? DefaultPreset;
+        var bindings = LoadPreset(name, isMacOS, problems);
+        if (bindings.IsFailure)
         {
-            LogInvalidKeymap(_logger, preset.Error.Message);
+            LogInvalidKeymap(_logger, bindings.Error.Message);
             return;
         }
 
-        var user = ReadUserFile(problems);
-        if (user?.Preset is { } name && !string.Equals(name, DefaultPreset, StringComparison.OrdinalIgnoreCase))
-            problems.Add($"Preset desconhecido: {name}; usando {DefaultPreset}.");
-
-        var keymap = Keymap.Compose(preset.Value.Bindings, user, isMacOS, id => _commands?.IsRegistered(id) ?? true, problems);
+        var keymap = Keymap.Compose(bindings.Value, user, isMacOS, id => _commands?.IsRegistered(id) ?? true, problems);
         foreach (var problem in problems)
             LogInvalidBinding(_logger, problem);
 
-        (Current, Problems) = (keymap, problems);
-        LogLoaded(_logger, keymap.Bindings.Count, problems.Count);
+        (Current, Problems, PresetName) = (keymap, problems, name);
+        LogLoaded(_logger, name, keymap.Bindings.Count, problems.Count);
         Changed?.Invoke();
     }, cancellationToken);
+
+    /// <summary>Atalhos de um preset embutido: os do preset na frente, depois os comuns a todos.</summary>
+    public static Result<IReadOnlyList<KeyBinding>> LoadPreset(string name, bool isMacOS, ICollection<string> problems)
+    {
+        var bindings = new List<KeyBinding>();
+        foreach (var resource in (string[])[name, CommonResource])
+        {
+            using var stream = typeof(KeymapProvider).Assembly.GetManifestResourceStream($"Csharp.Editor.App.Keymaps.{resource}.json");
+            if (stream is null)
+                return Error.NotFound($"Preset de atalhos {resource} não encontrado.");
+
+            var loaded = Keymap.Load(stream, isMacOS, problems);
+            if (loaded.IsFailure)
+                return loaded.Error;
+
+            bindings.AddRange(loaded.Value.Bindings);
+        }
+
+        return bindings;
+    }
+
+    /// <summary>
+    /// Grava o preset no <c>keymap.json</c> (criando o arquivo se preciso) sem mexer no resto do texto,
+    /// para não perder comentários, e recompõe o keymap.
+    /// </summary>
+    public async Task SetPresetAsync(string name, CancellationToken cancellationToken)
+    {
+        if (UserFilePath is not { } path)
+            return;
+
+        await EnsureUserFileAsync(cancellationToken);
+        await Task.Run(() =>
+        {
+            var temporary = $"{path}.{Guid.NewGuid():N}.tmp";
+            File.WriteAllText(temporary, WithPreset(File.ReadAllText(path), name));
+            File.Move(temporary, path, overwrite: true);
+        }, cancellationToken);
+        await ReloadAsync(cancellationToken);
+    }
+
+    /// <summary>Troca o valor de <c>"preset"</c>, ou o acrescenta logo depois do primeiro <c>{</c> fora de comentário.</summary>
+    internal static string WithPreset(string json, string name)
+    {
+        var value = $"\"preset\": \"{name}\"";
+        var existing = PresetProperty().Match(json);
+        if (existing.Success)
+            return string.Concat(json.AsSpan(0, existing.Index), value, json.AsSpan(existing.Index + existing.Length));
+
+        var offset = 0;
+        foreach (var line in json.Split('\n'))
+        {
+            var brace = line.TrimStart().StartsWith("//", StringComparison.Ordinal) ? -1 : line.IndexOf('{', StringComparison.Ordinal);
+            if (brace >= 0)
+                return json.Insert(offset + brace + 1, $"\n  {value},");
+
+            offset += line.Length + 1;
+        }
+
+        return $"{{ {value} }}\n";
+    }
+
+    [System.Text.RegularExpressions.GeneratedRegex("\"preset\"\\s*:\\s*(null|\"(?:[^\"\\\\]|\\\\.)*\")")]
+    private static partial System.Text.RegularExpressions.Regex PresetProperty();
 
     /// <summary>Cria o <c>keymap.json</c> com um modelo comentado quando ele ainda não existe; devolve o caminho.</summary>
     public Task<string?> EnsureUserFileAsync(CancellationToken cancellationToken) => Task.Run(() =>
@@ -187,9 +268,9 @@ internal sealed partial class KeymapProvider : IDisposable
     [LoggerMessage(Level = LogLevel.Warning, Message = "Atalho ignorado no keymap: {Problem}")]
     private static partial void LogInvalidBinding(ILogger logger, string problem);
 
-    [LoggerMessage(Level = LogLevel.Error, Message = "Keymap padrão inválido: {Reason}")]
+    [LoggerMessage(Level = LogLevel.Error, Message = "Preset de atalhos inválido: {Reason}")]
     private static partial void LogInvalidKeymap(ILogger logger, string reason);
 
-    [LoggerMessage(Level = LogLevel.Information, Message = "Keymap carregado com {Count} atalhos e {Problems} problema(s)")]
-    private static partial void LogLoaded(ILogger logger, int count, int problems);
+    [LoggerMessage(Level = LogLevel.Information, Message = "Keymap carregado (preset {Preset}) com {Count} atalhos e {Problems} problema(s)")]
+    private static partial void LogLoaded(ILogger logger, string preset, int count, int problems);
 }

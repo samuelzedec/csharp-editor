@@ -1,0 +1,27 @@
+{
+  "$comment": "Preset Visual Studio (perfil Geral), por cima de common.json. Só teclas confirmadas em learn.microsoft.com/visualstudio/ide/default-keyboard-shortcuts-in-visual-studio (2026-12-22); ações sem atalho documentado ficam sem atalho. O Visual Studio não tem versão para Mac: lá Mod vira Cmd.",
+  "bindings": [
+    { "key": "Mod+Shift+O", "command": "solution.open" },
+    { "key": "Mod+[ S", "command": "explorer.revealActiveFile" },
+    { "key": "Delete", "command": "explorer.moveToTrash", "when": "explorerFocus" },
+    { "key": "F12", "command": "editor.goToDefinition", "when": "editorFocus" },
+    { "key": "Mod+W", "command": "editor.closeTab" },
+    { "key": "Mod+F4", "command": "editor.closeTab" },
+    { "key": "Mod+Shift+S", "command": "editor.saveAll" },
+    { "key": "Alt+F4", "mac": "Cmd+Q", "command": "app.quit" },
+    { "key": "Mod+Y", "command": "edit.redo" },
+    { "key": "Mod+Shift+Z", "command": "edit.redo" },
+    { "key": "Mod+/", "command": "editor.toggleComment", "when": "editorFocus" },
+    { "key": "Mod+K Mod+/", "command": "editor.toggleComment", "when": "editorFocus" },
+    { "key": "Mod+K Mod+D", "command": "code.formatDocument", "when": "editorFocus" },
+    { "key": "Mod+K Mod+F", "command": "code.formatSelection", "when": "editorFocus" },
+    { "key": "Mod+.", "command": "code.quickActions", "when": "editorFocus" },
+    { "key": "Mod+R Mod+R", "command": "code.rename", "when": "editorFocus" },
+    { "key": "Mod+Alt+L", "command": "view.toggleExplorer" },
+    { "key": "Mod+\\ E", "command": "view.toggleProblems" },
+    { "key": "Mod+E T", "command": "view.toggleTests" },
+    { "key": "Mod+R A", "command": "tests.runAll" },
+    { "key": "Mod+R T", "command": "tests.runAtCursor", "when": "editorFocus" },
+    { "key": "Mod+R L", "command": "tests.rerunLast" }
+  ]
+}
