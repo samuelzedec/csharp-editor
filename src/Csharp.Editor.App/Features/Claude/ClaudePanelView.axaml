@@ -275,6 +275,7 @@
         </StackPanel>
       </Border>
       <TextBlock Classes="ClaudeFootnote" Margin="18,0,0,2" Text="{Binding Active.Activity, FallbackValue={x:Null}}" IsVisible="{Binding IsRunning}" />
+      <Panel>
       <Border Classes="Composer">
         <StackPanel>
           <StackPanel Orientation="Horizontal" Margin="6,4,6,0" IsVisible="{Binding HasContext}">
@@ -362,6 +363,85 @@
           </DockPanel>
         </StackPanel>
       </Border>
+      <Button Name="ContextButton"
+              Classes="ContextMeter"
+              Classes.Filling="{Binding Active.IsContextFilling, FallbackValue=False}"
+              Classes.Full="{Binding Active.IsContextFull, FallbackValue=False}"
+              IsVisible="{Binding Active.HasContextWindow, FallbackValue=False}"
+              ToolTip.Tip="{Binding Active.ContextTip, FallbackValue={x:Null}}">
+        <DockPanel>
+          <Border DockPanel.Dock="Right" Classes="ContextPill">
+            <TextBlock Text="{Binding Active.ContextPercent, FallbackValue={x:Null}}" />
+          </Border>
+          <claude:ContextMeter Classes="Border" Fraction="{Binding Active.ContextFraction, FallbackValue=0}" Margin="0,0,6,0" />
+        </DockPanel>
+        <Button.Flyout>
+          <Flyout Placement="TopEdgeAlignedRight">
+            <StackPanel Width="292" Margin="6,4" Spacing="16">
+              <StackPanel Spacing="6">
+                <DockPanel>
+                  <TextBlock DockPanel.Dock="Right" Classes="UsageFigure" Text="{Binding Active.ContextPercent, FallbackValue={x:Null}}" />
+                  <TextBlock Classes="UsageHeading" Text="Janela de contexto" />
+                </DockPanel>
+                <claude:ContextMeter Classes="Detail"
+                                     Classes.Filling="{Binding Active.IsContextFilling, FallbackValue=False}"
+                                     Classes.Full="{Binding Active.IsContextFull, FallbackValue=False}"
+                                     Fraction="{Binding Active.ContextFraction, FallbackValue=0}" />
+                <TextBlock Classes="ClaudeFootnote" Text="{Binding Active.ContextSummary, FallbackValue={x:Null}}" />
+                <ItemsControl Margin="0,4,0,0" ItemsSource="{Binding Active.ContextParts, FallbackValue={x:Null}}">
+                  <ItemsControl.ItemTemplate>
+                    <DataTemplate x:DataType="claude:ClaudeUsageRow">
+                      <DockPanel Classes="UsageRow">
+                        <TextBlock DockPanel.Dock="Right" Classes="UsageValue" Text="{Binding Value}" />
+                        <TextBlock Text="{Binding Label}" />
+                      </DockPanel>
+                    </DataTemplate>
+                  </ItemsControl.ItemTemplate>
+                </ItemsControl>
+                <TextBlock Classes="ClaudeFootnote" TextWrapping="Wrap" Text="{Binding Active.AutoCompactText, FallbackValue={x:Null}}" />
+              </StackPanel>
+              <StackPanel Spacing="8">
+                <TextBlock Classes="UsageHeading" Text="Limites do plano" />
+                <TextBlock Classes="ClaudeFootnote"
+                           TextWrapping="Wrap"
+                           Text="Aparecem depois da primeira resposta nesta conta."
+                           IsVisible="{Binding !Active.HasLimits, FallbackValue=True}" />
+                <ItemsControl ItemsSource="{Binding Active.Limits, FallbackValue={x:Null}}">
+                  <ItemsControl.ItemsPanel>
+                    <ItemsPanelTemplate>
+                      <StackPanel Spacing="10" />
+                    </ItemsPanelTemplate>
+                  </ItemsControl.ItemsPanel>
+                  <ItemsControl.ItemTemplate>
+                    <DataTemplate x:DataType="claude:ClaudeLimitRow">
+                      <StackPanel Spacing="4">
+                        <DockPanel>
+                          <TextBlock DockPanel.Dock="Right" Classes="UsageValue" Classes.High="{Binding IsHigh}" Text="{Binding Percent}" />
+                          <TextBlock Text="{Binding Label}" />
+                        </DockPanel>
+                        <claude:ContextMeter Classes="Limit" Classes.High="{Binding IsHigh}" Fraction="{Binding Fraction}" />
+                        <TextBlock Classes="ClaudeFootnote" Text="{Binding Reset}" IsVisible="{Binding Reset, Converter={x:Static ObjectConverters.IsNotNull}}" />
+                      </StackPanel>
+                    </DataTemplate>
+                  </ItemsControl.ItemTemplate>
+                </ItemsControl>
+              </StackPanel>
+              <StackPanel Spacing="2" IsVisible="{Binding Active.HasLastResponse, FallbackValue=False}">
+                <TextBlock Classes="UsageHeading" Margin="0,0,0,4" Text="Última resposta" />
+                <DockPanel Classes="UsageRow">
+                  <TextBlock DockPanel.Dock="Right" Classes="UsageValue" Text="{Binding Active.LastRead, FallbackValue={x:Null}}" />
+                  <TextBlock Text="Leu" />
+                </DockPanel>
+                <DockPanel Classes="UsageRow">
+                  <TextBlock DockPanel.Dock="Right" Classes="UsageValue" Text="{Binding Active.LastWritten, FallbackValue={x:Null}}" />
+                  <TextBlock Text="Escreveu" />
+                </DockPanel>
+              </StackPanel>
+            </StackPanel>
+          </Flyout>
+        </Button.Flyout>
+      </Button>
+      </Panel>
       <TextBlock Classes="ClaudeFootnote" Classes.High="{Binding Active.IsUsageHigh, FallbackValue=False}" Margin="18,0,0,8" Text="{Binding Active.UsageText, FallbackValue={x:Null}}" IsVisible="{Binding Active.UsageText, Converter={x:Static ObjectConverters.IsNotNull}, FallbackValue=False}" />
     </StackPanel>
   </Grid>

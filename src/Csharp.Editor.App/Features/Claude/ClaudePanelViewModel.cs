@@ -29,6 +29,7 @@ internal sealed partial class ClaudePanelViewModel : ObservableObject
     private IReadOnlyList<string> _extraCommands = [];
     private Task? _accountsLoaded;
     private readonly Dictionary<string, IReadOnlyList<AgentModel>> _models = new(StringComparer.Ordinal);
+    private readonly Dictionary<string, AgentUsage> _usage = new(StringComparer.Ordinal);
     private EditorDocumentViewModel? _observedTab;
     private string? _root;
 
@@ -469,6 +470,24 @@ internal sealed partial class ClaudePanelViewModel : ObservableObject
         _models[account ?? string.Empty] = models;
         foreach (var tab in Tabs.Where(tab => tab.Account?.Command == account))
             tab.RefreshChoices();
+    }
+
+    /// <summary>Último uso dos limites que o Claude Code informou para a conta.</summary>
+    internal AgentUsage? UsageFor(string? account) => _usage.GetValueOrDefault(account ?? string.Empty);
+
+    /// <summary>
+    /// Os limites são da conta, não da conversa: guarda o último e mostra em todas as abas dela. Uma janela que
+    /// não veio nesta atualização continua com o valor anterior.
+    /// </summary>
+    internal void RememberUsage(string? account, AgentUsage usage)
+    {
+        var key = account ?? string.Empty;
+        if (_usage.TryGetValue(key, out var previous))
+            usage = usage with { Session = usage.Session ?? previous.Session, Weekly = usage.Weekly ?? previous.Weekly };
+
+        _usage[key] = usage;
+        foreach (var tab in Tabs.Where(tab => tab.Account?.Command == account))
+            tab.ShowLimits(usage);
     }
 
     /// <summary>Modelo da aba atual; vale também para as abas novas desta solução.</summary>

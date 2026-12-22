@@ -36,6 +36,7 @@ internal sealed partial class ClaudePanelView : UserControl
     private void CloseChoices()
     {
         AccountButton.Flyout?.Hide();
+        ContextButton.Flyout?.Hide();
         ModelButton.Flyout?.Hide();
         EffortButton.Flyout?.Hide();
     }

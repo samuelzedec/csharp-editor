@@ -40,6 +40,7 @@ internal sealed partial class ClaudeConversationViewModel : ObservableObject
         (ModelChoice, EffortChoice) = (model, effort);
         Items.CollectionChanged += (_, _) => OnPropertyChanged(nameof(IsConversationEmpty));
         RefreshChoices();
+        ShowLimits(_panel.UsageFor(account?.Command));
     }
 
     public ObservableCollection<ConversationItem> Items { get; } = [];
@@ -85,6 +86,64 @@ internal sealed partial class ClaudeConversationViewModel : ObservableObject
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(ModelLabel))]
     public partial string? Model { get; private set; }
+
+    /// <summary>Ocupação da janela de contexto, como o Claude Code informou por último.</summary>
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(HasContextWindow), nameof(ContextFraction), nameof(ContextPercent), nameof(ContextSummary), nameof(ContextTip),
+        nameof(IsContextFilling), nameof(IsContextFull), nameof(ContextParts), nameof(AutoCompactText))]
+    public partial AgentContext? Context { get; private set; }
+
+    public bool HasContextWindow => Context is not null;
+
+    public double ContextFraction => Context?.Fraction ?? 0;
+
+    public string? ContextPercent => Context is { } context ? ClaudeUsageText.Percent(context.Fraction) : null;
+
+    public string? ContextSummary => Context is { } context
+        ? $"{ClaudeUsageText.Tokens(context.UsedTokens)} de {ClaudeUsageText.Tokens(context.MaxTokens)} tokens"
+        : null;
+
+    public string? ContextTip => Context is { } context
+        ? $"Contexto: {ClaudeUsageText.Percent(context.Fraction)} usado. Clique para ver o que ocupa a janela e os limites do plano."
+        : null;
+
+    /// <summary>Passou de 70%: hora de pensar em começar outra conversa.</summary>
+    public bool IsContextFilling => Context?.Fraction >= 0.7 && !IsContextFull;
+
+    /// <summary>Passou de 90%: o Claude vai resumir a conversa em breve.</summary>
+    public bool IsContextFull => Context?.Fraction >= 0.9;
+
+    public IReadOnlyList<ClaudeUsageRow> ContextParts =>
+        Context?.Parts.Select(part => new ClaudeUsageRow(ClaudeUsageText.PartName(part), ClaudeUsageText.Tokens(part.Tokens))).ToList() ?? [];
+
+    public string? AutoCompactText => Context switch
+    {
+        { AutoCompactAt: { } at } => $"Perto de {ClaudeUsageText.Tokens(at)} tokens, o Claude resume a conversa sozinho para continuar.",
+        not null => "A compactação automática está desligada: perto do limite, comece uma conversa nova.",
+        null => null,
+    };
+
+    /// <summary>Limites do plano da conta desta aba (5 horas e semana).</summary>
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(HasLimits))]
+    public partial IReadOnlyList<ClaudeLimitRow> Limits { get; private set; } = [];
+
+    public bool HasLimits => Limits.Count > 0;
+
+    /// <summary>Tokens da última resposta.</summary>
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(HasLastResponse), nameof(LastRead), nameof(LastWritten))]
+    public partial AgentTokens? LastResponse { get; private set; }
+
+    public bool HasLastResponse => LastResponse is not null;
+
+    public string? LastRead => LastResponse is { } tokens
+        ? tokens.CacheRead > 0
+            ? $"{ClaudeUsageText.Tokens(tokens.Read)} tokens, {ClaudeUsageText.Tokens(tokens.CacheRead)} do cache"
+            : $"{ClaudeUsageText.Tokens(tokens.Read)} tokens"
+        : null;
+
+    public string? LastWritten => LastResponse is { } tokens ? $"{ClaudeUsageText.Tokens(tokens.Output)} tokens" : null;
 
     /// <summary>Modelo escolhido no seletor; nulo segue o padrão da conta.</summary>
     [ObservableProperty]
@@ -192,6 +251,9 @@ internal sealed partial class ClaudeConversationViewModel : ObservableObject
     {
         Account = account;
         RefreshChoices();
+        ShowLimits(_panel.UsageFor(account.Command));
+        Context = null;
+        LastResponse = null;
         await DropSessionAsync();
     }
 
@@ -532,6 +594,9 @@ internal sealed partial class ClaudeConversationViewModel : ObservableObject
                 }
 
                 break;
+            case AgentContextChanged changed:
+                Context = changed.Context;
+                break;
             case AgentCapabilities capabilities:
                 CurrentEffort = capabilities.Effort;
                 _panel.RememberModels(Account?.Command, capabilities.Models);
@@ -557,6 +622,7 @@ internal sealed partial class ClaudeConversationViewModel : ObservableObject
                 ShowUsage(usage.Usage);
                 break;
             case AgentTurnFinished finished:
+                LastResponse = finished.Tokens ?? LastResponse;
                 EndTurn(finished);
                 break;
             case AgentProcessExited exited:
@@ -619,18 +685,55 @@ internal sealed partial class ClaudeConversationViewModel : ObservableObject
 
     private void ShowUsage(AgentUsage usage)
     {
-        IsUsageHigh = usage.IsBlocked || usage.Utilization >= 0.8;
-        var reset = usage.ResetsAt is { } at ? $", renova às {TimeZoneInfo.ConvertTime(at, _panel.Time.LocalTimeZone):HH:mm}" : string.Empty;
+        _panel.RememberUsage(Account?.Command, usage);
+        if (!usage.IsBlocked)
+            return;
+
+        var limit = usage.Weekly is { Utilization: >= 1 } ? usage.Weekly : usage.Session ?? usage.Weekly;
+        Problem = limit?.ResetsAt is { } at
+            ? $"O limite do seu plano foi atingido; {Reset(at)}."
+            : "O limite do seu plano foi atingido.";
+    }
+
+    /// <summary>
+    /// Mostra os limites da conta: nos detalhes, as duas janelas; abaixo da caixa, a mais usada.
+    /// Vale para todas as abas da mesma conta.
+    /// </summary>
+    internal void ShowLimits(AgentUsage? usage)
+    {
+        if (usage is null)
+        {
+            (Limits, UsageText, IsUsageHigh) = ([], null, false);
+            return;
+        }
+
+        List<(string Name, string Short, AgentLimit Limit)> windows = [];
+        if (usage.Session is { } session)
+            windows.Add(("Sessão de 5 horas", "Limite de 5 h", session));
+        if (usage.Weekly is { } weekly)
+            windows.Add(("Semana", "Limite semanal", weekly));
+
+        Limits = [.. windows.Select(window => new ClaudeLimitRow(
+            window.Name,
+            Math.Clamp(window.Limit.Utilization, 0, 1),
+            ClaudeUsageText.Percent(window.Limit.Utilization),
+            window.Limit.ResetsAt is { } at ? Reset(at) : null,
+            window.Limit.Utilization >= ClaudeUsageText.HighLimit))];
+
+        IsUsageHigh = usage.IsBlocked || windows.Any(window => window.Limit.Utilization >= ClaudeUsageText.HighLimit);
         if (usage.IsBlocked)
         {
-            UsageText = "Limite atingido";
-            Problem = $"O limite do seu plano foi atingido{reset}.";
+            UsageText = "Limite do plano atingido";
         }
-        else if (usage.Utilization is { } utilization)
+        else if (windows.Count > 0)
         {
-            UsageText = $"{utilization:P0} do limite{reset}";
+            var busiest = windows.MaxBy(window => window.Limit.Utilization);
+            var reset = busiest.Limit.ResetsAt is { } at ? $", {Reset(at)}" : string.Empty;
+            UsageText = $"{busiest.Short}: {ClaudeUsageText.Percent(busiest.Limit.Utilization)} usado{reset}";
         }
     }
+
+    private string Reset(DateTimeOffset at) => ClaudeUsageText.Reset(at, _panel.Time.LocalTimeZone, _panel.Time.GetUtcNow());
 
     private void EndTurn(AgentTurnFinished finished)
     {

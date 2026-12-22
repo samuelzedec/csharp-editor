@@ -1,5 +1,6 @@
 <Styles xmlns="https://github.com/avaloniaui"
-        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:claude="using:Csharp.Editor.App.Features.Claude">
   <!-- Botões da conversa e da revisão: sem moldura até serem a ação principal. -->
   <Style Selector="Button.Agent">
     <Setter Property="Padding" Value="10,4" />
@@ -436,7 +437,7 @@
     <Setter Property="BorderBrush" Value="{DynamicResource Editor.Border}" />
     <Setter Property="BorderThickness" Value="1" />
     <Setter Property="CornerRadius" Value="10" />
-    <Setter Property="Margin" Value="12,4,12,6" />
+    <Setter Property="Margin" Value="12,10,12,6" />
     <Setter Property="Padding" Value="4" />
   </Style>
   <Style Selector="Border.Composer:focus-within">
@@ -475,6 +476,107 @@
     <Setter Property="Foreground" Value="{DynamicResource Editor.Foreground.Muted}" />
   </Style>
   <Style Selector="TextBlock.ClaudeFootnote.High">
+    <Setter Property="Foreground" Value="{DynamicResource Editor.Warning}" />
+  </Style>
+
+  <!--
+    Medidor de contexto: a borda de cima da caixa de mensagem vira a barra, com o percentual num selo à
+    direita. É o único elemento forte do painel: roxo do agente, âmbar a partir de 70%, vermelho a partir de 90%.
+  -->
+  <Style Selector="Button.ContextMeter">
+    <Setter Property="VerticalAlignment" Value="Top" />
+    <Setter Property="HorizontalAlignment" Value="Stretch" />
+    <Setter Property="HorizontalContentAlignment" Value="Stretch" />
+    <Setter Property="Height" Value="16" />
+    <Setter Property="MinHeight" Value="0" />
+    <Setter Property="Margin" Value="24,2.5,24,0" />
+    <Setter Property="Padding" Value="0" />
+    <Setter Property="BorderThickness" Value="0" />
+    <Setter Property="Background" Value="Transparent" />
+    <Setter Property="Cursor" Value="Hand" />
+  </Style>
+  <Style Selector="Button.ContextMeter /template/ ContentPresenter#PART_ContentPresenter">
+    <Setter Property="Background" Value="Transparent" />
+  </Style>
+  <Style Selector="Button.ContextMeter:pointerover /template/ ContentPresenter#PART_ContentPresenter">
+    <Setter Property="Background" Value="Transparent" />
+  </Style>
+  <Style Selector="Button.ContextMeter:pressed /template/ ContentPresenter#PART_ContentPresenter">
+    <Setter Property="Background" Value="Transparent" />
+  </Style>
+  <Style Selector="claude|ContextMeter">
+    <Setter Property="Fill" Value="{DynamicResource Editor.Agent}" />
+  </Style>
+  <Style Selector="claude|ContextMeter.Border">
+    <Setter Property="Thickness" Value="2" />
+  </Style>
+  <Style Selector="Button.ContextMeter:pointerover claude|ContextMeter.Border">
+    <Setter Property="Thickness" Value="3" />
+  </Style>
+  <Style Selector="Button.ContextMeter.Filling claude|ContextMeter, claude|ContextMeter.Filling">
+    <Setter Property="Fill" Value="{DynamicResource Editor.Warning}" />
+  </Style>
+  <Style Selector="Button.ContextMeter.Full claude|ContextMeter, claude|ContextMeter.Full">
+    <Setter Property="Fill" Value="{DynamicResource Editor.Error}" />
+  </Style>
+  <Style Selector="Border.ContextPill">
+    <Setter Property="Height" Value="16" />
+    <Setter Property="Padding" Value="6,0" />
+    <Setter Property="CornerRadius" Value="8" />
+    <Setter Property="BorderThickness" Value="1" />
+    <Setter Property="BorderBrush" Value="{DynamicResource Editor.Agent.Line}" />
+    <Setter Property="Background" Value="{DynamicResource Editor.Background.Raised}" />
+  </Style>
+  <Style Selector="Border.ContextPill TextBlock">
+    <Setter Property="FontSize" Value="10.5" />
+    <Setter Property="VerticalAlignment" Value="Center" />
+    <Setter Property="Foreground" Value="{DynamicResource Editor.Foreground.Muted}" />
+  </Style>
+  <Style Selector="Button.ContextMeter:pointerover Border.ContextPill TextBlock">
+    <Setter Property="Foreground" Value="{DynamicResource Editor.Foreground}" />
+  </Style>
+  <Style Selector="Button.ContextMeter.Filling Border.ContextPill">
+    <Setter Property="BorderBrush" Value="{DynamicResource Editor.Warning}" />
+  </Style>
+  <Style Selector="Button.ContextMeter.Filling Border.ContextPill TextBlock">
+    <Setter Property="Foreground" Value="{DynamicResource Editor.Warning}" />
+  </Style>
+  <Style Selector="Button.ContextMeter.Full Border.ContextPill">
+    <Setter Property="BorderBrush" Value="{DynamicResource Editor.Error}" />
+  </Style>
+  <Style Selector="Button.ContextMeter.Full Border.ContextPill TextBlock">
+    <Setter Property="Foreground" Value="{DynamicResource Editor.Error}" />
+  </Style>
+
+  <!-- Detalhes de uso: discretos, o destaque fica com o medidor. -->
+  <Style Selector="claude|ContextMeter.Detail">
+    <Setter Property="Height" Value="6" />
+    <Setter Property="Thickness" Value="6" />
+    <Setter Property="Track" Value="{DynamicResource Editor.Border}" />
+  </Style>
+  <Style Selector="claude|ContextMeter.Limit">
+    <Setter Property="Height" Value="4" />
+    <Setter Property="Thickness" Value="4" />
+    <Setter Property="Track" Value="{DynamicResource Editor.Border}" />
+    <Setter Property="Fill" Value="{DynamicResource Editor.Foreground.Muted}" />
+  </Style>
+  <Style Selector="claude|ContextMeter.Limit.High">
+    <Setter Property="Fill" Value="{DynamicResource Editor.Warning}" />
+  </Style>
+  <Style Selector="TextBlock.UsageHeading">
+    <Setter Property="FontWeight" Value="SemiBold" />
+  </Style>
+  <Style Selector="TextBlock.UsageFigure">
+    <Setter Property="FontWeight" Value="SemiBold" />
+  </Style>
+  <Style Selector="DockPanel.UsageRow">
+    <Setter Property="Margin" Value="0,2" />
+  </Style>
+  <Style Selector="TextBlock.UsageValue">
+    <Setter Property="Margin" Value="12,0,0,0" />
+    <Setter Property="Foreground" Value="{DynamicResource Editor.Foreground.Muted}" />
+  </Style>
+  <Style Selector="TextBlock.UsageValue.High">
     <Setter Property="Foreground" Value="{DynamicResource Editor.Warning}" />
   </Style>
 </Styles>
