@@ -26,7 +26,7 @@ public sealed record TestSessionStatus(TestSessionActivity Activity, BuildProgre
 /// Uma operação por vez; os eventos chegam em threads de fundo (a UI repassa para a UI thread) e os
 /// resultados chegam em lote.
 /// </summary>
-public sealed partial class TestSession : IDisposable
+public sealed partial class TestSession : ITestSession
 {
     /// <summary>Código do erro quando já há uma operação em andamento.</summary>
     public const string BusyCode = "testing.busy";
