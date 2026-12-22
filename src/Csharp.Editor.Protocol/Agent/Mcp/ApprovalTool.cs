@@ -5,9 +5,6 @@ using Csharp.Editor.Core.Agent;
 
 namespace Csharp.Editor.Protocol.Agent.Mcp;
 
-/// <summary>Quem decide sobre os pedidos do agente (a UI, em uso normal).</summary>
-public delegate Task<AgentPermissionDecision> AgentPermissionHandler(AgentPermissionRequest request, CancellationToken cancellationToken);
-
 /// <summary>
 /// Ferramenta indicada em <c>--permission-prompt-tool</c>: o Claude Code chama antes de cada ação que
 /// precisa de aprovação e espera a resposta pelo tempo que for.

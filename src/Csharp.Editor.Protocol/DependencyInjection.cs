@@ -20,8 +20,6 @@ public static class DependencyInjection
         public IServiceCollection ConfigureAgent(ClaudeOptions options)
         {
             services.AddSingleton(options);
-            services.AddSingleton<ApprovalTool>();
-            services.AddSingleton<IMcpTool>(provider => provider.GetRequiredService<ApprovalTool>());
             services.AddSingleton<CodeLookup>();
             services.AddSingleton<IMcpTool, DiagnosticsTool>();
             services.AddSingleton<IMcpTool, DefinitionTool>();
@@ -29,8 +27,8 @@ public static class DependencyInjection
             services.AddSingleton<IMcpTool, ReferencesTool>();
             services.AddSingleton<IMcpTool, ImplementationsTool>();
             services.AddSingleton<IMcpTool, SymbolsTool>();
-            services.AddSingleton(provider => new McpServer([.. provider.GetServices<IMcpTool>()], provider.GetRequiredService<ILoggerFactory>()));
-            services.AddSingleton<IAgentSession, ClaudeSession>();
+            services.AddSingleton<IAgentSessionFactory>(provider => new ClaudeSessionFactory(options, provider.GetServices<IMcpTool>(), provider.GetRequiredService<ILoggerFactory>()));
+            services.AddSingleton<IAgentAccounts, ClaudeAccounts>();
             return services;
         }
 

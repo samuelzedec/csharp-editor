@@ -1,6 +1,8 @@
 using System.Diagnostics;
 using System.Text.Json.Nodes;
 
+using Csharp.Editor.Core.Agent;
+
 namespace Csharp.Editor.Protocol.Agent;
 
 /// <summary>Monta a linha de comando do Claude Code em modo de conversa contínua (ADR-0015).</summary>
@@ -17,7 +19,7 @@ internal static class ClaudeCommand
         "CLAUDE_CODE_STARTER_READS_FOLDER_SETTINGS", "CLAUDE_CODE_CHILD_NOTES_DIR",
     ];
 
-    public static ProcessStartInfo CreateConversation(string executable, ClaudeOptions options, string workingDirectory, string pipeName, IReadOnlyList<string> allowedTools, string? resumeSessionId)
+    public static ProcessStartInfo CreateConversation(string executable, ClaudeOptions options, AgentSessionOptions session, string workingDirectory, string pipeName, IReadOnlyList<string> allowedTools, string? resumeSessionId)
     {
         List<string> arguments =
         [
@@ -36,8 +38,10 @@ internal static class ClaudeCommand
             arguments.AddRange(["--allowedTools", string.Join(',', allowedTools.Select(tool => $"mcp__{Mcp.McpServer.Name}__{tool}"))]);
         if (options.AdditionalInstructions is { } instructions)
             arguments.AddRange(["--append-system-prompt", instructions]);
-        if (options.Model is { } model)
+        if (session.Model is { } model)
             arguments.AddRange(["--model", model]);
+        if (session.Effort is { } effort)
+            arguments.AddRange(["--effort", effort]);
         if (resumeSessionId is not null)
             arguments.AddRange(["--resume", resumeSessionId]);
 

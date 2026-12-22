@@ -13,12 +13,6 @@ public sealed class ClaudeOptions
     /// </summary>
     public required IReadOnlyList<string> BridgeCommand { get; init; }
 
-    /// <summary>Caminho escolhido pelo usuário; nulo procura nos lugares de sempre.</summary>
-    public string? ExecutablePath { get; set; }
-
-    /// <summary>Modelo; nulo usa o padrão configurado no Claude Code.</summary>
-    public string? Model { get; init; }
-
     /// <summary>Orientação somada ao prompt de sistema.</summary>
     public string? AdditionalInstructions { get; init; }
 

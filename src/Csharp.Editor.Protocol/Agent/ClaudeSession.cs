@@ -23,20 +23,28 @@ public sealed class ClaudeSession : IAgentSession
     private readonly ILogger _logger;
     private readonly IProtocolTrace _trace;
     private readonly SemaphoreSlim _gate = new(1, 1);
+    private readonly IAsyncDisposable? _owned;
     private Run? _run;
     private string? _workingDirectory;
     private int _disposed;
 
-    public ClaudeSession(ClaudeOptions options, Mcp.McpServer tools, ILoggerFactory loggerFactory)
-        : this(
-            new ClaudeLauncher(options, tools, loggerFactory.CreateLogger<ClaudeSession>()),
-            loggerFactory.CreateLogger<ClaudeSession>(),
-            FileProtocolTrace.FromEnvironment(options.LogsDirectory, TraceFileName))
+    /// <param name="tools">Servidor MCP da conversa; quem cria a sessão continua dono dele.</param>
+    public ClaudeSession(ClaudeOptions options, AgentSessionOptions session, Mcp.McpServer tools, ILoggerFactory loggerFactory)
+        : this(options, session, tools, loggerFactory, owned: null)
     {
     }
 
-    internal ClaudeSession(IClaudeLauncher launcher, ILogger logger, IProtocolTrace trace) =>
-        (_launcher, _logger, _trace) = (launcher, logger, trace);
+    internal ClaudeSession(ClaudeOptions options, AgentSessionOptions session, Mcp.McpServer tools, ILoggerFactory loggerFactory, IAsyncDisposable? owned)
+        : this(
+            new ClaudeLauncher(options, session, tools, loggerFactory.CreateLogger<ClaudeSession>()),
+            loggerFactory.CreateLogger<ClaudeSession>(),
+            FileProtocolTrace.FromEnvironment(options.LogsDirectory, TraceFileName),
+            owned)
+    {
+    }
+
+    internal ClaudeSession(IClaudeLauncher launcher, ILogger logger, IProtocolTrace trace, IAsyncDisposable? owned = null) =>
+        (_launcher, _logger, _trace, _owned) = (launcher, logger, trace, owned);
 
     public string? SessionId { get; private set; }
 
@@ -271,6 +279,9 @@ public sealed class ClaudeSession : IAgentSession
             return;
 
         await StopAsync(CancellationToken.None).ConfigureAwait(false);
+        if (_owned is not null)
+            await _owned.DisposeAsync().ConfigureAwait(false);
+
         if (_trace is IAsyncDisposable trace)
             await trace.DisposeAsync().ConfigureAwait(false);
     }

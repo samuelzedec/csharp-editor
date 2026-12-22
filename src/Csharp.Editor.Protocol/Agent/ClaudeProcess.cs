@@ -2,6 +2,7 @@ using System.Diagnostics;
 using System.Runtime.InteropServices;
 using System.Text.Json;
 
+using Csharp.Editor.Core.Agent;
 using Csharp.Editor.Core.Common;
 
 using Microsoft.Extensions.Logging;
@@ -29,13 +30,13 @@ internal interface IClaudeLauncher
     Result<IClaudeProcess> Start(string workingDirectory, string? resumeSessionId);
 }
 
-internal sealed class ClaudeLauncher(ClaudeOptions options, Mcp.McpServer tools, ILogger logger) : IClaudeLauncher
+internal sealed class ClaudeLauncher(ClaudeOptions options, AgentSessionOptions session, Mcp.McpServer tools, ILogger logger) : IClaudeLauncher
 {
     private static readonly TimeSpan AccountTimeout = TimeSpan.FromSeconds(10);
 
     public async Task<Result> CheckAccountAsync(CancellationToken cancellationToken)
     {
-        var executable = await Task.Run(() => ClaudeLocator.Find(options.ExecutablePath), cancellationToken).ConfigureAwait(false);
+        var executable = await Task.Run(() => ClaudeLocator.Find(session.Command), cancellationToken).ConfigureAwait(false);
         if (executable.IsFailure)
             return executable.Error;
 
@@ -48,7 +49,7 @@ internal sealed class ClaudeLauncher(ClaudeOptions options, Mcp.McpServer tools,
             _ = process.StandardError.ReadToEndAsync(timeout.Token);
             var output = await process.StandardOutput.ReadToEndAsync(timeout.Token).ConfigureAwait(false);
             return IsLoggedOut(output)
-                ? Error.Unavailable("O Claude Code não está conectado a nenhuma conta. Rode 'claude' no terminal e entre com a sua.", ClaudeCodes.NotLoggedIn)
+                ? Error.Unavailable($"O Claude Code não está conectado a nenhuma conta. Rode '{Path.GetFileNameWithoutExtension(executable.Value)}' no terminal e entre com a sua.", ClaudeCodes.NotLoggedIn)
                 : Result.Success();
         }
         catch (OperationCanceledException) when (!cancellationToken.IsCancellationRequested)
@@ -79,13 +80,13 @@ internal sealed class ClaudeLauncher(ClaudeOptions options, Mcp.McpServer tools,
 
     public Result<IClaudeProcess> Start(string workingDirectory, string? resumeSessionId)
     {
-        var executable = ClaudeLocator.Find(options.ExecutablePath);
+        var executable = ClaudeLocator.Find(session.Command);
         if (executable.IsFailure)
             return executable.Error;
 
         tools.Start();
         var allowed = tools.Tools.Where(tool => tool.IsReadOnly).Select(tool => tool.Name).ToList();
-        var startInfo = ClaudeCommand.CreateConversation(executable.Value, options, workingDirectory, tools.PipeName, allowed, resumeSessionId);
+        var startInfo = ClaudeCommand.CreateConversation(executable.Value, options, session, workingDirectory, tools.PipeName, allowed, resumeSessionId);
         AgentLog.Starting(logger, executable.Value, workingDirectory, resumeSessionId);
         try
         {
