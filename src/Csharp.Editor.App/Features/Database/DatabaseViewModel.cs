@@ -15,7 +15,7 @@ namespace Csharp.Editor.App.Features.Database;
 
 /// <summary>
 /// Visão Banco de dados da barra lateral: conexões salvas e, abertas, a árvore schema → tipo → objeto,
-/// carregada sob demanda. Abrir um objeto vira uma aba no workspace (ADR-0020).
+/// carregada sob demanda. Abrir um objeto vira uma aba no workspace (ADR-0022).
 /// </summary>
 internal sealed partial class DatabaseViewModel : ObservableObject
 {

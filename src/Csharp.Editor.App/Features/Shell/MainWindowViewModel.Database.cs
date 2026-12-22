@@ -267,7 +267,7 @@ internal sealed partial class MainWindowViewModel
     }
 
     /// <summary>
-    /// O Claude e o banco (ADR-0022): o cartão do <c>db_query</c> pergunta pela conexão, e a aba ativa de uma conexão
+    /// O Claude e o banco (ADR-0024): o cartão do <c>db_query</c> pergunta pela conexão, e a aba ativa de uma conexão
     /// (console, tabela ou plano) vira etiqueta na caixa de mensagem.
     /// </summary>
     private void WireAgentDatabases(Database.Agent.AgentDatabases? agent)

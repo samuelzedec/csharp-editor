@@ -525,7 +525,7 @@ internal sealed partial class ClaudeConversationViewModel : ObservableObject
     }
 
     /// <summary>
-    /// Consulta a banco (ADR-0022): a conexão que não deixa o Claude ver dados recusa sem cartão; nas outras, o cartão
+    /// Consulta a banco (ADR-0024): a conexão que não deixa o Claude ver dados recusa sem cartão; nas outras, o cartão
     /// mostra o SQL e "sempre nesta conversa" vale para as próximas consultas à mesma conexão.
     /// </summary>
     private async Task<AgentPermissionDecision> ApproveQueryAsync(AgentQueryRequest query, CancellationToken cancellationToken)

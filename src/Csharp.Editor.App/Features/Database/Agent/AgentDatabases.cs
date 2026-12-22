@@ -16,7 +16,7 @@ internal sealed record AgentConnection(ConnectionProfile Profile, OpenConnection
 }
 
 /// <summary>
-/// As conexões do painel vistas pelas ferramentas <c>db_*</c> (ADR-0022). A árvore vive na UI thread: cada pedido
+/// As conexões do painel vistas pelas ferramentas <c>db_*</c> (ADR-0024). A árvore vive na UI thread: cada pedido
 /// tira uma foto dela por lá. Nenhuma ferramenta conecta nem pede senha: o Claude só usa o que já está aberto.
 /// </summary>
 internal sealed class AgentDatabases(DatabaseViewModel database, IUiDispatcher ui)

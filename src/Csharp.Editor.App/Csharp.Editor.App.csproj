@@ -14,7 +14,7 @@
 
   <ItemGroup>
     <!--
-      Servidor de dados (ADR-0019): outro processo. Compila junto para o launcher achar o executável, mas
+      Servidor de dados (ADR-0021): outro processo. Compila junto para o launcher achar o executável, mas
       nunca entra como assembly da App (sem driver de banco no processo da UI, nem no AOT).
     -->
     <ProjectReference Include="..\Csharp.Editor.Data.Server\Csharp.Editor.Data.Server.csproj"

@@ -6,7 +6,7 @@ namespace Csharp.Editor.App.Features.Database;
 
 /// <summary>
 /// Uma connection string do <c>appsettings*.json</c> de um projeto. O texto completo, com a senha, fica só em
-/// memória até a pessoa criar a conexão: a senha vai para o cofre e nunca para o perfil (ADR-0021).
+/// memória até a pessoa criar a conexão: a senha vai para o cofre e nunca para o perfil (ADR-0023).
 /// </summary>
 internal sealed record FoundConnection(string Name, string File, string Value, ParsedConnection Parsed)
 {

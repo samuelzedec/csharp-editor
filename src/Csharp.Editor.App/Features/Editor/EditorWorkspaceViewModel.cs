@@ -166,7 +166,7 @@ internal sealed partial class EditorWorkspaceViewModel : ObservableObject
     /// <summary>Abas de arquivo. A faixa de abas mostra <see cref="Items"/>, que tem também as abas sem texto.</summary>
     public ObservableCollection<EditorDocumentViewModel> Tabs { get; } = [];
 
-    /// <summary>Todas as abas, na ordem da faixa: os arquivos de <see cref="Tabs"/> e as abas sem texto (ADR-0020).</summary>
+    /// <summary>Todas as abas, na ordem da faixa: os arquivos de <see cref="Tabs"/> e as abas sem texto (ADR-0022).</summary>
     public ObservableCollection<WorkspaceTab> Items { get; } = [];
 
     /// <summary>Botão de fechar da aba (comando <c>editor.closeTab</c>), ligado pelo shell.</summary>
@@ -180,7 +180,7 @@ internal sealed partial class EditorWorkspaceViewModel : ObservableObject
     /// <summary>"Corrigir com Claude", com o diagnostic como parâmetro.</summary>
     public System.Windows.Input.ICommand? FixProblem { get; set; }
 
-    /// <summary>Comandos de outras features para o cursor, somados ao menu de ações rápidas (ADR-0020).</summary>
+    /// <summary>Comandos de outras features para o cursor, somados ao menu de ações rápidas (ADR-0022).</summary>
     public Func<EditorDocumentViewModel, Task<IReadOnlyList<QuickCommand>>>? QuickCommands { get; set; }
 
     /// <summary>Conflito com o disco: fica com o texto de lá, ou com o do editor.</summary>

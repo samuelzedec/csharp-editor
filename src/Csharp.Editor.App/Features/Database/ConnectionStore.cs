@@ -6,7 +6,7 @@ using Csharp.Editor.Core.Data;
 
 namespace Csharp.Editor.App.Features.Database;
 
-/// <summary>Conexões salvas. Nunca tem senha: ela fica no cofre do sistema (ADR-0021).</summary>
+/// <summary>Conexões salvas. Nunca tem senha: ela fica no cofre do sistema (ADR-0023).</summary>
 internal sealed record ConnectionList(int Version, IReadOnlyList<ConnectionProfile> Profiles)
 {
     public const int CurrentVersion = 1;

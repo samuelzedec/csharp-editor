@@ -3,7 +3,7 @@ using CommunityToolkit.Mvvm.ComponentModel;
 namespace Csharp.Editor.App.Features.Editor;
 
 /// <summary>
-/// Uma aba do workspace (ADR-0020). Arquivos são <see cref="EditorDocumentViewModel"/>; as outras (tabela do banco,
+/// Uma aba do workspace (ADR-0022). Arquivos são <see cref="EditorDocumentViewModel"/>; as outras (tabela do banco,
 /// plano) não têm texto, escolhem a view por <c>DataTemplate</c> e não são restauradas ao reabrir a solução.
 /// </summary>
 internal abstract class WorkspaceTab : ObservableObject

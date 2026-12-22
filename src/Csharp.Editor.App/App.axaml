@@ -14,7 +14,7 @@
     </ResourceDictionary>
   </Application.Resources>
   <Application.DataTemplates>
-    <!-- Abas não textuais do workspace (ADR-0020): cada tipo escolhe sua view. -->
+    <!-- Abas não textuais do workspace (ADR-0022): cada tipo escolhe sua view. -->
     <DataTemplate DataType="database:TableTabViewModel">
       <database:TableTabView />
     </DataTemplate>

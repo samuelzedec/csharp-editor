@@ -34,7 +34,7 @@ internal sealed record TableCommands(
 internal sealed record FilterChip(ColumnFilter Filter, string Text);
 
 /// <summary>
-/// Aba de um objeto do banco (ADR-0020). Tabelas e views têm a grade paginada, com filtros, ordenação,
+/// Aba de um objeto do banco (ADR-0022). Tabelas e views têm a grade paginada, com filtros, ordenação,
 /// contagem, chave estrangeira como link e painel de valor, mais Colunas, Índices, Relações e DDL. Os
 /// outros objetos (packages, funções, triggers) mostram só o código, para leitura.
 /// </summary>

@@ -7,7 +7,7 @@ using Csharp.Editor.Protocol.Agent.Mcp;
 
 namespace Csharp.Editor.App.Features.Database.Agent;
 
-/// <summary>Conexões que o Claude pode ver, abertas ou não, sem host, usuário nem senha (ADR-0022).</summary>
+/// <summary>Conexões que o Claude pode ver, abertas ou não, sem host, usuário nem senha (ADR-0024).</summary>
 internal sealed class ConnectionsTool(AgentDatabases databases) : IMcpTool
 {
     public string Name => "db_connections";
@@ -140,7 +140,7 @@ internal sealed class DescribeTableTool(AgentDatabases databases) : IMcpTool
     }
 }
 
-/// <summary>Plano de execução sem executar a instrução (ADR-0022).</summary>
+/// <summary>Plano de execução sem executar a instrução (ADR-0024).</summary>
 internal sealed class ExplainTool(AgentDatabases databases) : IMcpTool
 {
     public string Name => "db_explain";
@@ -175,7 +175,7 @@ internal sealed class ExplainTool(AgentDatabases databases) : IMcpTool
 }
 
 /// <summary>
-/// Consulta com dados (ADR-0022): só em conexão com "estrutura e dados", cada uma aprovada no chat. O servidor garante a
+/// Consulta com dados (ADR-0024): só em conexão com "estrutura e dados", cada uma aprovada no chat. O servidor garante a
 /// leitura: recusa escrita, roda em transação <c>READ ONLY</c> desfeita em seguida e devolve até 50 linhas.
 /// </summary>
 internal sealed class QueryTool(AgentDatabases databases) : IMcpTool
