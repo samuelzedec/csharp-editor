@@ -90,6 +90,13 @@ internal sealed class DataServerHost(DataService service)
 
         Handle(connection, DataMethods.Explain, Json.ExplainParams, Json.DataReplyExecutionPlan,
             (request, cancellationToken) => service.WithAsync(request.ConnectionId, target => target.ExplainAsync(request.Sql, cancellationToken)));
+
+        Handle(connection, DataMethods.Inspect, Json.InspectParams, Json.DataReplyTablePage, (request, cancellationToken) =>
+            service.WithAsync(request.ConnectionId, async target =>
+            {
+                var page = await target.InspectAsync(request.Sql, request.MaxRows, cancellationToken).ConfigureAwait(false);
+                return page.IsSuccess ? new TablePage(page.Value.Columns, page.Value.Page) : Result<TablePage>.Fail(page.Error);
+            }));
     }
 
     /// <summary>

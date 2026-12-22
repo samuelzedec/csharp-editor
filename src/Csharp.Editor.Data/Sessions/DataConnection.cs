@@ -108,6 +108,48 @@ internal sealed class DataConnection(string id, ConnectionProfile profile, IData
     public Task<Result<ExecutionPlan>> ExplainAsync(string sql, CancellationToken cancellationToken) =>
         _data.RunAsync(connection => engine.ExplainAsync(connection, sql, cancellationToken), cancellationToken);
 
+    /// <summary>
+    /// Consulta do Claude (ADR-0022): só uma instrução de leitura, numa transação <c>READ ONLY</c> da sessão de dados
+    /// que é sempre desfeita, com no máximo <see cref="Limits.InspectRows"/> linhas. Os valores inteiros não ficam
+    /// guardados para depois.
+    /// </summary>
+    public async Task<Result<(IReadOnlyList<ResultColumn> Columns, ResultPage Page)>> InspectAsync(string sql, int maxRows, CancellationToken cancellationToken)
+    {
+        var statements = SqlScript.Split(sql, engine.Kind);
+        if (statements.Count != 1)
+            return Error.Validation("Mande uma instrução por vez.", DataCodes.InvalidRequest);
+        if (SqlScript.Classify(statements[0].Text, engine.Kind) != StatementKind.Read)
+            return Error.Conflict("Só leitura: a instrução foi recusada porque pode alterar o banco.", DataCodes.WriteRefused);
+
+        var size = Math.Clamp(maxRows, 1, Limits.InspectRows);
+        return await _data.RunAsync<Result<(IReadOnlyList<ResultColumn>, ResultPage)>>(async connection =>
+        {
+            await using var transaction = await connection.BeginTransactionAsync(cancellationToken).ConfigureAwait(false);
+            try
+            {
+                await Db.ExecuteAsync(connection, engine.Dialect.ReadOnlyTransaction, cancellationToken, transaction).ConfigureAwait(false);
+                await using var command = Db.Command(connection, statements[0].Text, null, transaction);
+                engine.Configure(command);
+                await using var cancel = Db.CancelOn(command, cancellationToken);
+                await using var reader = await command.ExecuteReaderAsync(CommandBehavior.SequentialAccess, cancellationToken).ConfigureAwait(false);
+                if (reader.FieldCount == 0)
+                    return Error.Validation("A instrução não devolveu linhas.", DataCodes.InvalidRequest);
+
+                var columns = PageReader.Columns(reader, engine.Dialect);
+                var page = await PageReader.ReadAsync(reader, columns, size, engine, new KeptValues(), new Lookahead(), cancellationToken).ConfigureAwait(false);
+                return (columns, page with { ValuesId = null });
+            }
+            catch (DbException exception)
+            {
+                return engine.Translate(exception, DataCodes.QueryFailed);
+            }
+            finally
+            {
+                await transaction.RollbackAsync(CancellationToken.None).ConfigureAwait(false);
+            }
+        }, cancellationToken).ConfigureAwait(false);
+    }
+
     public Result<string> ReadValue(string valuesId, int row, int column) =>
         _kept.Find(valuesId, row, column) is { } value
             ? value

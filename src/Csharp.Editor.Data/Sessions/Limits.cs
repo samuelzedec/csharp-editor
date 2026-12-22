@@ -9,6 +9,9 @@ internal static class Limits
     public const int DefaultPageSize = 500;
     public const int MaxPageSize = 5_000;
 
+    /// <summary>Teto de linhas de uma consulta do Claude (ADR-0022).</summary>
+    public const int InspectRows = 50;
+
     /// <summary>Caracteres de um texto na grade; o resto fica para o painel de valor.</summary>
     public const int CellChars = 4_000;
 
