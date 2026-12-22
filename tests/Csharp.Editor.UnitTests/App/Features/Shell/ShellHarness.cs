@@ -188,6 +188,20 @@ internal sealed class ShellHarness : IAsyncDisposable
         public void ShowSettings(SettingsViewModel settings) => SettingsShown = settings;
 
         public Task ShowAboutAsync() => Task.CompletedTask;
+
+        public string? KeymapSource { get; set; }
+
+        public bool ApplyKeymapImport { get; set; } = true;
+
+        public Csharp.Editor.App.Features.Commands.Import.KeymapImportPreview? KeymapPreview { get; private set; }
+
+        public Task<string?> PickKeymapSourceAsync(IReadOnlyList<Csharp.Editor.App.Features.Commands.Import.KeymapSource> found) => Task.FromResult(KeymapSource);
+
+        public Task<Csharp.Editor.App.Features.Commands.Import.KeymapImportReport?> ConfirmKeymapImportAsync(Csharp.Editor.App.Features.Commands.Import.KeymapImportPreview preview)
+        {
+            KeymapPreview = preview;
+            return Task.FromResult(ApplyKeymapImport ? preview.Converted ?? preview.Original : null);
+        }
     }
 
     internal sealed class InlineDispatcher : IUiDispatcher

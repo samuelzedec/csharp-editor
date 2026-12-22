@@ -10,6 +10,7 @@
 
   <ItemGroup>
     <None Include="Terminal/Emulation/Recordings/*.rec" CopyToOutputDirectory="PreserveNewest" />
+    <None Include="App/Features/Commands/Import/Fixtures/**/*" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>
 
   <ItemGroup>

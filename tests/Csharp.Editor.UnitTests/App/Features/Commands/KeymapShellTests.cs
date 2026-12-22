@@ -35,5 +35,29 @@ public sealed class KeymapShellTests : IAsyncDisposable
         viewModel.Editor.Notice.ShouldContain("nao.existe");
     }
 
+    [Theory(DisplayName = "Deve importar o keymap pelo comando só quando o relatório é confirmado")]
+    [Trait("Category", "Success")]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task ImportCommand_ShouldApplyOnlyWhenConfirmed(bool apply)
+    {
+        // Arrange
+        var viewModel = _shell.CreateViewModel();
+        await viewModel.InitializeAsync();
+        _shell.Dialogs.KeymapSource = Path.Combine(AppContext.BaseDirectory, "App", "Features", "Commands", "Import", "Fixtures", "visualstudio.vssettings");
+        _shell.Dialogs.ApplyKeymapImport = apply;
+
+        // Act
+        var executed = await _shell.Commands.ExecuteAsync(CommandIds.KeymapImport);
+
+        // Assert
+        executed.ShouldBeTrue();
+        _shell.Dialogs.KeymapPreview.ShouldNotBeNull().Original.Preset.ShouldBe("visualstudio");
+        File.Exists(_shell.Keymaps.UserFilePath).ShouldBe(apply);
+        _shell.Keymaps.PresetName.ShouldBe(apply ? "visualstudio" : KeymapProvider.DefaultPreset);
+        if (apply)
+            viewModel.Editor.Notice.ShouldNotBeNull().ShouldStartWith("Keymap importado de Visual Studio (visualstudio.vssettings)");
+    }
+
     public ValueTask DisposeAsync() => _shell.DisposeAsync();
 }
