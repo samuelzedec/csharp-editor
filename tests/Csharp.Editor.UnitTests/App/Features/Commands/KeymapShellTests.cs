@@ -31,7 +31,7 @@ public sealed class KeymapShellTests : IAsyncDisposable
         opened.ShouldBeTrue();
         Path.GetFileName(tab.FilePath).ShouldBe(KeymapProvider.UserFileName);
         viewModel.SideBarBottom.Single(item => item.CommandId == CommandIds.ViewToggleTests).ToolTip.ShouldBe("Testes");
-        viewModel.Editor.Notice.ShouldNotBeNull().ShouldStartWith("Keymap: 1 atalho(s) ignorado(s).");
+        viewModel.Editor.Notice.ShouldNotBeNull().ShouldStartWith("Keymap: 1 aviso(s).");
         viewModel.Editor.Notice.ShouldContain("nao.existe");
     }
 

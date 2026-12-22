@@ -100,7 +100,7 @@ internal sealed class ShellHarness : IAsyncDisposable
             Settings,
             _diagnostics,
             _metrics,
-            new SettingsViewModel(Settings, editor),
+            new SettingsViewModel(Settings, editor, Keymaps),
             new WelcomeViewModel(Recents),
             editor,
             new ExplorerViewModel(new InlineDispatcher(), trash: Trash),

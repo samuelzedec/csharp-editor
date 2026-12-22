@@ -103,22 +103,21 @@ public sealed class KeymapTests
         problems.ShouldHaveSingleItem().ShouldContain("Banana");
     }
 
-    [Fact(DisplayName = "Deve carregar o keymap padrão embutido sem atalhos inválidos")]
+    [Fact(DisplayName = "Deve carregar o preset Rider embutido sem atalhos inválidos")]
     [Trait("Category", "Success")]
     public void DefaultKeymap_Embedded_ShouldLoadCleanly()
     {
         // Arrange
-        using var stream = typeof(KeymapProvider).Assembly.GetManifestResourceStream(KeymapProvider.DefaultResourceName)!;
         var problems = new List<string>();
 
         // Act
-        var keymap = Keymap.Load(stream, isMacOS: true, problems);
+        var keymap = new Keymap(KeymapProvider.LoadPreset(KeymapProvider.DefaultPreset, isMacOS: true, problems).Value!);
 
         // Assert
         problems.ShouldBeEmpty();
-        keymap.Value!.Resolve(new KeyStroke(Key.OemComma, KeyModifiers.Meta), null, _ => true).CommandId.ShouldBe(CommandIds.SettingsOpen);
-        keymap.Value.Resolve(new KeyStroke(Key.T, KeyModifiers.Meta | KeyModifiers.Alt), null, _ => true).CommandId.ShouldBe(CommandIds.TerminalOpenExternal);
-        keymap.Value.Resolve(new KeyStroke(Key.F12, KeyModifiers.None), CommandContexts.Editor, _ => true).CommandId.ShouldBe(CommandIds.EditorGoToDefinition);
+        keymap.Resolve(new KeyStroke(Key.OemComma, KeyModifiers.Meta), null, _ => true).CommandId.ShouldBe(CommandIds.SettingsOpen);
+        keymap.Resolve(new KeyStroke(Key.T, KeyModifiers.Meta | KeyModifiers.Alt), null, _ => true).CommandId.ShouldBe(CommandIds.TerminalOpenExternal);
+        keymap.Resolve(new KeyStroke(Key.F12, KeyModifiers.None), CommandContexts.Editor, _ => true).CommandId.ShouldBe(CommandIds.EditorGoToDefinition);
     }
 
     [Fact(DisplayName = "Deve ter atalho para cada comando de testes, com Ctrl+Shift+R conforme o foco, sem repetir tecla no mesmo contexto")]
@@ -126,8 +125,7 @@ public sealed class KeymapTests
     public void DefaultKeymap_TestCommands_ShouldHaveShortcuts()
     {
         // Arrange
-        using var stream = typeof(KeymapProvider).Assembly.GetManifestResourceStream(KeymapProvider.DefaultResourceName)!;
-        var keymap = Keymap.Load(stream, isMacOS: true, []).Value!;
+        var keymap = new Keymap(KeymapProvider.LoadPreset(KeymapProvider.DefaultPreset, isMacOS: true, []).Value!);
         var ctrlShiftR = new KeyStroke(Key.R, KeyModifiers.Control | KeyModifiers.Shift);
         string[] commands = [CommandIds.TestsRunAll, CommandIds.TestsRunSelected, CommandIds.TestsRunFailed, CommandIds.TestsRunAtCursor, CommandIds.TestsRerunLast, CommandIds.TestsCancel, CommandIds.ViewToggleTests];
 
