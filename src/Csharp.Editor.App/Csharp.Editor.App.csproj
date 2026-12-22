@@ -10,6 +10,7 @@
     <ProjectReference Include="..\Csharp.Editor.Core\Csharp.Editor.Core.csproj" />
     <ProjectReference Include="..\Csharp.Editor.Protocol\Csharp.Editor.Protocol.csproj" />
     <ProjectReference Include="..\Csharp.Editor.Terminal\Csharp.Editor.Terminal.csproj" />
+    <ProjectReference Include="..\Csharp.Editor.Testing\Csharp.Editor.Testing.csproj" />
   </ItemGroup>
 
   <ItemGroup>

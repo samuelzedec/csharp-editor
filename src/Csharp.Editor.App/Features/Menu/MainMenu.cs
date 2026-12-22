@@ -35,6 +35,7 @@ internal static class MainMenu
         [CommandIds.MarkdownSetMode] = "botões Editor, Dividido e Pré-visualização no canto da aba Markdown",
         [CommandIds.TerminalOpenLink] = "Mod+clique num link da saída do terminal",
         [CommandIds.TerminalSelect] = "clique no nome do terminal na barra de abas",
+        [CommandIds.TestsOpenLocation] = "clique numa linha do stack trace no detalhe do painel Testes",
     };
 
     public static IReadOnlyList<MenuGroup> Build(bool isMacOS)
@@ -94,6 +95,7 @@ internal static class MainMenu
                 Item(CommandIds.ViewToggleExplorer),
                 Item(CommandIds.ViewToggleProblems),
                 Item(CommandIds.ViewToggleTerminal),
+                Item(CommandIds.ViewToggleTests),
                 separator,
                 Item(CommandIds.ViewToggleWhitespace),
                 Item(CommandIds.MarkdownTogglePreview),
@@ -108,6 +110,15 @@ internal static class MainMenu
                 Item(CommandIds.TerminalRestart),
                 separator,
                 Item(CommandIds.TerminalClose),
+            ]),
+            new MenuGroup("Testes",
+            [
+                Item(CommandIds.TestsRunAll),
+                Item(CommandIds.TestsRunSelected),
+                Item(CommandIds.TestsRunFailed),
+                Item(CommandIds.TestsRerunLast),
+                separator,
+                Item(CommandIds.TestsCancel),
             ]),
             new MenuGroup("Claude",
             [

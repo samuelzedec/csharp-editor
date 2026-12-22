@@ -4000,6 +4000,15 @@
       </DrawingGroup>
     </DrawingImage.Drawing>
   </DrawingImage>
+  <DrawingImage x:Key="FileIcon.tool-tests" Viewbox="0,0,24,24">
+    <DrawingImage.Drawing>
+      <DrawingGroup ClipGeometry="M0,0 H24 V24 H0 Z">
+        <GeometryDrawing Brush="Transparent"><GeometryDrawing.Geometry><RectangleGeometry Rect="0,0,24,24" /></GeometryDrawing.Geometry></GeometryDrawing>
+        <GeometryDrawing><GeometryDrawing.Geometry><StreamGeometry>F1 M9,3 H15 M10,3 V9.5 L4.6,18.4 C3.9,19.6 4.8,21 6.1,21 H17.9 C19.2,21 20.1,19.6 19.4,18.4 L14,9.5 V3</StreamGeometry></GeometryDrawing.Geometry><GeometryDrawing.Pen><Pen Brush="#64748B" Thickness="2" LineCap="Round" LineJoin="Round"></Pen></GeometryDrawing.Pen></GeometryDrawing>
+        <GeometryDrawing><GeometryDrawing.Geometry><StreamGeometry>F1 M9,15.5 L11,17.5 L15,13.5</StreamGeometry></GeometryDrawing.Geometry><GeometryDrawing.Pen><Pen Brush="#7BC98F" Thickness="2" LineCap="Round" LineJoin="Round"></Pen></GeometryDrawing.Pen></GeometryDrawing>
+      </DrawingGroup>
+    </DrawingImage.Drawing>
+  </DrawingImage>
   <DrawingImage x:Key="FileIcon.ts" Viewbox="0,0,24,24">
     <DrawingImage.Drawing>
       <DrawingGroup ClipGeometry="M0,0 H24 V24 H0 Z">

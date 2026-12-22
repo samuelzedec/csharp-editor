@@ -76,6 +76,8 @@ internal static class DependencyInjection
             services.AddSingleton<StatusBarViewModel>();
             services.AddSingleton<Features.Claude.IClaudeStore, Features.Claude.ClaudeStore>();
             services.AddSingleton<Features.Claude.ClaudePanelViewModel>();
+            services.AddSingleton<Csharp.Editor.Testing.Session.ITestSession>(provider => new Csharp.Editor.Testing.Session.TestSession(provider.GetRequiredService<ILoggerFactory>()));
+            services.AddSingleton<Features.Tests.TestsPanelViewModel>();
             services.AddSingleton<MainWindowViewModel>();
             services.AddSingleton<MainWindow>();
             return services;

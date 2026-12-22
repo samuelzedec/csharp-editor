@@ -58,13 +58,14 @@ internal sealed partial class MainWindowViewModel : ObservableObject
         Layout.ToolWindowsViewModel toolWindows,
         TerminalPanelViewModel terminalPanel,
         Claude.ClaudePanelViewModel claude,
+        Tests.TestsPanelViewModel tests,
         IClipboardText? clipboard = null,
         IFocusedText? focusedText = null,
         Csharp.Editor.Protocol.Lsp.Restore.RestoreFeature? restore = null,
         IUrlLauncher? urls = null)
     {
         (_restore, _urls) = (restore, urls);
-        (ToolWindows, Claude) = (toolWindows, claude);
+        (ToolWindows, Claude, Tests) = (toolWindows, claude, tests);
         (Terminal, _clipboard) = (terminalPanel, clipboard);
         toolWindows.PropertyChanged += (_, e) =>
         {
@@ -74,6 +75,9 @@ internal sealed partial class MainWindowViewModel : ObservableObject
 
             if (e.PropertyName == nameof(Layout.ToolWindowsViewModel.IsTerminalVisible) && toolWindows.IsTerminalVisible)
                 Terminal.Show();
+
+            if (e.PropertyName == nameof(Layout.ToolWindowsViewModel.IsTestsVisible) && toolWindows.IsTestsVisible && !_showingTestsForRun)
+                _ = Tests.EnsureLoadedAsync();
         };
         _focusedText = focusedText;
         (_host, _ui, _dialogs, _logger) = (host, ui, dialogs, logger);
@@ -132,6 +136,7 @@ internal sealed partial class MainWindowViewModel : ObservableObject
         };
 
         WireExplorerCommands();
+        WireTests();
         Problems.NavigateRequested += (uri, position) =>
         {
             if (uri.ToFilePath() is { IsSuccess: true } file)
@@ -211,6 +216,9 @@ internal sealed partial class MainWindowViewModel : ObservableObject
 
     /// <summary>Terminal integrado no painel de baixo (Fase 1C, E3).</summary>
     public TerminalPanelViewModel Terminal { get; }
+
+    /// <summary>Painel Testes, no painel de baixo (Fase 1B, E3).</summary>
+    public Tests.TestsPanelViewModel Tests { get; }
 
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(Title))]
@@ -407,6 +415,7 @@ internal sealed partial class MainWindowViewModel : ObservableObject
         SideBarBottom.Clear();
         SideBarBottom.Add(Item(CommandIds.ViewToggleProblems, "tool-problems"));
         SideBarBottom.Add(Item(CommandIds.ViewToggleTerminal, "shell"));
+        SideBarBottom.Add(Item(CommandIds.ViewToggleTests, "tool-tests"));
         SideBarBottom.Add(Item(CommandIds.ClaudeToggle, "tool-claude"));
         TitleBarSettings = Item(CommandIds.SettingsOpen, "gear");
         SyncSideBar();
@@ -425,6 +434,7 @@ internal sealed partial class MainWindowViewModel : ObservableObject
                 CommandIds.ViewToggleExplorer => ToolWindows.IsExplorerVisible,
                 CommandIds.ViewToggleProblems => ToolWindows.IsProblemsVisible,
                 CommandIds.ViewToggleTerminal => ToolWindows.IsTerminalVisible,
+                CommandIds.ViewToggleTests => ToolWindows.IsTestsVisible,
                 CommandIds.ClaudeToggle => ToolWindows.IsClaudeVisible,
                 _ => false,
             };
@@ -509,6 +519,7 @@ internal sealed partial class MainWindowViewModel : ObservableObject
     private void RegisterCommands()
     {
         RegisterExplorerCommands();
+        RegisterTestCommands();
         _commands.Register(CommandIds.ViewToggleExplorer, "Explorer", _ =>
         {
             ToolWindows.ToggleExplorer();
@@ -784,6 +795,7 @@ internal sealed partial class MainWindowViewModel : ObservableObject
         SolutionName = target.DisplayName;
         IsSolutionOpen = true;
         Problems.SetRoot(target.RootDirectory);
+        Tests.SetTarget(target);
         _settingsPanel.RootDirectory = target.RootDirectory;
         Terminal.WorkingDirectory = target.RootDirectory;
         await Welcome.RecordOpenedAsync(Path.GetFullPath(path), target.DisplayName, CancellationToken.None);
@@ -826,6 +838,8 @@ internal sealed partial class MainWindowViewModel : ObservableObject
             return;
 
         ToolWindows.IsTerminalVisible = false;
+        ToolWindows.IsTestsVisible = false;
+        Tests.SetTarget(null);
         await Terminal.CloseAllAsync();
         Terminal.WorkingDirectory = null;
         await Claude.CloseSolutionAsync();
@@ -849,7 +863,7 @@ internal sealed partial class MainWindowViewModel : ObservableObject
 
     public async Task ShutdownAsync()
     {
-        await Task.WhenAll(Terminal.CloseAllAsync(), Claude.ShutdownAsync(), _host.DisposeAsync().AsTask());
+        await Task.WhenAll(Terminal.CloseAllAsync(), Claude.ShutdownAsync(), _host.DisposeAsync().AsTask(), Tests.ShutdownAsync());
         await _metrics.DisposeAsync();
     }
 }

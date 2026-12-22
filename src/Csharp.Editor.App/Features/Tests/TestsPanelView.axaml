@@ -1,0 +1,107 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:tests="using:Csharp.Editor.App.Features.Tests"
+             x:Class="Csharp.Editor.App.Features.Tests.TestsPanelView"
+             x:DataType="tests:TestsPanelViewModel"
+             x:CompileBindings="True">
+  <DockPanel>
+    <Border DockPanel.Dock="Top" Classes="TestsBar">
+      <DockPanel>
+        <StackPanel DockPanel.Dock="Left" Orientation="Horizontal" Spacing="1">
+          <Button Classes="TestsBarButton" Command="{Binding RunAllCommand}" ToolTip.Tip="Executar todos">
+            <Path Classes="Run" Data="M1,2 L6.5,7 L1,12 Z M7,2 L12.5,7 L7,12 Z" />
+          </Button>
+          <Button Classes="TestsBarButton" Command="{Binding RunSelectedCommand}" ToolTip.Tip="Executar selecionados">
+            <Path Classes="Run" Data="M3,1.5 L12,7 L3,12.5 Z" />
+          </Button>
+          <Button Classes="TestsBarButton" Command="{Binding RunFailedCommand}" ToolTip.Tip="Executar os que falharam">
+            <Path Classes="RunFailed" Data="M3,1.5 L12,7 L3,12.5 Z" />
+          </Button>
+          <Button Classes="TestsBarButton" Command="{Binding RerunLastCommand}" ToolTip.Tip="Repetir última execução">
+            <Path Classes="Line" Data="M11.6,8.4 A4.8,4.8 0 1 1 10.4,3.2 M10.8,0.8 V3.6 H8" />
+          </Button>
+          <Button Classes="TestsBarButton" Command="{Binding CancelCommand}" ToolTip.Tip="Cancelar">
+            <Path Classes="Stop" Data="M2.5,2.5 H11.5 V11.5 H2.5 Z" />
+          </Button>
+          <Border Classes="TestsBarSeparator" />
+          <TextBox Classes="TestsSearch" Text="{Binding SearchText}" PlaceholderText="Buscar testes" />
+          <ToggleButton Classes="TestsFilter" IsChecked="{Binding ShowPassed}" Content="Passou" ToolTip.Tip="Mostrar só os que passaram" />
+          <ToggleButton Classes="TestsFilter" IsChecked="{Binding ShowFailed}" Content="Falhou" ToolTip.Tip="Mostrar só os que falharam" />
+          <ToggleButton Classes="TestsFilter" IsChecked="{Binding ShowSkipped}" Content="Ignorado" ToolTip.Tip="Mostrar só os ignorados" />
+          <ToggleButton Classes="TestsFilter" IsChecked="{Binding ShowNotRun}" Content="Não executado" ToolTip.Tip="Mostrar só os não executados" />
+          <ComboBox Classes="TestsTrait" ItemsSource="{Binding TraitOptions}" SelectedItem="{Binding SelectedTrait}" />
+        </StackPanel>
+        <TextBlock Classes="TestsStatus" Text="{Binding StatusText}" />
+      </DockPanel>
+    </Border>
+    <TextBlock DockPanel.Dock="Top"
+               Classes="TestsNotice"
+               Text="{Binding Notice}"
+               IsVisible="{Binding Notice, Converter={x:Static ObjectConverters.IsNotNull}}" />
+    <Grid ColumnDefinitions="*,4,420">
+      <ListBox Name="Tree"
+               Grid.Column="0"
+               Classes="TestsTree"
+               SelectionMode="Multiple"
+               ItemsSource="{Binding Rows}"
+               SelectedItem="{Binding SelectedRow}"
+               ScrollViewer.HorizontalScrollBarVisibility="Disabled">
+        <ListBox.ItemsPanel>
+          <ItemsPanelTemplate>
+            <VirtualizingStackPanel />
+          </ItemsPanelTemplate>
+        </ListBox.ItemsPanel>
+        <ListBox.ItemTemplate>
+          <DataTemplate x:DataType="tests:TestRow">
+            <DockPanel Background="Transparent">
+              <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" Spacing="10">
+                <TextBlock Classes="Muted" Text="{Binding CountText}" IsVisible="{Binding CountText, Converter={x:Static ObjectConverters.IsNotNull}}" />
+                <TextBlock Classes="Muted TestsDuration" Text="{Binding DurationText}" />
+              </StackPanel>
+              <StackPanel Orientation="Horizontal" Spacing="4">
+                <Border Width="{Binding IndentWidth}" />
+                <TextBlock Name="Glyph" Classes="TreeGlyph" Text="{Binding Glyph}" Width="12" />
+                <Path Classes="TestState"
+                      Classes.Passed="{Binding IsPassed}"
+                      Classes.Failed="{Binding IsFailed}"
+                      Classes.Skipped="{Binding IsSkipped}"
+                      Classes.Running="{Binding IsRunning}"
+                      Classes.Cancelled="{Binding IsCancelled}" />
+                <TextBlock Text="{Binding DisplayName}" Classes.Container="{Binding HasChildren}" TextTrimming="CharacterEllipsis" />
+              </StackPanel>
+            </DockPanel>
+          </DataTemplate>
+        </ListBox.ItemTemplate>
+      </ListBox>
+      <GridSplitter Grid.Column="1" Classes="Splitter" ResizeDirection="Columns" />
+      <TextBlock Grid.Column="2"
+                 Classes="TestsDetailEmpty"
+                 Text="Selecione um teste para ver mensagem, stack trace e saída."
+                 IsVisible="{Binding Detail, Converter={x:Static ObjectConverters.IsNull}}" />
+      <ScrollViewer Grid.Column="2" Classes="TestsDetail">
+        <StackPanel Spacing="8" DataContext="{Binding Detail}" x:DataType="tests:TestDetail" IsVisible="{Binding $self.DataContext, Converter={x:Static ObjectConverters.IsNotNull}}">
+          <SelectableTextBlock Classes="TestsDetailTitle" Text="{Binding Title}" />
+          <TextBlock Classes="Muted" Text="{Binding StateText}" />
+          <SelectableTextBlock Classes="TestsMessage" Text="{Binding Message}" IsVisible="{Binding HasMessage}" />
+          <TextBlock Classes="PanelHeader TestsSection" Text="Stack trace" IsVisible="{Binding HasFrames}" />
+          <ItemsControl ItemsSource="{Binding Frames}" IsVisible="{Binding HasFrames}">
+            <ItemsControl.ItemTemplate>
+              <DataTemplate x:DataType="tests:StackFrameLine">
+                <Panel>
+                  <Button Classes="TestsFrameLink"
+                          IsVisible="{Binding IsLink}"
+                          Content="{Binding Text}"
+                          Command="{Binding $parent[tests:TestsPanelView].((tests:TestsPanelViewModel)DataContext).OpenFrameCommand}"
+                          CommandParameter="{Binding}" />
+                  <SelectableTextBlock Classes="TestsFrame" IsVisible="{Binding !IsLink}" Text="{Binding Text}" />
+                </Panel>
+              </DataTemplate>
+            </ItemsControl.ItemTemplate>
+          </ItemsControl>
+          <TextBlock Classes="PanelHeader TestsSection" Text="Saída" IsVisible="{Binding HasOutput}" />
+          <SelectableTextBlock Classes="TestsOutput" Text="{Binding Output}" IsVisible="{Binding HasOutput}" />
+        </StackPanel>
+      </ScrollViewer>
+    </Grid>
+  </DockPanel>
+</UserControl>

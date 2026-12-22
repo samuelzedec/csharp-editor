@@ -1,0 +1,192 @@
+<Styles xmlns="https://github.com/avaloniaui"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+  <Style Selector="Border.TestsBar">
+    <Setter Property="Padding" Value="6,3" />
+    <Setter Property="BorderBrush" Value="{DynamicResource Editor.Border}" />
+    <Setter Property="BorderThickness" Value="0,0,0,1" />
+  </Style>
+  <Style Selector="Button.TestsBarButton">
+    <Setter Property="Background" Value="Transparent" />
+    <Setter Property="BorderThickness" Value="0" />
+    <Setter Property="Padding" Value="6,5" />
+    <Setter Property="VerticalAlignment" Value="Center" />
+  </Style>
+  <Style Selector="Button.TestsBarButton:disabled">
+    <Setter Property="Opacity" Value="0.35" />
+  </Style>
+  <Style Selector="Button.TestsBarButton:disabled /template/ ContentPresenter">
+    <Setter Property="Background" Value="Transparent" />
+  </Style>
+  <Style Selector="Button.TestsBarButton Path">
+    <Setter Property="Width" Value="14" />
+    <Setter Property="Height" Value="14" />
+    <Setter Property="Stretch" Value="None" />
+  </Style>
+  <Style Selector="Button.TestsBarButton Path.Run">
+    <Setter Property="Fill" Value="{DynamicResource Editor.Success}" />
+  </Style>
+  <Style Selector="Button.TestsBarButton Path.RunFailed">
+    <Setter Property="Fill" Value="{DynamicResource Editor.Error}" />
+  </Style>
+  <Style Selector="Button.TestsBarButton Path.Stop">
+    <Setter Property="Fill" Value="{DynamicResource Editor.Error}" />
+  </Style>
+  <Style Selector="Button.TestsBarButton Path.Line">
+    <Setter Property="Stroke" Value="{DynamicResource Editor.Foreground}" />
+    <Setter Property="StrokeThickness" Value="1.5" />
+    <Setter Property="StrokeLineCap" Value="Round" />
+    <Setter Property="StrokeJoin" Value="Round" />
+  </Style>
+  <Style Selector="Border.TestsBarSeparator">
+    <Setter Property="Width" Value="1" />
+    <Setter Property="Margin" Value="6,4" />
+    <Setter Property="Background" Value="{DynamicResource Editor.Border}" />
+  </Style>
+  <Style Selector="TextBox.TestsSearch">
+    <Setter Property="Width" Value="200" />
+    <Setter Property="MinHeight" Value="24" />
+    <Setter Property="Padding" Value="6,2" />
+    <Setter Property="Margin" Value="0,0,6,0" />
+    <Setter Property="FontSize" Value="{StaticResource Font.Size.Small}" />
+    <Setter Property="VerticalAlignment" Value="Center" />
+  </Style>
+  <Style Selector="ToggleButton.TestsFilter">
+    <Setter Property="MinHeight" Value="24" />
+    <Setter Property="Padding" Value="8,2" />
+    <Setter Property="Margin" Value="0,0,2,0" />
+    <Setter Property="FontSize" Value="{StaticResource Font.Size.Small}" />
+    <Setter Property="VerticalAlignment" Value="Center" />
+  </Style>
+  <Style Selector="ToggleButton.TestsFilter /template/ ContentPresenter">
+    <Setter Property="Background" Value="Transparent" />
+    <Setter Property="BorderBrush" Value="{DynamicResource Editor.Border}" />
+    <Setter Property="BorderThickness" Value="1" />
+    <Setter Property="Foreground" Value="{DynamicResource Editor.Foreground.Muted}" />
+    <Setter Property="FontWeight" Value="Normal" />
+  </Style>
+  <Style Selector="ToggleButton.TestsFilter:pointerover /template/ ContentPresenter">
+    <Setter Property="Background" Value="{DynamicResource Editor.Background.Hover}" />
+    <Setter Property="Foreground" Value="{DynamicResource Editor.Foreground}" />
+  </Style>
+  <Style Selector="ToggleButton.TestsFilter:checked /template/ ContentPresenter">
+    <Setter Property="Background" Value="{DynamicResource Editor.Background.Selection}" />
+    <Setter Property="BorderBrush" Value="{DynamicResource Editor.Accent}" />
+    <Setter Property="Foreground" Value="{DynamicResource Editor.Foreground}" />
+  </Style>
+  <Style Selector="ComboBox.TestsTrait">
+    <Setter Property="MinHeight" Value="24" />
+    <Setter Property="MinWidth" Value="150" />
+    <Setter Property="Margin" Value="4,0,0,0" />
+    <Setter Property="Padding" Value="8,0" />
+    <Setter Property="FontSize" Value="{StaticResource Font.Size.Small}" />
+    <Setter Property="VerticalAlignment" Value="Center" />
+  </Style>
+  <Style Selector="TextBlock.TestsStatus">
+    <Setter Property="Margin" Value="12,0,6,0" />
+    <Setter Property="HorizontalAlignment" Value="Right" />
+    <Setter Property="VerticalAlignment" Value="Center" />
+    <Setter Property="TextTrimming" Value="CharacterEllipsis" />
+    <Setter Property="FontSize" Value="{StaticResource Font.Size.Small}" />
+    <Setter Property="Foreground" Value="{DynamicResource Editor.Foreground.Muted}" />
+  </Style>
+  <Style Selector="TextBlock.TestsNotice">
+    <Setter Property="Margin" Value="12,6" />
+    <Setter Property="TextWrapping" Value="Wrap" />
+    <Setter Property="FontSize" Value="{StaticResource Font.Size.Small}" />
+    <Setter Property="Foreground" Value="{DynamicResource Editor.Warning}" />
+  </Style>
+
+  <Style Selector="ListBox.TestsTree">
+    <Setter Property="Background" Value="Transparent" />
+  </Style>
+  <Style Selector="ListBox.TestsTree ListBoxItem">
+    <Setter Property="Padding" Value="10,2" />
+    <Setter Property="MinHeight" Value="22" />
+    <Setter Property="FontSize" Value="{StaticResource Font.Size.Ui}" />
+  </Style>
+  <Style Selector="TextBlock.TestsDuration">
+    <Setter Property="MinWidth" Value="56" />
+    <Setter Property="TextAlignment" Value="Right" />
+  </Style>
+
+  <!-- Ícone de estado: círculo vazio (não executado) e variações por estado. -->
+  <Style Selector="Path.TestState">
+    <Setter Property="Width" Value="12" />
+    <Setter Property="Height" Value="12" />
+    <Setter Property="Stretch" Value="None" />
+    <Setter Property="VerticalAlignment" Value="Center" />
+    <Setter Property="StrokeThickness" Value="1.6" />
+    <Setter Property="StrokeLineCap" Value="Round" />
+    <Setter Property="StrokeJoin" Value="Round" />
+    <Setter Property="Stroke" Value="{DynamicResource Editor.Foreground.Muted}" />
+    <Setter Property="Data" Value="M6,1.5 A4.5,4.5 0 1 1 5.99,1.5 Z" />
+  </Style>
+  <Style Selector="Path.TestState.Passed">
+    <Setter Property="Stroke" Value="{DynamicResource Editor.Success}" />
+    <Setter Property="Data" Value="M1.5,6.5 L4.5,9.5 L10.5,2.5" />
+  </Style>
+  <Style Selector="Path.TestState.Failed">
+    <Setter Property="Stroke" Value="{DynamicResource Editor.Error}" />
+    <Setter Property="Data" Value="M2.5,2.5 L9.5,9.5 M9.5,2.5 L2.5,9.5" />
+  </Style>
+  <Style Selector="Path.TestState.Skipped">
+    <Setter Property="Stroke" Value="{DynamicResource Editor.Warning}" />
+    <Setter Property="Data" Value="M2,6 H10" />
+  </Style>
+  <Style Selector="Path.TestState.Running">
+    <Setter Property="Stroke" Value="{DynamicResource Editor.Accent}" />
+    <Setter Property="Data" Value="M6,1.5 A4.5,4.5 0 1 1 1.5,6" />
+  </Style>
+  <Style Selector="Path.TestState.Cancelled">
+    <Setter Property="Data" Value="M6,1.5 A4.5,4.5 0 1 1 5.99,1.5 Z M2.8,9.2 L9.2,2.8" />
+  </Style>
+
+  <Style Selector="TextBlock.TestsDetailEmpty">
+    <Setter Property="Margin" Value="12,10" />
+    <Setter Property="TextWrapping" Value="Wrap" />
+    <Setter Property="FontSize" Value="{StaticResource Font.Size.Small}" />
+    <Setter Property="Foreground" Value="{DynamicResource Editor.Foreground.Muted}" />
+  </Style>
+  <Style Selector="ScrollViewer.TestsDetail">
+    <Setter Property="Padding" Value="12,8" />
+  </Style>
+  <Style Selector="SelectableTextBlock.TestsDetailTitle">
+    <Setter Property="FontWeight" Value="SemiBold" />
+    <Setter Property="TextWrapping" Value="Wrap" />
+  </Style>
+  <Style Selector="SelectableTextBlock.TestsMessage">
+    <Setter Property="TextWrapping" Value="Wrap" />
+    <Setter Property="FontFamily" Value="{StaticResource Font.Code}" />
+    <Setter Property="FontSize" Value="{StaticResource Font.Size.Small}" />
+    <Setter Property="Foreground" Value="{DynamicResource Editor.Error}" />
+  </Style>
+  <Style Selector="TextBlock.TestsSection">
+    <Setter Property="Margin" Value="0,4,0,0" />
+  </Style>
+  <Style Selector="SelectableTextBlock.TestsFrame, SelectableTextBlock.TestsOutput">
+    <Setter Property="TextWrapping" Value="Wrap" />
+    <Setter Property="FontFamily" Value="{StaticResource Font.Code}" />
+    <Setter Property="FontSize" Value="{StaticResource Font.Size.Small}" />
+  </Style>
+  <Style Selector="SelectableTextBlock.TestsFrame">
+    <Setter Property="Foreground" Value="{DynamicResource Editor.Foreground.Muted}" />
+  </Style>
+  <Style Selector="Button.TestsFrameLink">
+    <Setter Property="Background" Value="Transparent" />
+    <Setter Property="BorderThickness" Value="0" />
+    <Setter Property="Padding" Value="0" />
+    <Setter Property="HorizontalAlignment" Value="Left" />
+    <Setter Property="HorizontalContentAlignment" Value="Left" />
+    <Setter Property="FontFamily" Value="{StaticResource Font.Code}" />
+    <Setter Property="FontSize" Value="{StaticResource Font.Size.Small}" />
+    <Setter Property="Foreground" Value="{DynamicResource Editor.Accent}" />
+    <Setter Property="Cursor" Value="Hand" />
+  </Style>
+  <Style Selector="Button.TestsFrameLink:pointerover /template/ ContentPresenter">
+    <Setter Property="Background" Value="Transparent" />
+  </Style>
+  <Style Selector="Button.TestsFrameLink TextBlock">
+    <Setter Property="TextWrapping" Value="Wrap" />
+    <Setter Property="TextDecorations" Value="Underline" />
+  </Style>
+</Styles>

@@ -62,6 +62,13 @@ internal static class CommandIds
     public const string ViewToggleExplorer = "view.toggleExplorer";
     public const string ViewToggleProblems = "view.toggleProblems";
     public const string ViewToggleTerminal = "view.toggleTerminal";
+    public const string ViewToggleTests = "view.toggleTests";
+    public const string TestsRunAll = "tests.runAll";
+    public const string TestsRunSelected = "tests.runSelected";
+    public const string TestsRunFailed = "tests.runFailed";
+    public const string TestsRerunLast = "tests.rerunLast";
+    public const string TestsCancel = "tests.cancel";
+    public const string TestsOpenLocation = "tests.openLocation";
     public const string ClaudeToggle = "claude.toggle";
     public const string ClaudeAskSelection = "claude.askSelection";
     public const string ClaudeFixProblem = "claude.fixProblem";

@@ -9,6 +9,7 @@
         xmlns:claude="using:Csharp.Editor.App.Features.Claude"
         xmlns:layout="using:Csharp.Editor.App.Features.Layout"
         xmlns:terminal="using:Csharp.Editor.App.Features.Terminal"
+        xmlns:tests="using:Csharp.Editor.App.Features.Tests"
         x:Class="Csharp.Editor.App.Features.Shell.MainWindow"
         x:DataType="shell:MainWindowViewModel"
         x:CompileBindings="True"
@@ -67,6 +68,9 @@
                 </Panel>
                 <Panel IsVisible="{Binding ToolWindows.IsTerminalVisible}">
                   <terminal:TerminalPanelView DataContext="{Binding Terminal}" />
+                </Panel>
+                <Panel IsVisible="{Binding ToolWindows.IsTestsVisible}">
+                  <tests:TestsPanelView DataContext="{Binding Tests}" />
                 </Panel>
               </Panel>
             </Border>

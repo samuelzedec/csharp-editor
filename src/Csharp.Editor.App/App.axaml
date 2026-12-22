@@ -18,5 +18,6 @@
     <StyleInclude Source="avares://Csharp.Editor.App/Theme/Styles.axaml" />
     <StyleInclude Source="avares://Csharp.Editor.App/Theme/Markdown.axaml" />
     <StyleInclude Source="avares://Csharp.Editor.App/Theme/Claude.axaml" />
+    <StyleInclude Source="avares://Csharp.Editor.App/Theme/Tests.axaml" />
   </Application.Styles>
 </Application>

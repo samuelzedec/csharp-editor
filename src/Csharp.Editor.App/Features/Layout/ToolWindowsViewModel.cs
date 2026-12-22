@@ -3,7 +3,7 @@ using CommunityToolkit.Mvvm.ComponentModel;
 namespace Csharp.Editor.App.Features.Layout;
 
 /// <summary>
-/// Painéis de ferramenta (explorer, problemas, Claude): aberto/fechado e tamanho. Cada mudança é salva em
+/// Painéis de ferramenta (explorer, problemas, terminal, testes, Claude): aberto/fechado e tamanho. Cada mudança é salva em
 /// <c>layout.json</c> com debounce, para arrastar um divisor não gravar a cada pixel.
 /// </summary>
 internal sealed partial class ToolWindowsViewModel(ILayoutStore store, TimeSpan? saveDelay = null) : ObservableObject
@@ -28,7 +28,11 @@ internal sealed partial class ToolWindowsViewModel(ILayoutStore store, TimeSpan?
     [ObservableProperty]
     public partial bool IsTerminalVisible { get; set; }
 
-    public bool IsBottomVisible => IsProblemsVisible || IsTerminalVisible;
+    /// <summary>Testes no painel de baixo. Não é salvo: abrir o painel compila e descobre os testes.</summary>
+    [ObservableProperty]
+    public partial bool IsTestsVisible { get; set; }
+
+    public bool IsBottomVisible => IsProblemsVisible || IsTerminalVisible || IsTestsVisible;
     [ObservableProperty]
     public partial bool IsClaudeVisible { get; set; } = LayoutState.Default.ClaudeVisible;
 
@@ -66,7 +70,7 @@ internal sealed partial class ToolWindowsViewModel(ILayoutStore store, TimeSpan?
 
     public void ToggleExplorer() => IsExplorerVisible = !IsExplorerVisible;
 
-    /// <summary>Problemas e Terminal dividem o painel de baixo: mostrar um esconde o outro.</summary>
+    /// <summary>Problemas, Terminal e Testes dividem o painel de baixo: mostrar um esconde os outros.</summary>
     public void ToggleProblems()
     {
         if (IsProblemsVisible)
@@ -75,7 +79,7 @@ internal sealed partial class ToolWindowsViewModel(ILayoutStore store, TimeSpan?
             return;
         }
 
-        IsTerminalVisible = false;
+        (IsTerminalVisible, IsTestsVisible) = (false, false);
         IsProblemsVisible = true;
     }
 
@@ -87,8 +91,26 @@ internal sealed partial class ToolWindowsViewModel(ILayoutStore store, TimeSpan?
             return;
         }
 
-        IsProblemsVisible = false;
+        (IsProblemsVisible, IsTestsVisible) = (false, false);
         IsTerminalVisible = true;
+    }
+
+    public void ToggleTests()
+    {
+        if (IsTestsVisible)
+        {
+            IsTestsVisible = false;
+            return;
+        }
+
+        ShowTests();
+    }
+
+    /// <summary>Mostra Testes (executar um teste com o painel fechado abre o painel).</summary>
+    public void ShowTests()
+    {
+        (IsProblemsVisible, IsTerminalVisible) = (false, false);
+        IsTestsVisible = true;
     }
 
     /// <summary>Tamanho vindo do divisor; ignorado se o painel estiver escondido ou o valor for inválido.</summary>
@@ -113,7 +135,7 @@ internal sealed partial class ToolWindowsViewModel(ILayoutStore store, TimeSpan?
     protected override void OnPropertyChanged(System.ComponentModel.PropertyChangedEventArgs e)
     {
         base.OnPropertyChanged(e);
-        if (_loading || e.PropertyName is nameof(Saving) or nameof(State) or nameof(IsTerminalVisible))
+        if (_loading || e.PropertyName is nameof(Saving) or nameof(State) or nameof(IsTerminalVisible) or nameof(IsTestsVisible))
             return;
 
         _pendingSave?.Cancel();
