@@ -301,7 +301,8 @@ Aberto pelo Finder, apareceram mais dois problemas, os dois corrigidos:
   quando ela não aceita escrita, vão para `~/Library/Logs/Csharp.Editor`.
 - **Solução não carregava:** pelo Finder o `PATH` é mínimo e o `dotnet` não é achado. O app passou a
   adotar o ambiente do shell de login ([ADR-0020](../adr/0020-ambiente-do-shell-de-login.md)). Com
-  `PATH` mínimo, sem `TERM` e pasta de trabalho `/`, o binário AOT carregou a `SampleSolution`.
+  `PATH` mínimo, sem `TERM` e pasta de trabalho `/`, o binário AOT carregou a `SampleSolution`. O autor
+  abriu o pacote pelo Finder e confirmou que funciona.
 
 ## Critérios de aceite
 
