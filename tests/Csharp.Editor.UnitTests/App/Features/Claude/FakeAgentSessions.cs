@@ -33,6 +33,8 @@ internal sealed class FakeAgentSessions(Func<IAgentSession> next) : IAgentSessio
         var session = Substitute.For<IAgentSession>();
         session.StartAsync(Arg.Any<string>(), Arg.Any<string?>(), Arg.Any<CancellationToken>()).Returns(Csharp.Editor.Core.Common.Result.Success());
         session.SendAsync(Arg.Any<string>(), Arg.Any<CancellationToken>()).Returns(Csharp.Editor.Core.Common.Result.Success());
+        session.SetModelAsync(Arg.Any<string>(), Arg.Any<CancellationToken>()).Returns(Csharp.Editor.Core.Common.Result.Success());
+        session.SetEffortAsync(Arg.Any<string>(), Arg.Any<CancellationToken>()).Returns(Csharp.Editor.Core.Common.Result.Success());
         return session;
     }
 }

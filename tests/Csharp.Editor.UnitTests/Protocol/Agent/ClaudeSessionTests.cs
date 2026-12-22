@@ -136,5 +136,127 @@ public sealed class ClaudeSessionTests : IAsyncDisposable
     [InlineData("{}", false)]
     public void IsLoggedOut_ShouldBeTolerant(string status, bool expected) => ClaudeLauncher.IsLoggedOut(status).ShouldBe(expected);
 
+    private const string Models = """{"models":[{"value":"default","displayName":"Default (recommended)","supportsEffort":true,"supportedEffortLevels":["low","high"]},{"value":"haiku","displayName":"Haiku 5.5","supportsEffort":false}],"account":{}}""";
+
+    /// <summary>Responde ao <c>initialize</c> e ao <c>get_settings</c> que a sessão manda ao abrir o processo.</summary>
+    private static async Task AnswerStartupAsync(InMemoryClaude claude, string? effort = "low")
+    {
+        var (initialize, request) = await claude.ReceiveControlAsync(Token);
+        request.GetProperty("subtype").GetString().ShouldBe("initialize");
+        await claude.RespondAsync(initialize, Models, Token);
+        var (settings, _) = await claude.ReceiveControlAsync(Token);
+        await claude.RespondAsync(settings, $$$"""{"applied":{"model":"claude-opus-5-6","effort":"{{{effort}}}"}}""", Token);
+    }
+
+    [Fact(DisplayName = "Deve anunciar os modelos da conta e o esforço em uso assim que o processo abre")]
+    [Trait("Category", "Success")]
+    public async Task StartAsync_Initialize_ShouldRaiseCapabilities()
+    {
+        // Arrange
+        await _session.StartAsync("/repo", null, Token);
+        var claude = _launcher.Started[0].Process;
+
+        // Act
+        await AnswerStartupAsync(claude);
+        var received = await NextAsync();
+
+        // Assert
+        var capabilities = received.ShouldBeOfType<AgentCapabilities>();
+        capabilities.Models.Select(model => (model.Value, model.DisplayName, model.EffortLevels.Count)).ShouldBe([("default", "Default (recommended)", 2), ("haiku", "Haiku 5.5", 0)]);
+        (capabilities.Model, capabilities.Effort).ShouldBe(("claude-opus-5-6", "low"));
+    }
+
+    [Fact(DisplayName = "Deve trocar o modelo no processo aberto, sem reiniciar")]
+    [Trait("Category", "Success")]
+    public async Task SetModelAsync_OpenProcess_ShouldSendControlRequest()
+    {
+        // Arrange
+        await _session.StartAsync("/repo", null, Token);
+        var claude = _launcher.Started[0].Process;
+        await AnswerStartupAsync(claude);
+
+        // Act
+        var changing = _session.SetModelAsync("sonnet", Token);
+        var (id, request) = await claude.ReceiveControlAsync(Token);
+        await claude.RespondAsync(id, """{"model":"claude-sonnet-5-6"}""", Token);
+        var changed = await changing;
+
+        // Assert
+        changed.IsSuccess.ShouldBeTrue();
+        request.GetProperty("subtype").GetString().ShouldBe("set_model");
+        request.GetProperty("model").GetString().ShouldBe("sonnet");
+        _launcher.Started.Count.ShouldBe(1);
+    }
+
+    [Fact(DisplayName = "Deve trocar o esforço pela configuração aplicada à sessão")]
+    [Trait("Category", "Success")]
+    public async Task SetEffortAsync_OpenProcess_ShouldApplyFlagSettings()
+    {
+        // Arrange
+        await _session.StartAsync("/repo", null, Token);
+        var claude = _launcher.Started[0].Process;
+        await AnswerStartupAsync(claude);
+
+        // Act
+        var changing = _session.SetEffortAsync("high", Token);
+        var (id, request) = await claude.ReceiveControlAsync(Token);
+        await claude.RespondAsync(id, "{}", Token);
+        var changed = await changing;
+
+        // Assert
+        changed.IsSuccess.ShouldBeTrue();
+        request.GetProperty("subtype").GetString().ShouldBe("apply_flag_settings");
+        request.GetProperty("settings").GetProperty("effortLevel").GetString().ShouldBe("high");
+    }
+
+    [Fact(DisplayName = "Deve devolver o motivo quando o Claude Code recusa a troca")]
+    [Trait("Category", "Failed")]
+    public async Task SetModelAsync_Refused_ShouldFail()
+    {
+        // Arrange
+        await _session.StartAsync("/repo", null, Token);
+        var claude = _launcher.Started[0].Process;
+        await AnswerStartupAsync(claude);
+
+        // Act
+        var changing = _session.SetModelAsync("inexistente", Token);
+        var (id, _) = await claude.ReceiveControlAsync(Token);
+        await claude.RespondAsync(id, null, Token);
+        var changed = await changing;
+
+        // Assert
+        changed.IsFailure.ShouldBeTrue();
+        changed.Error.Code.ShouldBe(ClaudeCodes.Refused);
+        changed.Error.Message.ShouldContain("Unsupported control request subtype");
+    }
+
+    [Fact(DisplayName = "Deve abrir os próximos processos com o modelo e o esforço escolhidos antes")]
+    [Trait("Category", "Success")]
+    public async Task SetModelAsync_BeforeStart_ShouldPassToNextProcesses()
+    {
+        // Arrange
+        await _session.SetModelAsync("haiku", Token);
+        await _session.SetEffortAsync("max", Token);
+
+        // Act
+        await _session.StartAsync("/repo", null, Token);
+        var claude = _launcher.Started[0].Process;
+        await _session.SendAsync("oi", Token);
+        await claude.ReceiveAsync(Token);
+        await _session.InterruptAsync(Token);
+        await UntilAsync(() => _launcher.Started.Count == 2);
+
+        // Assert
+        _launcher.Choices.ShouldBe([("haiku", "max"), ("haiku", "max")]);
+    }
+
+    private static async Task UntilAsync(Func<bool> condition)
+    {
+        using var limit = CancellationTokenSource.CreateLinkedTokenSource(Token);
+        limit.CancelAfter(TimeSpan.FromSeconds(5));
+        while (!condition())
+            await Task.Delay(5, limit.Token);
+    }
+
     public ValueTask DisposeAsync() => _session.DisposeAsync();
 }

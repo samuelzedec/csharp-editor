@@ -297,6 +297,117 @@ public sealed class ClaudeTabsTests : IAsyncDisposable
         });
     }
 
+    private static readonly AgentCapabilities Capabilities = new(
+        [new AgentModel("default", "Default (recommended)", null, ["low", "high"]), new AgentModel("sonnet", "Sonnet 5.6", null, ["low", "high"]), new AgentModel("haiku", "Haiku 5.5", null, [])],
+        "claude-opus-5-6",
+        "high");
+
+    [Fact(DisplayName = "Deve abrir a primeira conversa com o modelo e o esforço escolhidos antes dela")]
+    [Trait("Category", "Success")]
+    public async Task SelectModel_BeforeFirstMessage_ShouldStartWithChoice()
+    {
+        await _ui.RunAsync(async () =>
+        {
+            // Arrange
+            await _panel.OpenSolutionAsync(_root, "Amostra");
+            var tab = _panel.Active!;
+
+            // Act
+            await _panel.SelectModelCommand.ExecuteAsync(tab.Models.Single(choice => choice.Value == "sonnet"));
+            await _panel.SelectEffortCommand.ExecuteAsync(tab.Efforts.Single(choice => choice.Value == "max"));
+            await SendAsync("oi");
+
+            // Assert
+            _sessions.Created.ShouldHaveSingleItem().ShouldBe(new AgentSessionOptions(FakeAgentAccounts.Personal.Command, "sonnet", "max"));
+            (tab.ModelLabel, tab.EffortLabel).ShouldBe(("Sonnet", "Esforço máximo"));
+            (_store.Saved.Model, _store.Saved.Effort).ShouldBe(("sonnet", "max"));
+            await _sessions.Sessions[0].DidNotReceive().SetModelAsync(Arg.Any<string>(), Arg.Any<CancellationToken>());
+        });
+    }
+
+    [Fact(DisplayName = "Deve trocar o modelo da conversa aberta pelo processo dela e levar a escolha às abas novas")]
+    [Trait("Category", "Success")]
+    public async Task SelectModel_OpenConversation_ShouldAskSessionAndBeDefault()
+    {
+        await _ui.RunAsync(async () =>
+        {
+            // Arrange
+            await _panel.OpenSolutionAsync(_root, "Amostra");
+            var session = await ConverseAsync("primeira", "s1");
+
+            // Act
+            await _panel.SelectModelCommand.ExecuteAsync(_panel.Active!.Models.Single(choice => choice.Value == "haiku"));
+            await _panel.NewSessionAsync();
+            await SendAsync("segunda");
+
+            // Assert
+            await session.Received(1).SetModelAsync("haiku", Arg.Any<CancellationToken>());
+            _sessions.Created[^1].Model.ShouldBe("haiku");
+        });
+    }
+
+    [Fact(DisplayName = "Deve trocar a lista mínima pelos modelos da conta e mostrar o esforço em uso")]
+    [Trait("Category", "Success")]
+    public async Task Capabilities_Received_ShouldRefreshChoicesOfAccountTabs()
+    {
+        await _ui.RunAsync(async () =>
+        {
+            // Arrange
+            await _panel.OpenSolutionAsync(_root, "Amostra");
+            var fallback = _panel.Active!.Models.Select(choice => choice.Label).ToList();
+            await SendAsync("primeira");
+            var first = _panel.Active!;
+            await _panel.NewSessionAsync();
+
+            // Act
+            await RaiseAsync(_sessions.Sessions[0], Capabilities, new AgentSessionStarted("s1", "claude-opus-5-6", false, "2.1"));
+
+            // Assert
+            fallback.ShouldBe(["Padrão (recomendado)", "Opus", "Sonnet", "Haiku"]);
+            _panel.Active!.Models.Select(choice => choice.Label).ShouldBe(["Padrão (recomendado)", "Sonnet 5.6", "Haiku 5.5"]);
+            (first.ModelLabel, first.EffortLabel).ShouldBe(("Opus 5.6", "Esforço alto"));
+            first.Efforts.Single(choice => choice.IsSelected).Value.ShouldBe("high");
+        });
+    }
+
+    [Fact(DisplayName = "Deve esconder o esforço quando o modelo escolhido não tem níveis")]
+    [Trait("Category", "Success")]
+    public async Task SelectModel_WithoutEffortLevels_ShouldHideEffort()
+    {
+        await _ui.RunAsync(async () =>
+        {
+            // Arrange
+            await _panel.OpenSolutionAsync(_root, "Amostra");
+            await SendAsync("primeira");
+            await RaiseAsync(_sessions.Sessions[0], Capabilities);
+
+            // Act
+            await _panel.SelectModelCommand.ExecuteAsync(_panel.Active!.Models.Single(choice => choice.Value == "haiku"));
+
+            // Assert
+            _panel.Active!.HasEffort.ShouldBeFalse();
+        });
+    }
+
+    [Fact(DisplayName = "Deve mostrar o motivo quando o Claude Code recusa o modelo")]
+    [Trait("Category", "Failed")]
+    public async Task SelectModel_Refused_ShouldShowProblem()
+    {
+        await _ui.RunAsync(async () =>
+        {
+            // Arrange
+            await _panel.OpenSolutionAsync(_root, "Amostra");
+            var session = await ConverseAsync("primeira", "s1");
+            session.SetModelAsync(Arg.Any<string>(), Arg.Any<CancellationToken>()).Returns(Csharp.Editor.Core.Common.Error.Validation("O Claude Code recusou a troca: modelo inválido", Csharp.Editor.Protocol.Agent.ClaudeCodes.Refused));
+
+            // Act
+            await _panel.SelectModelCommand.ExecuteAsync(_panel.Active!.Models.Single(choice => choice.Value == "opus"));
+
+            // Assert
+            _panel.Active!.Problem.ShouldBe("O Claude Code recusou a troca: modelo inválido");
+        });
+    }
+
     public async ValueTask DisposeAsync()
     {
         _ui.Dispose();
