@@ -82,6 +82,42 @@ Como ficou na entrega:
 - Completar tabelas, colunas, `alias.`, `schema.` e a condição de `JOIN` pelas chaves estrangeiras.
 - Plano: árvore com custo, linhas e pontos de atenção.
 
+Como ficou na entrega:
+- O console é o arquivo `consoles/{perfil}/{nome}.sql` no diretório de dados do usuário, aberto no
+  editor de sempre. O perfil vem da pasta, então qualquer `.sql` dali é console daquela conexão.
+  Executar salva o arquivo antes. Fechar o console também salva, sem perguntar.
+- Atalhos no contexto `editorFocus`, valendo só quando o arquivo ativo é um console:
+
+  | Atalho | Ação |
+  |---|---|
+  | `Mod+Enter` | executa a seleção, ou a instrução do cursor |
+  | `Mod+Shift+Enter` | executa o script, parando na primeira instrução que falhar |
+  | `Mod+E` | mostra o plano |
+  | `Esc` | cancela a execução |
+
+  O completar continua no `Ctrl+Space` e ao digitar.
+- **Resultados** é a terceira visão do painel de baixo, ao lado de Problemas e Terminal (`Mod+8`).
+  Mostra uma faixa com cada instrução da execução e, para a selecionada:
+  - a grade ou as linhas alteradas;
+  - as mensagens e o tempo;
+  - "Mais linhas" para buscar a próxima página.
+- **Transação:**
+  - "Transação aberta" aparece no painel e na barra de status.
+  - Confirmar e Desfazer estão no painel e no menu.
+  - Fechar o console, desconectar, fechar a solução ou sair com transação aberta pergunta
+    Confirmar, Desfazer ou Cancelar.
+  - Conexão "confirmar escrita" mostra a instrução e pede confirmação antes de executar.
+- **Completar** (portado do OraView):
+  - lê o catálogo só com a conexão já aberta, sem pedir senha enquanto digita;
+  - guarda o catálogo e o relê depois de uma escrita;
+  - nomes sem aspas seguem a caixa do banco (maiúsculas no Oracle, minúsculas no PostgreSQL) e a inserção
+    segue a caixa digitada.
+- **Plano:** uma aba por conexão, trocada a cada plano. Mostra a árvore achatada com custo e linhas, os
+  pontos de atenção do servidor e o detalhe inteiro do passo escolhido.
+- **Extensões do editor** (área do Samuel, pequenas e isoladas):
+  - `IDocumentCompletion`, para completar arquivos fora do C#;
+  - `BeforeClose`, para o console resolver a transação antes de fechar.
+
 ### E4 — O Claude conhece o banco
 Ferramentas MCP `db_connections`, `db_find_objects`, `db_describe_table`, `db_query` e `db_explain`,
 limitadas pelo que cada conexão permite (ADR-0022). Consultas rodam em transação somente leitura,
