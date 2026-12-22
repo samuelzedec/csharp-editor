@@ -295,6 +295,14 @@ Correção ([ADR-0019](../adr/0019-pacote-app-no-macos.md)): no macOS o publish 
 `Csharp Editor.app`. O binário AOT abriu a `SampleSolution` dentro do pacote: janela em 438 ms,
 projetos em 406 ms e 178 MB com a solução aberta.
 
+Aberto pelo Finder, apareceram mais dois problemas, os dois corrigidos:
+
+- **Queda ao abrir:** os logs iam para `logs/` na pasta de trabalho, que pelo Finder é `/`. Agora,
+  quando ela não aceita escrita, vão para `~/Library/Logs/Csharp.Editor`.
+- **Solução não carregava:** pelo Finder o `PATH` é mínimo e o `dotnet` não é achado. O app passou a
+  adotar o ambiente do shell de login ([ADR-0020](../adr/0020-ambiente-do-shell-de-login.md)). Com
+  `PATH` mínimo, sem `TERM` e pasta de trabalho `/`, o binário AOT carregou a `SampleSolution`.
+
 ## Critérios de aceite
 
 Legenda: **auto** = coberto por teste automatizado; **smoke** = visto na tela pelo Claude num build de
@@ -323,6 +331,7 @@ Debug; **pendente** = falta conferir na tela.
 - **ADR-0016** (Aceita): diagnostics do workspace com resultados parciais.
 - **ADR-0017** (Aceita): runner de testes com clientes próprios de MTP e VSTest.
 - **ADR-0019** (Aceita): publicar a IDE como pacote `.app` no macOS.
+- **ADR-0020** (Aceita): adotar o ambiente do shell de login ao abrir fora do terminal.
 
 ## Pacotes adicionados
 
