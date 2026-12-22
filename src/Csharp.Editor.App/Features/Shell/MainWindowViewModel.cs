@@ -88,6 +88,7 @@ internal sealed partial class MainWindowViewModel : ObservableObject
         (_commands, _keymaps, _terminal) = (commands, keymaps, terminal);
         (_settings, _settingsPanel) = (settings, settingsPanel);
         settings.Changed += ApplySettings;
+        keymaps.Changed += () => _ui.Post(OnKeymapChanged);
         (Welcome, Editor, Explorer, Problems, StatusBar) = (welcome, editor, explorer, problems, statusBar);
 
         _metrics = metrics;
@@ -430,6 +431,36 @@ internal sealed partial class MainWindowViewModel : ObservableObject
         Tests.CancelTip = TipOf(CommandIds.TestsCancel, _commands.TitleOf(CommandIds.TestsCancel) ?? Tests.CancelTip);
     }
 
+    /// <summary>O keymap mudou (arquivo do usuário salvo): menus, tooltips e aviso dos atalhos ignorados.</summary>
+    public event Action? KeymapChanged;
+
+    private const string KeymapNoticePrefix = "Keymap: ";
+
+    private void OnKeymapChanged()
+    {
+        BuildSideBar();
+        var problems = _keymaps.Problems;
+        if (problems.Count > 0)
+        {
+            var notice = $"{KeymapNoticePrefix}{problems.Count} atalho(s) ignorado(s). {string.Join(" ", problems.Take(3))}";
+            Editor.Notice = notice;
+            if (!IsSolutionOpen)
+                Welcome.Notification = notice;
+        }
+        else if (Editor.Notice?.StartsWith(KeymapNoticePrefix, StringComparison.Ordinal) == true)
+        {
+            Editor.Notice = null;
+        }
+
+        KeymapChanged?.Invoke();
+    }
+
+    private async Task OpenUserKeymapAsync()
+    {
+        if (await _keymaps.EnsureUserFileAsync(CancellationToken.None) is { } path)
+            await Editor.OpenAsync(path);
+    }
+
     /// <summary>Texto com o atalho efetivo entre parênteses, quando o comando tem um.</summary>
     private string TipOf(string commandId, string text) => _keymaps.Current?.GestureFor(commandId) is [var stroke] ? $"{text} ({stroke.ToDisplayString(OperatingSystem.IsMacOS())})" : text;
 
@@ -703,6 +734,7 @@ internal sealed partial class MainWindowViewModel : ObservableObject
             _dialogs.ShowSettings(_settingsPanel);
             return Task.CompletedTask;
         });
+        _commands.Register(CommandIds.KeymapOpenUserFile, "Abrir keymap do usuário", _ => OpenUserKeymapAsync(), _ => IsSolutionOpen && _keymaps.UserFilePath is not null);
         _commands.Register(CommandIds.ViewToggleWhitespace, "Alternar espaços em branco (nunca, sempre, seleção)", _ => ToggleWhitespaceAsync());
         _commands.Register(CommandIds.SolutionOpen, "Abrir solução…", _ => OpenSolutionDialogAsync());
         _commands.Register(CommandIds.SolutionOpenFolder, "Abrir pasta…", _ => OpenFolderDialogAsync());

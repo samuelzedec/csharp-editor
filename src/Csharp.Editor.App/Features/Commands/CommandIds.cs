@@ -12,6 +12,7 @@ internal static class CommandIds
     public const string SolutionOpenFolder = "solution.openFolder";
     public const string SolutionClose = "solution.close";
     public const string SettingsOpen = "settings.open";
+    public const string KeymapOpenUserFile = "keymap.openUserFile";
     public const string TerminalOpenExternal = "terminal.openExternal";
     public const string TerminalCopy = "terminal.copy";
     public const string TerminalPaste = "terminal.paste";

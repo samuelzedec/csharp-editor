@@ -61,11 +61,11 @@ internal static class MainMenu
         ];
 
         if (!isMacOS)
-            file.AddRange([separator, Item(CommandIds.SettingsOpen), separator, Item(CommandIds.AppQuit)]);
+            file.AddRange([separator, Item(CommandIds.SettingsOpen), Item(CommandIds.KeymapOpenUserFile), separator, Item(CommandIds.AppQuit)]);
 
         List<MenuGroup> groups = [];
         if (isMacOS)
-            groups.Add(new MenuGroup("App", [Item(CommandIds.AppAbout), separator, Item(CommandIds.SettingsOpen), separator, Item(CommandIds.AppQuit)]));
+            groups.Add(new MenuGroup("App", [Item(CommandIds.AppAbout), separator, Item(CommandIds.SettingsOpen), Item(CommandIds.KeymapOpenUserFile), separator, Item(CommandIds.AppQuit)]));
 
         groups.AddRange(
         [
