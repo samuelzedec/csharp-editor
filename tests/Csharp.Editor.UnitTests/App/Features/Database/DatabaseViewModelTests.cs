@@ -353,4 +353,101 @@ public sealed class DatabaseViewModelTests : IDisposable
         added.ShouldBe(0);
         viewModel.Notice.ShouldBe("Não consegui ler as conexões do OraView.");
     }
+
+    [Fact(DisplayName = "Deve oferecer só as connection strings da solução que ainda não viraram conexão")]
+    [Trait("Category", "Success")]
+    public async Task FindInSolutionAsync_ExistingProfile_ShouldOfferOnlyNew()
+    {
+        // Arrange
+        Directory.CreateDirectory(_directory);
+        File.WriteAllText(Path.Combine(_directory, "appsettings.json"), $$$"""
+            {"ConnectionStrings":{
+              "Atual":"Host={{{_profile.Host}}};Port={{{_profile.Port}}};Database={{{_profile.Database}}};Username={{{_profile.Username}}}",
+              "Nova":"Host=outro.local;Database=vendas;Username=ana;Password=segredo"}}
+            """);
+        var viewModel = await LoadedAsync();
+
+        // Act
+        await viewModel.FindInSolutionAsync(_directory, TestContext.Current.CancellationToken);
+
+        // Assert
+        viewModel.Found.ShouldHaveSingleItem().Name.ShouldBe("Nova");
+        viewModel.HasFound.ShouldBeTrue();
+    }
+
+    [Fact(DisplayName = "Deve criar a conexão a partir da connection string, com a senha no cofre e sem repetir a oferta")]
+    [Trait("Category", "Success")]
+    public async Task CreateFromFoundAsync_Saved_ShouldUnlockPasswordAndHideOffer()
+    {
+        // Arrange
+        Directory.CreateDirectory(_directory);
+        File.WriteAllText(Path.Combine(_directory, "appsettings.json"), """{"ConnectionStrings":{"Vendas":"Host=outro.local;Database=vendas;Username=ana;Password=segredo"}}""");
+        _dialogs.EditConnectionAsync(Arg.Any<ConnectionEditorViewModel>()).Returns(true);
+        _client.UnlockAsync(Arg.Any<string>(), "segredo", true, Arg.Any<CancellationToken>()).Returns(Task.FromResult<Result<bool>>(true));
+        var viewModel = await LoadedAsync();
+        await viewModel.FindInSolutionAsync(_directory, TestContext.Current.CancellationToken);
+
+        // Act
+        await viewModel.CreateFromFoundAsync(viewModel.Found[0]);
+
+        // Assert
+        viewModel.Profiles.Count.ShouldBe(2);
+        viewModel.Profiles[1].Name.ShouldBe("Vendas");
+        viewModel.Found.ShouldBeEmpty();
+        await _client.Received(1).UnlockAsync(viewModel.Profiles[1].Id, "segredo", true, Arg.Any<CancellationToken>());
+        await _store.Received(1).SaveAsync(Arg.Is<ConnectionList>(list => list.Profiles[1].Options == null || !list.Profiles[1].Options!.Contains("segredo")), Arg.Any<CancellationToken>());
+    }
+
+    [Fact(DisplayName = "Deve usar sem perguntar a única conexão para o SQL do código, conectando se preciso")]
+    [Trait("Category", "Success")]
+    public async Task ChooseForCodeAsync_SingleProfile_ShouldConnectWithoutAsking()
+    {
+        // Arrange
+        OpensWith(OpenResultFaker.Of("loja").Generate());
+        var viewModel = await LoadedAsync();
+
+        // Act
+        var connection = await viewModel.ChooseForCodeAsync("ver o plano", TestContext.Current.CancellationToken);
+
+        // Assert
+        connection.ShouldNotBeNull().Profile.ShouldBe(_profile);
+        await _dialogs.DidNotReceiveWithAnyArgs().ChooseConnectionAsync(default!, default!);
+    }
+
+    [Fact(DisplayName = "Deve perguntar a conexão quando há mais de uma aberta, e não fazer nada se cancelar")]
+    [Trait("Category", "Failed")]
+    public async Task ChooseForCodeAsync_TwoOpenCancelled_ShouldReturnNull()
+    {
+        // Arrange
+        var other = ConnectionProfileFaker.Of(DatabaseKind.Oracle).Generate();
+        _store.LoadAsync(Arg.Any<CancellationToken>()).Returns(new ConnectionList(ConnectionList.CurrentVersion, [_profile, other]));
+        _client.OpenAsync(Arg.Any<ConnectionProfile>(), Arg.Any<CancellationToken>()).Returns(_ => Task.FromResult<Result<OpenResult>>(OpenResultFaker.Of("loja").Generate()));
+        _dialogs.ChooseConnectionAsync(Arg.Any<IReadOnlyList<ConnectionProfile>>(), "abrir a tabela").Returns(Task.FromResult<ConnectionProfile?>(null));
+        var viewModel = await LoadedAsync();
+        await viewModel.ConnectAsync(viewModel.Nodes.First(node => node.Profile == _profile), TestContext.Current.CancellationToken);
+        await viewModel.ConnectAsync(viewModel.Nodes.First(node => node.Profile == other), TestContext.Current.CancellationToken);
+
+        // Act
+        var connection = await viewModel.ChooseForCodeAsync("abrir a tabela", TestContext.Current.CancellationToken);
+
+        // Assert
+        connection.ShouldBeNull();
+        await _dialogs.Received(1).ChooseConnectionAsync(Arg.Is<IReadOnlyList<ConnectionProfile>>(profiles => profiles.Count == 2), "abrir a tabela");
+    }
+
+    [Fact(DisplayName = "Deve avisar que falta conexão quando não há nenhuma para o SQL do código")]
+    [Trait("Category", "Failed")]
+    public async Task ChooseForCodeAsync_NoProfiles_ShouldShowNotice()
+    {
+        // Arrange
+        _store.LoadAsync(Arg.Any<CancellationToken>()).Returns(ConnectionList.Empty);
+        var viewModel = await LoadedAsync();
+
+        // Act
+        var connection = await viewModel.ChooseForCodeAsync("ver o plano", TestContext.Current.CancellationToken);
+
+        // Assert
+        connection.ShouldBeNull();
+        viewModel.Notice.ShouldBe("Crie uma conexão no painel Banco de dados para usar o SQL do código.");
+    }
 }

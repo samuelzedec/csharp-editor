@@ -118,6 +118,29 @@ public sealed class QuickActionsTests : IAsyncDisposable
         });
     }
 
+    [Fact(DisplayName = "Deve abrir o menu com os comandos de outras features mesmo sem ação do servidor")]
+    [Trait("Category", "Success")]
+    public async Task RequestAsync_QuickCommandsOnly_ShouldOpenMenu()
+    {
+        await _ui.RunAsync(async () =>
+        {
+            // Arrange
+            var (tab, _) = await OpenAsync("class A {}");
+            var command = Substitute.For<ICommand>();
+            _workspace.QuickCommands = document => Task.FromResult<IReadOnlyList<QuickCommand>>(ReferenceEquals(document, tab) ? [new QuickCommand("Ver o plano do SQL", command)] : []);
+
+            // Act
+            var requesting = _quickActions.RequestAsync(Token);
+            await AnswerAsync("textDocument/codeAction", "[]");
+            var menu = await requesting;
+
+            // Assert
+            menu.ShouldNotBeNull();
+            menu.Actions.ShouldBeEmpty();
+            menu.Commands.ShouldHaveSingleItem().Title.ShouldBe("Ver o plano do SQL");
+        });
+    }
+
     [Fact(DisplayName = "Deve avisar quando não há ação na posição e não abrir menu")]
     [Trait("Category", "Failed")]
     public async Task RequestAsync_NoActions_ShouldNotify()
