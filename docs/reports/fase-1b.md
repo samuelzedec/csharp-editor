@@ -1,0 +1,88 @@
+# Relatório — Fase 1B (Testes estilo Rider)
+
+> Em andamento. Preenchido etapa por etapa.
+
+## E0 — Suíte confiável
+
+- **`MarkdownPreviewTests`:** o construtor da pré-visualização convertia o texto duas vezes. A
+  mudança de modo já começava a conversão, e o construtor chamava outra. O teste
+  `Open_ShouldRenderOnce` reproduzia na primeira tentativa. Corrigido sem mudar tempo limite.
+- **`FileWatchingTests`:** não era instabilidade sob carga, era bug do produto. O Roslyn calcula os
+  diagnostics do workspace, segura o request até a próxima mudança e só então responde. Sem
+  `partialResultToken`, um arquivo criado depois de a solução carregar nunca chegava ao painel. O
+  teste só passava quando o arquivo era criado, por acaso, durante o restore. A `main` trouxe os
+  resultados parciais pela spec do Claude integrado. Esta fase acrescentou:
+  - o refresh que chega no intervalo entre rodadas começa a próxima na hora;
+  - o teste passou a criar o arquivo depois do restore e da recarga que vem em seguida.
+
+  Decisão em [ADR-0016](../adr/0016-diagnostics-workspace-resultados-parciais.md).
+- **`BuildHost` órfãos:** o servidor saía sozinho depois do `exit`, e os `BuildHost` do MSBuild
+  ficavam com o pid 1 como pai. Agora a árvore inteira é encerrada logo depois da resposta ao
+  `shutdown`. Na suíte de integração, com 14 sessões e 18 `BuildHost`, sobrou 1. Ele nasceu entre a
+  resposta e o encerramento, uma corrida que o .NET não deixa fechar sem grupo de processos.
+
+## E1 — Spike do runner
+
+Protótipos fora do repositório, macOS arm64, SDK 11.0.100. Alvos:
+- `Sample.Tests`, com xUnit v3 4.0.4 sobre MTP 2.5.3, mais testes do spike;
+- três projetos mínimos com VSTest: xUnit 2.9.3 + `xunit.runner.visualstudio` 4.0.2, NUnit 5.0.0 +
+  `NUnit3TestAdapter` 6.4.0, e MSTest 4.5.3;
+- todos com `Microsoft.NET.Test.Sdk` 18.13.0;
+- cada projeto com testes que passam, falham, são ignorados, um parametrizado e um lento (20 s).
+
+### Microsoft.Testing.Platform — modo servidor
+
+O executável de teste é iniciado com `--server jsonrpc --client-host 127.0.0.1 --client-port N
+--no-banner`. Nós escutamos e ele conecta. O transporte é JSON-RPC com cabeçalho `Content-Length`,
+o mesmo enquadramento do LSP. O protocolo é documentado no repositório `microsoft/testfx` (versão
+1.0.0), e o próprio `roslyn-language-server` 5.13 embute um cliente dele.
+
+| Critério | Resultado |
+| --- | --- |
+| Descobrir | `testing/discoverTests`: 7 testes em 63 ms. Cada caso de `Theory` vira um nó, com `uid` estável, nome, arquivo e linha |
+| Executar | `testing/runTests`: estados `passed`, `failed`, `skipped` e `in-progress`, duração, mensagem do assert, stack trace, motivo do skip |
+| Executar um só | `tests: [nó]`: só ele, em 124 ms |
+| Cancelar | `$/cancelRequest`: resposta em 18 ms, com o teste lento interrompido |
+| Saída | `Console.WriteLine` do teste sai no stdout do processo, não no nó |
+
+O servidor anuncia `experimental_multiRequestSupport: false`, então cada pedido precisa de um
+processo novo. O custo é de uns 80 ms para conectar.
+
+### VSTest — `vstest.console` em modo de design
+
+Via `Microsoft.TestPlatform.TranslationLayer` 18.13.0 e o `vstest.console.dll` do SDK.
+
+| Critério | xUnit v2 | NUnit | MSTest |
+| --- | --- | --- | --- |
+| Descobrir (com arquivo e linha) | 6 em 310 ms | 6 em 294 ms | 6 em 265 ms |
+| Casos parametrizados separados | sim | sim | sim |
+| Estados, duração, erro, stack | sim | sim | sim |
+| Executar um só | sim (193 ms) | — | — |
+| Cancelar (`CancelTestRun`) | só no fim do teste em andamento (20 s) | idem | idem |
+
+- `CancelTestRun` não interrompe o teste que já está rodando. `AbortTestRun` encerra o test host e
+  é o caminho para o botão de parar.
+- **AOT:** o `TranslationLayer` gera 3 IL2026 e warnings de trim e AOT nos assemblies dele
+  (IL2104/IL3053). Não pode entrar no processo da App.
+- O log do `vstest.console` mostra o protocolo por baixo:
+  - mensagens JSON `{"MessageType", "Version", "Payload"}` em TCP de loopback, e o `vstest.console`
+    conecta na porta aberta pelo cliente;
+  - a versão é negociada com `ProtocolVersion`;
+  - `TestDiscovery.Start/Completed`, `TestExecution.StartWithTests`, `StatsChange`, `Completed` e
+    `Cancel`.
+
+  O protocolo é aberto (código em `microsoft/vstest`), mas não tem documentação pública como contrato.
+
+### Outros caminhos
+
+- **`textDocument/runTests` do Roslyn** (existe no 5.13): compila com `dotnet build` e roda por MTP
+  ou VSTest. Ele não tem pedido só de descoberta e devolve o resultado como texto, com apenas os
+  totais estruturados. Não alimenta árvore, ícones na margem nem "executar os que falharam".
+- **`dotnet test` + TRX:** `--list-tests` dá só nomes, sem nome completo, arquivo ou linha. O TRX só
+  chega no fim, sem progresso. Serve no máximo de último recurso.
+
+### Conclusão
+
+MTP e VSTest atendem os critérios por protocolo próprio, os dois em JSON sobre TCP de loopback e
+fora do processo da UI, porque o processo de teste é sempre separado. A escolha e onde o código
+fica estão na [ADR-0017](../adr/0017-runner-de-testes.md), que aguarda decisão.
