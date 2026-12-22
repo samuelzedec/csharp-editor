@@ -7,13 +7,20 @@ internal sealed partial class ClaudePanelView : UserControl
 {
     private const double BottomTolerance = 24;
 
+    private const double SendWidth = 28;
+    private const string Compact = "Compact";
+
     private ClaudePanelViewModel? _viewModel;
     private bool _followsEnd = true;
+    private double _fullApproveWidth;
 
     public ClaudePanelView()
     {
         InitializeComponent();
         Conversation.ScrollChanged += OnScrollChanged;
+        Pickers.NaturalWidthChanged += () => Dispatcher.UIThread.Post(FitFooter, DispatcherPriority.Render);
+        ComposerFooter.SizeChanged += (_, _) => FitFooter();
+        AutoApprove.SizeChanged += (_, _) => FitFooter();
         DataContextChanged += (_, _) => Attach(DataContext as ClaudePanelViewModel);
     }
 
@@ -31,6 +38,21 @@ internal sealed partial class ClaudePanelView : UserControl
             viewModel.FocusRequested += FocusInput;
             viewModel.ChoiceMade += CloseChoices;
         }
+    }
+
+    /// <summary>
+    /// Rodapé estreito: "Aprovar edições" vira "Auto" quando os seletores não cabem inteiros ao lado do rótulo
+    /// completo. A conta usa a largura do rótulo completo, então a troca não fica indo e voltando.
+    /// </summary>
+    private void FitFooter()
+    {
+        if (!AutoApprove.Classes.Contains(Compact) && AutoApprove.Bounds.Width > 0)
+            _fullApproveWidth = AutoApprove.Bounds.Width + AutoApprove.Margin.Left + AutoApprove.Margin.Right;
+
+        if (_fullApproveWidth == 0 || ComposerFooter.Bounds.Width == 0)
+            return;
+
+        AutoApprove.Classes.Set(Compact, Pickers.NaturalWidth + _fullApproveWidth + SendWidth > ComposerFooter.Bounds.Width);
     }
 
     private void CloseChoices()

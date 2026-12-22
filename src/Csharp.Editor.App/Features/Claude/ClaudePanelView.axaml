@@ -297,25 +297,25 @@
                    commands:CommandScope.Context="claudeInput"
                    PlaceholderText="Pergunte ou peça uma mudança"
                    Text="{Binding Active.Input, FallbackValue={x:Null}}" />
-          <DockPanel Margin="6,2,2,2">
+          <DockPanel Name="ComposerFooter" Margin="6,2,2,2">
             <Button DockPanel.Dock="Right" Classes="Agent Accent ComposerSend" ToolTip.Tip="Enviar (Enter)" Command="{Binding SendCommand}" IsVisible="{Binding !IsRunning}">
               <Path Data="M7,12 L7,2 M2.5,6.5 L7,2 L11.5,6.5" Stroke="{DynamicResource Editor.Background.TitleBar}" StrokeThickness="1.8" StrokeLineCap="Round" StrokeJoin="Round" />
             </Button>
             <Button DockPanel.Dock="Right" Classes="Agent ComposerSend" ToolTip.Tip="Parar (Esc)" Command="{Binding StopCommand}" IsVisible="{Binding IsRunning}">
               <Border Width="10" Height="10" CornerRadius="2" Background="{DynamicResource Editor.Foreground}" />
             </Button>
-            <CheckBox DockPanel.Dock="Right"
+            <CheckBox Name="AutoApprove"
+                      DockPanel.Dock="Right"
                       Classes="ComposerOption"
-                      Margin="0,0,8,0"
-                      Content="Aprovar edições"
-                      ToolTip.Tip="Grava as edições desta conversa sem mostrar o diff antes. Só para arquivos da solução."
+                      Margin="6,0,8,0"
+                      ToolTip.Tip="Aprovar edições automaticamente: grava as edições desta conversa sem mostrar o diff antes. Só para arquivos da solução."
                       IsChecked="{Binding Active.AutoApproveEdits, FallbackValue=False}" />
-            <StackPanel Orientation="Horizontal" Spacing="2">
-              <Button Name="ModelButton" Classes="Agent Ghost ComposerPicker" ToolTip.Tip="Modelo">
-                <StackPanel Orientation="Horizontal" Spacing="5">
+            <claude:ShrinkingRow Name="Pickers" Spacing="2" ClipToBounds="True">
+              <Button Name="ModelButton" Classes="Agent Ghost ComposerPicker" ToolTip.Tip="{Binding Active.ModelLabel, StringFormat='Modelo: {0}', FallbackValue={x:Null}}">
+                <DockPanel>
+                  <Path DockPanel.Dock="Right" Classes="Chevron" Margin="5,0,0,0" Data="M0,0 L3.5,3.5 L7,0" />
                   <TextBlock Text="{Binding Active.ModelLabel, FallbackValue={x:Null}}" />
-                  <Path Classes="Chevron" Data="M0,0 L3.5,3.5 L7,0" />
-                </StackPanel>
+                </DockPanel>
                 <Button.Flyout>
                   <Flyout Placement="TopEdgeAlignedLeft">
                   <StackPanel MinWidth="200" MaxWidth="300" Spacing="2">
@@ -335,11 +335,11 @@
                 </Flyout>
                 </Button.Flyout>
               </Button>
-              <Button Name="EffortButton" Classes="Agent Ghost ComposerPicker" ToolTip.Tip="Esforço" IsVisible="{Binding Active.HasEffort, FallbackValue=False}">
-                <StackPanel Orientation="Horizontal" Spacing="5">
+              <Button Name="EffortButton" Classes="Agent Ghost ComposerPicker" ToolTip.Tip="{Binding Active.EffortLabel, FallbackValue={x:Null}}" IsVisible="{Binding Active.HasEffort, FallbackValue=False}">
+                <DockPanel>
+                  <Path DockPanel.Dock="Right" Classes="Chevron" Margin="5,0,0,0" Data="M0,0 L3.5,3.5 L7,0" />
                   <TextBlock Text="{Binding Active.EffortLabel, FallbackValue={x:Null}}" />
-                  <Path Classes="Chevron" Data="M0,0 L3.5,3.5 L7,0" />
-                </StackPanel>
+                </DockPanel>
                 <Button.Flyout>
                   <Flyout Placement="TopEdgeAlignedLeft">
                   <StackPanel MinWidth="200" MaxWidth="300" Spacing="2">
@@ -359,7 +359,7 @@
                 </Flyout>
                 </Button.Flyout>
               </Button>
-            </StackPanel>
+            </claude:ShrinkingRow>
           </DockPanel>
         </StackPanel>
       </Border>
