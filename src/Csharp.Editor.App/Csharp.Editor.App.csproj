@@ -44,4 +44,23 @@
     <InternalsVisibleTo Include="Csharp.Editor.UnitTests" />
   </ItemGroup>
 
+  <!--
+    macOS: o publish monta "Csharp Editor.app" (o nome não pode ser Csharp.Editor.app: no disco sem distinção de maiúsculas, colide com o executável). Solto, o executável morre ao abrir: o nome termina em
+    ".App" e o Gatekeeper do macOS 27 o trata como pacote, falha ao registrá-lo e o encerra (ADR-0019).
+  -->
+  <Target Name="BundleMacApp" AfterTargets="Publish" Condition="$(RuntimeIdentifier.StartsWith('osx-'))">
+    <PropertyGroup>
+      <MacBundleDir>$(PublishDir)Csharp Editor.app/</MacBundleDir>
+    </PropertyGroup>
+    <ItemGroup>
+      <MacBundleBinary Include="$(PublishDir)$(TargetName)" />
+      <MacBundleBinary Include="$(PublishDir)*.dylib" />
+    </ItemGroup>
+    <RemoveDir Directories="$(MacBundleDir)" />
+    <Copy SourceFiles="Platforms/macOS/Info.plist" DestinationFolder="$(MacBundleDir)Contents" />
+    <Copy SourceFiles="@(MacBundleBinary)" DestinationFolder="$(MacBundleDir)Contents/MacOS" />
+    <Delete Files="@(MacBundleBinary)" />
+    <Exec Command="codesign --force --deep --sign - &quot;$(MacBundleDir)&quot;" Condition="$([MSBuild]::IsOSPlatform('OSX'))" />
+  </Target>
+
 </Project>
