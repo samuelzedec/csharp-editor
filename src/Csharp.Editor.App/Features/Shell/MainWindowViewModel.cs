@@ -63,9 +63,11 @@ internal sealed partial class MainWindowViewModel : ObservableObject
         IFocusedText? focusedText = null,
         Csharp.Editor.Protocol.Lsp.Restore.RestoreFeature? restore = null,
         IUrlLauncher? urls = null,
-        Tests.TestMarkersService? testMarkers = null)
+        Tests.TestMarkersService? testMarkers = null,
+        Infrastructure.ShellEnvironment? shellEnvironment = null)
     {
         _testMarkers = testMarkers;
+        _shellEnvironment = shellEnvironment;
         (_restore, _urls) = (restore, urls);
         (ToolWindows, Claude, Tests) = (toolWindows, claude, tests);
         (Terminal, _clipboard) = (terminalPanel, clipboard);
@@ -241,6 +243,7 @@ internal sealed partial class MainWindowViewModel : ObservableObject
     /// </summary>
     public async Task InitializeAsync()
     {
+        var environment = _shellEnvironment?.StartAsync() ?? Task.CompletedTask;
         await _settings.LoadAsync(CancellationToken.None);
         await _keymaps.LoadAsync(CancellationToken.None);
         await ToolWindows.LoadAsync(CancellationToken.None);
@@ -249,6 +252,7 @@ internal sealed partial class MainWindowViewModel : ObservableObject
 
         var (initialPath, behavior, recents) = (InitialPath, _settings.Current.OnStartup, Welcome.Recents);
         var target = await Task.Run(() => StartupTarget.Resolve(initialPath, behavior, recents, path => File.Exists(path) || Directory.Exists(path)));
+        await environment;
         if (target.Path is { } path)
             await OpenAsync(path);
         else if (target.Notice is { } notice)
@@ -397,6 +401,8 @@ internal sealed partial class MainWindowViewModel : ObservableObject
 
         public void Execute(object? ignored) => inner.Execute(parameter);
     }
+
+    private readonly Infrastructure.ShellEnvironment? _shellEnvironment;
 
     /// <summary>Barra lateral: Explorer em cima; Problemas e Terminal embaixo (Fase 1C, E1).</summary>
     public System.Collections.ObjectModel.ObservableCollection<Layout.SideBarItem> SideBarTop { get; } = [];
