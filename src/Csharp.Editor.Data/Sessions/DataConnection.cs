@@ -109,7 +109,7 @@ internal sealed class DataConnection(string id, ConnectionProfile profile, IData
         _data.RunAsync(connection => engine.ExplainAsync(connection, sql, cancellationToken), cancellationToken);
 
     /// <summary>
-    /// Consulta do Claude (ADR-0022): só uma instrução de leitura, numa transação <c>READ ONLY</c> da sessão de dados
+    /// Consulta do Claude (ADR-0024): só uma instrução de leitura, numa transação <c>READ ONLY</c> da sessão de dados
     /// que é sempre desfeita, com no máximo <see cref="Limits.InspectRows"/> linhas. Os valores inteiros não ficam
     /// guardados para depois.
     /// </summary>

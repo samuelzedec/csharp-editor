@@ -7,7 +7,7 @@ using Csharp.Editor.Protocol.JsonRpc;
 
 using Microsoft.Extensions.Logging;
 
-// Servidor de dados (ADR-0019): JSON-RPC, uma mensagem por linha, pela entrada e saída padrão. A saída padrão é
+// Servidor de dados (ADR-0021): JSON-RPC, uma mensagem por linha, pela entrada e saída padrão. A saída padrão é
 // só do protocolo; log vai para a saída de erro, que a IDE grava no log dela.
 CultureInfo.DefaultThreadCurrentCulture = CultureInfo.InvariantCulture;
 CultureInfo.DefaultThreadCurrentUICulture = CultureInfo.InvariantCulture;

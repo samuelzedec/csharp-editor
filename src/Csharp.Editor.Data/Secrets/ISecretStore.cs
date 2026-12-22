@@ -4,7 +4,7 @@ using Csharp.Editor.Core.Common;
 
 namespace Csharp.Editor.Data.Secrets;
 
-/// <summary>Senhas no cofre do sistema, pelo id do perfil (ADR-0021). Nunca em arquivo.</summary>
+/// <summary>Senhas no cofre do sistema, pelo id do perfil (ADR-0023). Nunca em arquivo.</summary>
 internal interface ISecretStore
 {
     /// <summary>Falso quando o sistema não tem cofre utilizável (Linux sem <c>secret-tool</c>).</summary>

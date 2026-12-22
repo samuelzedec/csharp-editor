@@ -6,7 +6,7 @@ using Csharp.Editor.Core.Data;
 namespace Csharp.Editor.Data.Engines;
 
 /// <summary>
-/// Tudo o que muda de um banco para outro: conexão, dialeto, catálogo, plano e mensagens do servidor (ADR-0019).
+/// Tudo o que muda de um banco para outro: conexão, dialeto, catálogo, plano e mensagens do servidor (ADR-0021).
 /// O resto (sessões, páginas, política de acesso) é comum e fica em <see cref="Sessions.DataConnection"/>.
 /// </summary>
 internal interface IDatabaseEngine

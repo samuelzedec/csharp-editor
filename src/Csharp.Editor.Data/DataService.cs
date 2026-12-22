@@ -18,7 +18,7 @@ internal sealed record OpenedConnection(string Id, ServerInfo Server, string Cur
 
 /// <summary>
 /// As conexões abertas e as senhas desta execução. Senha lembrada vem do cofre do sistema; senha informada sem
-/// lembrar fica só em memória até o servidor fechar (ADR-0021).
+/// lembrar fica só em memória até o servidor fechar (ADR-0023).
 /// </summary>
 internal sealed partial class DataService(IReadOnlyList<IDatabaseEngine> engines, ISecretStore secrets, ILogger<DataService> logger) : IAsyncDisposable
 {

@@ -1,6 +1,6 @@
 <Project Sdk="Microsoft.NET.Sdk">
 
-  <!-- Roda só no servidor de dados, em JIT: os drivers de banco não são compatíveis com AOT (ADR-0019). -->
+  <!-- Roda só no servidor de dados, em JIT: os drivers de banco não são compatíveis com AOT (ADR-0021). -->
   <ItemGroup>
     <ProjectReference Include="..\Csharp.Editor.Core\Csharp.Editor.Core.csproj" />
   </ItemGroup>

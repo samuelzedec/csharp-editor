@@ -10,7 +10,7 @@ using Oracle.ManagedDataAccess.Types;
 
 namespace Csharp.Editor.Data.Engines.Oracle;
 
-/// <summary>Oracle pelo driver gerenciado, sem Instant Client (ADR-0019).</summary>
+/// <summary>Oracle pelo driver gerenciado, sem Instant Client (ADR-0021).</summary>
 internal sealed class OracleEngine : IDatabaseEngine
 {
     private const string StatementId = "CSHARP_EDITOR";
