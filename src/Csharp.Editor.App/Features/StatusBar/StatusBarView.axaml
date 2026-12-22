@@ -14,6 +14,10 @@
         <TextBlock Classes="StatusItem Muted" Text="{Binding ProgressText}" />
       </StackPanel>
       <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" Spacing="16">
+        <TextBlock Classes="StatusItem Pending"
+                   Text="{Binding TransactionText}"
+                   IsVisible="{Binding TransactionText, Converter={x:Static ObjectConverters.IsNotNull}}"
+                   ToolTip.Tip="Escrita sem commit no console SQL: confirme ou desfaça pelo painel Resultados" />
         <TextBlock Classes="StatusItem" Text="{Binding ErrorText}" />
         <TextBlock Classes="StatusItem" Text="{Binding WarningText}" />
         <Button Classes="StatusButton"

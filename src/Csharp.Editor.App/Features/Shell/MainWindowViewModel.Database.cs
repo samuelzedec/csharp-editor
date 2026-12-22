@@ -5,7 +5,10 @@ using Csharp.Editor.Core.Data;
 
 namespace Csharp.Editor.App.Features.Shell;
 
-/// <summary>Banco de dados (spec 07, E2): painel, conexões e abas de tabela, todos como comandos (ADR-0009).</summary>
+/// <summary>
+/// Banco de dados (spec 07): painel, conexões, abas de tabela (E2) e console SQL com resultados e plano (E3), todos
+/// como comandos (ADR-0009).
+/// </summary>
 internal sealed partial class MainWindowViewModel
 {
     private static readonly HashSet<string> TableStateProperties =
@@ -22,6 +25,13 @@ internal sealed partial class MainWindowViewModel
     private TableCommands? _tableCommands;
 
     public DatabaseViewModel? Database { get; }
+
+    public SqlConsoles? Consoles { get; }
+
+    public ResultsViewModel? Results => Consoles?.Results;
+
+    /// <summary>O arquivo ativo é um console SQL: o perfil dele.</summary>
+    private ConnectionProfile? ActiveConsole => Editor.ActiveTab is { } document ? Consoles?.ProfileOf(document) : null;
 
     private TableTabViewModel? ActiveTable => Editor.ActiveItem as TableTabViewModel;
 
@@ -88,6 +98,130 @@ internal sealed partial class MainWindowViewModel
             "Copiar valor da célula",
             table => _clipboard is not null && table.SelectedCell is { } cell ? _clipboard.SetTextAsync(table.ValueText ?? table.CellText(cell.Row, cell.Column) ?? string.Empty) : Task.CompletedTask,
             table => table.SelectedCell is not null && _clipboard is not null);
+    }
+
+    private void RegisterConsoleCommands()
+    {
+        _commands.Register(CommandIds.ViewToggleResults, "Resultados", _ =>
+        {
+            ToolWindows.ToggleResults();
+            return Task.CompletedTask;
+        }, _ => IsSolutionOpen && Consoles is not null);
+
+        RegisterPanel(
+            CommandIds.DatabaseOpenConsole,
+            "Abrir console SQL",
+            async _ =>
+            {
+                if (SelectedConnection?.Profile is { } profile && Consoles is { } consoles)
+                    await Editor.OpenAsync(await consoles.EnsureFileAsync(profile, CancellationToken.None));
+            },
+            _ => Consoles is not null && SelectedConnection?.Profile is not null);
+        _commands.Register(CommandIds.DatabaseRunStatement, "Executar a instrução", _ => RunConsoleAsync(script: false), _ => ActiveConsole is not null && Results is { IsRunning: false });
+        _commands.Register(CommandIds.DatabaseRunScript, "Executar o script", _ => RunConsoleAsync(script: true), _ => ActiveConsole is not null && Results is { IsRunning: false });
+        _commands.Register(CommandIds.DatabaseExplain, "Ver o plano de execução", _ => ExplainConsoleAsync(), _ => ActiveConsole is not null);
+        _commands.Register(CommandIds.DatabaseCancelExecution, "Cancelar a execução", _ =>
+        {
+            Results?.Cancel();
+            return Task.CompletedTask;
+        }, _ => Results is { IsRunning: true });
+        _commands.Register(CommandIds.DatabaseCommit, "Confirmar a transação (commit)", _ => Results?.CommitAsync(null, CancellationToken.None) ?? Task.CompletedTask, _ => Results is { HasPendingTransaction: true, IsRunning: false });
+        _commands.Register(CommandIds.DatabaseRollback, "Desfazer a transação (rollback)", _ => Results?.RollbackAsync(null, CancellationToken.None) ?? Task.CompletedTask, _ => Results is { HasPendingTransaction: true, IsRunning: false });
+        _commands.Register(CommandIds.DatabaseFetchMore, "Buscar mais linhas", _ => Results?.FetchMoreAsync(CancellationToken.None) ?? Task.CompletedTask, _ => Results is { IsRunning: false, Selected.HasMore: true });
+        _commands.Register(
+            CommandIds.DatabaseCopyResultCell,
+            "Copiar valor da célula do resultado",
+            async _ =>
+            {
+                if (Results is { SelectedCell: { } cell } results && _clipboard is not null)
+                    await _clipboard.SetTextAsync(await results.CellValueAsync(cell.Row, cell.Column, CancellationToken.None) ?? string.Empty);
+            },
+            _ => Results?.SelectedCell is not null && _clipboard is not null);
+    }
+
+    /// <summary>Executa a seleção, a instrução do cursor ou o script do console ativo, salvando o arquivo antes.</summary>
+    private async Task RunConsoleAsync(bool script)
+    {
+        if (Editor.ActiveTab is not { } document || ActiveConsole is not { } profile || Database is null || Consoles is not { } consoles)
+            return;
+
+        var statements = await SqlConsoles.StatementsAsync(document, profile.Kind, script);
+        if (document.IsDirty)
+            await Editor.SaveAsync(document);
+
+        if (statements.Count == 0 || await Database.EnsureOpenAsync(profile.Id, CancellationToken.None) is not { } connection)
+            return;
+
+        ToolWindows.ShowResults();
+        await consoles.RunAsync(connection, statements, CancellationToken.None);
+    }
+
+    /// <summary>Plano da seleção ou da instrução do cursor, numa aba por conexão.</summary>
+    private async Task ExplainConsoleAsync()
+    {
+        if (Editor.ActiveTab is not { } document || ActiveConsole is not { } profile || Database is not { } database)
+            return;
+
+        var statements = await SqlConsoles.StatementsAsync(document, profile.Kind, script: false);
+        if (statements.Count == 0 || await database.EnsureOpenAsync(profile.Id, CancellationToken.None) is not { } connection)
+            return;
+
+        var created = new PlanTabViewModel(connection);
+        var tab = Editor.Show(created, existing => existing.Key == created.Key);
+        tab.Start(statements[0]);
+        var plan = await database.Client.ExplainAsync(connection.ConnectionId, statements[0], CancellationToken.None);
+        if (plan.IsFailure)
+            tab.Fail(plan.Error.Message);
+        else
+            tab.Apply(plan.Value);
+    }
+
+    /// <summary>Antes de fechar a solução ou sair: salva os consoles e resolve as transações abertas.</summary>
+    private async Task<bool> ConfirmConsolesAsync(string action)
+    {
+        if (Consoles is not { } consoles)
+            return true;
+
+        foreach (var document in Editor.Tabs.Where(document => document.IsDirty && consoles.ProfileOf(document) is not null).ToList())
+            await Editor.SaveAsync(document);
+
+        return await consoles.Results.ResolveAllPendingAsync(action, CancellationToken.None);
+    }
+
+    /// <summary>Fechar o console salva sem perguntar e, com transação aberta, pergunta se confirma ou desfaz.</summary>
+    private async Task<bool> BeforeCloseConsoleAsync(EditorDocumentViewModel document)
+    {
+        if (Consoles is not { } consoles || consoles.ProfileOf(document) is not { } profile)
+            return true;
+
+        if (Database?.ConnectionOf(profile.Id) is { } connection && !await consoles.Results.ResolvePendingAsync(connection, "fechar o console", CancellationToken.None))
+            return false;
+
+        return !document.IsDirty || await Editor.SaveAsync(document);
+    }
+
+    private void WireConsoles()
+    {
+        if (Consoles is not { } consoles || Database is not { } database)
+            return;
+
+        var results = consoles.Results;
+        Editor.DocumentCompletion = consoles;
+        database.ConsoleCommand = _commands.Command(CommandIds.DatabaseOpenConsole);
+        Editor.BeforeClose = BeforeCloseConsoleAsync;
+        database.BeforeDisconnect = connection => results.ResolvePendingAsync(connection, "desconectar", CancellationToken.None);
+        results.CancelCommand = _commands.Command(CommandIds.DatabaseCancelExecution);
+        results.CommitCommand = _commands.Command(CommandIds.DatabaseCommit);
+        results.RollbackCommand = _commands.Command(CommandIds.DatabaseRollback);
+        results.FetchMoreCommand = _commands.Command(CommandIds.DatabaseFetchMore);
+        results.PropertyChanged += (_, e) =>
+        {
+            if (e.PropertyName == nameof(ResultsViewModel.TransactionText))
+                StatusBar.TransactionText = results.TransactionText;
+
+            _commands.RefreshAvailability();
+        };
+        results.Entries.CollectionChanged += (_, _) => _commands.RefreshAvailability();
     }
 
     private void RegisterPanel(string id, string title, Func<DatabaseViewModel, Task> execute, Func<DatabaseViewModel, bool> canExecute) =>
@@ -179,5 +313,8 @@ internal sealed partial class MainWindowViewModel
     {
         foreach (var tab in Editor.Items.OfType<TableTabViewModel>().Where(tab => tab.Connection.ConnectionId == connection.ConnectionId).ToList())
             _ = Editor.CloseItemAsync(tab);
+
+        foreach (var plan in Editor.Items.OfType<PlanTabViewModel>().Where(plan => plan.Connection.ConnectionId == connection.ConnectionId).ToList())
+            _ = Editor.CloseItemAsync(plan);
     }
 }

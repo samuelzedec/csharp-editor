@@ -18,6 +18,9 @@
     <DataTemplate DataType="database:TableTabViewModel">
       <database:TableTabView />
     </DataTemplate>
+    <DataTemplate DataType="database:PlanTabViewModel">
+      <database:PlanTabView />
+    </DataTemplate>
   </Application.DataTemplates>
   <Application.Styles>
     <semi:SemiTheme />

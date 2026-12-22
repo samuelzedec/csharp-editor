@@ -84,6 +84,8 @@ internal static class DependencyInjection
             services.AddSingleton<Features.Database.DatabaseDialogs>();
             services.AddSingleton<Features.Database.IDatabaseDialogs>(provider => provider.GetRequiredService<Features.Database.DatabaseDialogs>());
             services.AddSingleton<Features.Database.DatabaseViewModel>();
+            services.AddSingleton<Features.Database.ResultsViewModel>();
+            services.AddSingleton<Features.Database.SqlConsoles>();
             services.AddSingleton<MainWindowViewModel>();
             services.AddSingleton<MainWindow>();
             return services;

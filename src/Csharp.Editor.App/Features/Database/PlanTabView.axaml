@@ -1,0 +1,37 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:database="using:Csharp.Editor.App.Features.Database"
+             xmlns:commands="using:Csharp.Editor.App.Features.Commands"
+             x:Class="Csharp.Editor.App.Features.Database.PlanTabView"
+             x:DataType="database:PlanTabViewModel"
+             x:CompileBindings="True"
+             commands:CommandScope.Context="planFocus">
+  <DockPanel>
+    <Border DockPanel.Dock="Top" Classes="DbToolbar">
+      <TextBlock Classes="DbStatus" Text="{Binding Sql}" TextTrimming="CharacterEllipsis" MaxLines="1" Margin="4,0" />
+    </Border>
+    <ItemsControl DockPanel.Dock="Top" ItemsSource="{Binding Alerts}" IsVisible="{Binding HasAlerts}">
+      <ItemsControl.ItemTemplate>
+        <DataTemplate x:DataType="database:PlanAlert">
+          <Border Classes="DbAlert">
+            <TextBlock Text="{Binding Text}" />
+          </Border>
+        </DataTemplate>
+      </ItemsControl.ItemTemplate>
+    </ItemsControl>
+    <Border DockPanel.Dock="Top" Classes="DbError" IsVisible="{Binding HasError}">
+      <SelectableTextBlock Text="{Binding Error}" TextWrapping="Wrap" />
+    </Border>
+    <Border DockPanel.Dock="Bottom" Classes="ResultMessages" IsVisible="{Binding HasDetail}">
+      <ScrollViewer>
+        <SelectableTextBlock Classes="CellValue" Text="{Binding Detail}" />
+      </ScrollViewer>
+    </Border>
+    <Panel>
+      <StackPanel Classes="DbEmpty" IsVisible="{Binding IsLoading}">
+        <TextBlock Text="Calculando o plano…" />
+      </StackPanel>
+      <database:ResultGrid Name="PlanGrid" Data="{Binding Grid}" />
+    </Panel>
+  </DockPanel>
+</UserControl>

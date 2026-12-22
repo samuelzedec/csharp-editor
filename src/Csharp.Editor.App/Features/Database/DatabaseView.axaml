@@ -41,6 +41,7 @@
             <MenuItem Header="Conectar" Command="{Binding ConnectCommand}" />
             <MenuItem Header="Desconectar" Command="{Binding DisconnectCommand}" />
             <MenuItem Header="Recarregar" Command="{Binding RefreshCommand}" />
+            <MenuItem Header="Abrir console SQL" Command="{Binding ConsoleCommand}" />
             <Separator />
             <MenuItem Header="Editar conexão…" Command="{Binding EditCommand}" />
             <MenuItem Header="Esquecer a senha" Command="{Binding ForgetPasswordCommand}" />

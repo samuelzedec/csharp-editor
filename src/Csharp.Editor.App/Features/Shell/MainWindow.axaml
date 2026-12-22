@@ -76,6 +76,9 @@
                 <Panel IsVisible="{Binding ToolWindows.IsTerminalVisible}">
                   <terminal:TerminalPanelView DataContext="{Binding Terminal}" />
                 </Panel>
+                <Panel IsVisible="{Binding ToolWindows.IsResultsVisible}">
+                  <database:ResultsView DataContext="{Binding Results}" />
+                </Panel>
               </Panel>
             </Border>
           </Grid>

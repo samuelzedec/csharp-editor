@@ -91,6 +91,8 @@ internal sealed partial class DatabaseViewModel : ObservableObject
 
     public System.Windows.Input.ICommand? OpenCommand { get; set; }
 
+    public System.Windows.Input.ICommand? ConsoleCommand { get; set; }
+
     /// <summary>Executa no fluxo da UI; os testes deixam como chamada direta.</summary>
     public Action<Action> Dispatch { get; set; } = action => action();
 
@@ -357,10 +359,23 @@ internal sealed partial class DatabaseViewModel : ObservableObject
         LogConnectFailed(_logger, node.Name, error.Code ?? error.Type.ToString());
     }
 
-    public async Task DisconnectAsync(DatabaseNode? node, CancellationToken cancellationToken)
+    /// <summary>Antes de fechar uma conexão (o console resolve a transação aberta); falso mantém a conexão.</summary>
+    public Func<OpenConnection, Task<bool>>? BeforeDisconnect { get; set; }
+
+    /// <summary>A conexão já aberta de um perfil, sem conectar.</summary>
+    public OpenConnection? ConnectionOf(string profileId) =>
+        _roots.FirstOrDefault(root => root.Profile?.Id == profileId)?.Connection;
+
+    public Task DisconnectAsync(DatabaseNode? node, CancellationToken cancellationToken) =>
+        DisconnectAsync(node, confirm: true, cancellationToken);
+
+    private async Task DisconnectAsync(DatabaseNode? node, bool confirm, CancellationToken cancellationToken)
     {
         node = (node ?? SelectedNode)?.ConnectionNode;
         if (node?.Connection is not { } connection)
+            return;
+
+        if (confirm && BeforeDisconnect is { } before && !await before(connection))
             return;
 
         var closed = await _client.CloseAsync(connection.ConnectionId, cancellationToken);
@@ -499,7 +514,11 @@ internal sealed partial class DatabaseViewModel : ObservableObject
         }
 
         if (connection.Connection is not null)
+        {
             await DisconnectAsync(connection, cancellationToken);
+            if (connection.Connection is not null)
+                return;
+        }
 
         var forgotten = await _client.ForgetAsync(profile.Id, cancellationToken);
         if (forgotten.IsFailure)
@@ -564,11 +583,14 @@ internal sealed partial class DatabaseViewModel : ObservableObject
         return added.Count;
     }
 
-    /// <summary>Ao fechar a solução ou a IDE: fecha as conexões abertas (o servidor desfaz o que estiver pendente).</summary>
+    /// <summary>
+    /// Ao fechar a solução ou a IDE, depois da confirmação: fecha as conexões abertas sem perguntar de novo (o servidor
+    /// desfaz o que estiver pendente).
+    /// </summary>
     public async Task CloseAllAsync(CancellationToken cancellationToken)
     {
         foreach (var root in _roots.Where(root => root.Connection is not null).ToList())
-            await DisconnectAsync(root, cancellationToken);
+            await DisconnectAsync(root, confirm: false, cancellationToken);
     }
 
     public void DismissNotice() => Notice = null;

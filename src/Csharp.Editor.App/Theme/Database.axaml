@@ -188,4 +188,37 @@
   <Style Selector="TextBlock.DbStatusError">
     <Setter Property="Foreground" Value="{DynamicResource Editor.Error}" />
   </Style>
+
+  <!-- console e plano -->
+  <Style Selector="TextBlock.DbPending">
+    <Setter Property="Foreground" Value="{DynamicResource Editor.Warning}" />
+    <Setter Property="FontSize" Value="12" />
+    <Setter Property="VerticalAlignment" Value="Center" />
+    <Setter Property="Margin" Value="4,0" />
+  </Style>
+  <Style Selector="Border.DbAlert">
+    <Setter Property="Background" Value="{DynamicResource Editor.Background.Raised}" />
+    <Setter Property="BorderBrush" Value="{DynamicResource Editor.Warning}" />
+    <Setter Property="BorderThickness" Value="2,0,0,0" />
+    <Setter Property="Padding" Value="10,5" />
+    <Setter Property="Margin" Value="0,0,0,1" />
+  </Style>
+  <Style Selector="Border.DbAlert TextBlock">
+    <Setter Property="FontSize" Value="12" />
+    <Setter Property="TextWrapping" Value="Wrap" />
+  </Style>
+  <Style Selector="ListBox.DbSections ListBoxItem TextBlock.Failed">
+    <Setter Property="Foreground" Value="{DynamicResource Editor.Error}" />
+  </Style>
+  <Style Selector="Border.ResultMessages">
+    <Setter Property="Background" Value="{DynamicResource Editor.Background.Panel}" />
+    <Setter Property="BorderBrush" Value="{DynamicResource Editor.Border}" />
+    <Setter Property="BorderThickness" Value="0,1,0,0" />
+    <Setter Property="MaxHeight" Value="120" />
+  </Style>
+  <Style Selector="TextBlock.ResultSummary">
+    <Setter Property="Foreground" Value="{DynamicResource Editor.Foreground.Muted}" />
+    <Setter Property="FontSize" Value="13" />
+    <Setter Property="Margin" Value="12,10" />
+  </Style>
 </Styles>

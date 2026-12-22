@@ -63,6 +63,8 @@ internal static class CommandIds
     public const string ViewToggleProblems = "view.toggleProblems";
     public const string ViewToggleTerminal = "view.toggleTerminal";
     public const string ViewToggleDatabase = "view.toggleDatabase";
+
+    public const string ViewToggleResults = "view.toggleResults";
     public const string DatabaseNewConnection = "database.newConnection";
     public const string DatabaseImportOraView = "database.importOraView";
     public const string DatabaseEditConnection = "database.editConnection";
@@ -82,6 +84,24 @@ internal static class CommandIds
     public const string DatabaseCancelFilter = "database.cancelFilter";
     public const string DatabaseFollowForeignKey = "database.followForeignKey";
     public const string DatabaseCopyCell = "database.copyCell";
+
+    public const string DatabaseOpenConsole = "database.openConsole";
+
+    public const string DatabaseRunStatement = "database.runStatement";
+
+    public const string DatabaseRunScript = "database.runScript";
+
+    public const string DatabaseExplain = "database.explain";
+
+    public const string DatabaseCancelExecution = "database.cancelExecution";
+
+    public const string DatabaseCommit = "database.commit";
+
+    public const string DatabaseRollback = "database.rollback";
+
+    public const string DatabaseFetchMore = "database.fetchMore";
+
+    public const string DatabaseCopyResultCell = "database.copyResultCell";
     public const string ClaudeToggle = "claude.toggle";
     public const string ClaudeAskSelection = "claude.askSelection";
     public const string ClaudeFixProblem = "claude.fixProblem";

@@ -68,4 +68,73 @@ internal sealed class DatabaseDialogs : IDatabaseDialogs
         dialog.Opened += (_, _) => password.Focus();
         return await dialog.ShowDialog<PasswordAnswer?>(owner);
     }
+
+    public async Task<TransactionChoice> AskPendingTransactionAsync(string connectionName, string action)
+    {
+        if (Owner is not Window owner)
+            return TransactionChoice.Cancel;
+
+        var dialog = Dialog($"Transação aberta em {connectionName}", 440);
+        var content = new StackPanel { Margin = new Avalonia.Thickness(20), Spacing = 12 };
+        content.Children.Add(new TextBlock
+        {
+            Text = $"Há alterações não confirmadas em {connectionName}. Confirme ou desfaça antes de {action}.",
+            TextWrapping = Avalonia.Media.TextWrapping.Wrap,
+        });
+        content.Children.Add(Buttons(
+            Choice(dialog, "Cancelar", TransactionChoice.Cancel, isCancel: true),
+            Choice(dialog, "Desfazer", TransactionChoice.Rollback),
+            Choice(dialog, "Confirmar", TransactionChoice.Commit, primary: true)));
+        dialog.Content = content;
+        return await dialog.ShowDialog<TransactionChoice?>(owner) ?? TransactionChoice.Cancel;
+    }
+
+    public async Task<bool> ConfirmWriteAsync(string connectionName, string sql)
+    {
+        if (Owner is not Window owner)
+            return false;
+
+        var dialog = Dialog($"Escrever em {connectionName}?", 520);
+        var content = new StackPanel { Margin = new Avalonia.Thickness(20), Spacing = 12 };
+        content.Children.Add(new TextBlock
+        {
+            Text = $"{connectionName} pede confirmação antes de alterar o banco. A instrução abaixo pode mudar dados ou estrutura.",
+            TextWrapping = Avalonia.Media.TextWrapping.Wrap,
+        });
+        var statement = new SelectableTextBlock { Text = sql.Length > 2000 ? sql[..2000] + "…" : sql, TextWrapping = Avalonia.Media.TextWrapping.Wrap };
+        statement.Classes.Add("CellValue");
+        content.Children.Add(new Border { MaxHeight = 220, Child = new ScrollViewer { Content = statement } });
+        content.Children.Add(Buttons(
+            Choice(dialog, "Cancelar", false, isCancel: true),
+            Choice(dialog, "Executar", true, primary: true)));
+        dialog.Content = content;
+        return await dialog.ShowDialog<bool?>(owner) == true;
+    }
+
+    private static Window Dialog(string title, double width) => new()
+    {
+        Title = title,
+        Width = width,
+        SizeToContent = SizeToContent.Height,
+        CanResize = false,
+        WindowStartupLocation = WindowStartupLocation.CenterOwner,
+        ShowInTaskbar = false,
+    };
+
+    private static Button Choice<T>(Window dialog, string text, T value, bool primary = false, bool isCancel = false)
+    {
+        var button = new Button { Content = text, MinWidth = 96, IsCancel = isCancel, IsDefault = primary };
+        if (primary)
+            button.Classes.Add("Primary");
+
+        button.Click += (_, _) => dialog.Close(value);
+        return button;
+    }
+
+    private static StackPanel Buttons(params Button[] buttons)
+    {
+        var panel = new StackPanel { Orientation = Orientation.Horizontal, HorizontalAlignment = HorizontalAlignment.Right, Spacing = 8 };
+        panel.Children.AddRange(buttons);
+        return panel;
+    }
 }

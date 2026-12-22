@@ -35,7 +35,11 @@ internal sealed partial class ToolWindowsViewModel(ILayoutStore store, TimeSpan?
     [ObservableProperty]
     public partial bool IsTerminalVisible { get; set; }
 
-    public bool IsBottomVisible => IsProblemsVisible || IsTerminalVisible;
+    /// <summary>Resultados do console SQL no painel de baixo. Não é salvo: só faz sentido depois de executar.</summary>
+    [ObservableProperty]
+    public partial bool IsResultsVisible { get; set; }
+
+    public bool IsBottomVisible => IsProblemsVisible || IsTerminalVisible || IsResultsVisible;
     [ObservableProperty]
     public partial bool IsClaudeVisible { get; set; } = LayoutState.Default.ClaudeVisible;
 
@@ -89,7 +93,7 @@ internal sealed partial class ToolWindowsViewModel(ILayoutStore store, TimeSpan?
         IsExplorerVisible = true;
     }
 
-    /// <summary>Problemas e Terminal dividem o painel de baixo: mostrar um esconde o outro.</summary>
+    /// <summary>Problemas, Terminal e Resultados dividem o painel de baixo: mostrar um esconde os outros.</summary>
     public void ToggleProblems()
     {
         if (IsProblemsVisible)
@@ -98,7 +102,7 @@ internal sealed partial class ToolWindowsViewModel(ILayoutStore store, TimeSpan?
             return;
         }
 
-        IsTerminalVisible = false;
+        (IsTerminalVisible, IsResultsVisible) = (false, false);
         IsProblemsVisible = true;
     }
 
@@ -110,8 +114,26 @@ internal sealed partial class ToolWindowsViewModel(ILayoutStore store, TimeSpan?
             return;
         }
 
-        IsProblemsVisible = false;
+        (IsProblemsVisible, IsResultsVisible) = (false, false);
         IsTerminalVisible = true;
+    }
+
+    public void ToggleResults()
+    {
+        if (IsResultsVisible)
+        {
+            IsResultsVisible = false;
+            return;
+        }
+
+        ShowResults();
+    }
+
+    /// <summary>Mostra os resultados sem alternar (ao executar uma instrução).</summary>
+    public void ShowResults()
+    {
+        (IsProblemsVisible, IsTerminalVisible) = (false, false);
+        IsResultsVisible = true;
     }
 
     /// <summary>Tamanho vindo do divisor; ignorado se o painel estiver escondido ou o valor for inválido.</summary>
@@ -136,7 +158,7 @@ internal sealed partial class ToolWindowsViewModel(ILayoutStore store, TimeSpan?
     protected override void OnPropertyChanged(System.ComponentModel.PropertyChangedEventArgs e)
     {
         base.OnPropertyChanged(e);
-        if (_loading || e.PropertyName is nameof(Saving) or nameof(State) or nameof(IsTerminalVisible) or nameof(IsDatabaseView))
+        if (_loading || e.PropertyName is nameof(Saving) or nameof(State) or nameof(IsTerminalVisible) or nameof(IsResultsVisible) or nameof(IsDatabaseView))
             return;
 
         _pendingSave?.Cancel();

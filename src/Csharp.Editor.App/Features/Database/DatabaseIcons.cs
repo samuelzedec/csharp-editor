@@ -17,6 +17,8 @@ internal static class DatabaseIcons
     public const string Synonym = "M1,6h9V3l5,4.5L10,12V9H1z";
     public const string Type = "M5,2h2v1.5H6v3.5L4.5,8L6,9v3.5h1V14H5v-4L3,8l2,-2z M11,2H9v1.5h1v3.5L11.5,8L10,9v3.5H9V14h2v-4l2,-2l-2,-2z";
     public const string Message = "M8,6A2,2 0 1 0 8,10A2,2 0 1 0 8,6z";
+    public const string Plan = "M1,1h6v3H1z M5,6.5h6v3H5z M9,12h6v3H9z M3,4h1.5v3.5H5V9H3z M7,9.5h1.5V13H9v1.5H7z";
+    public const string Console = "M1,2h14v12H1z M2.5,5v7.5h11V5z M3.8,6.4L6.6,8.6L3.8,10.8L3,9.8L4.6,8.6L3,7.4z M7.5,10h4v1.3h-4z";
 
     public static string For(ObjectKind kind) => kind switch
     {

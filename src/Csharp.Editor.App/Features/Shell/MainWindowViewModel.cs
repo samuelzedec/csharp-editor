@@ -63,10 +63,11 @@ internal sealed partial class MainWindowViewModel : ObservableObject
         IFocusedText? focusedText = null,
         Csharp.Editor.Protocol.Lsp.Restore.RestoreFeature? restore = null,
         IUrlLauncher? urls = null,
-        DatabaseViewModel? database = null)
+        DatabaseViewModel? database = null,
+        SqlConsoles? consoles = null)
     {
         (_restore, _urls) = (restore, urls);
-        Database = database;
+        (Database, Consoles) = (database, consoles);
         (ToolWindows, Claude) = (toolWindows, claude);
         (Terminal, _clipboard) = (terminalPanel, clipboard);
         toolWindows.PropertyChanged += (_, e) =>
@@ -99,7 +100,9 @@ internal sealed partial class MainWindowViewModel : ObservableObject
         RegisterCommands();
         RegisterClaudeCommands();
         RegisterDatabaseCommands();
+        RegisterConsoleCommands();
         WireDatabase();
+        WireConsoles();
         claude.AvailabilityChanged += _commands.RefreshAvailability;
         claude.SendCommand = _commands.Command(CommandIds.ClaudeSend);
         claude.StopCommand = _commands.Command(CommandIds.ClaudeStop);
@@ -416,6 +419,8 @@ internal sealed partial class MainWindowViewModel : ObservableObject
         SideBarBottom.Clear();
         SideBarBottom.Add(Item(CommandIds.ViewToggleProblems, "tool-problems"));
         SideBarBottom.Add(Item(CommandIds.ViewToggleTerminal, "shell"));
+        if (Consoles is not null)
+            SideBarBottom.Add(Item(CommandIds.ViewToggleResults, "csv"));
         SideBarBottom.Add(Item(CommandIds.ClaudeToggle, "tool-claude"));
         TitleBarSettings = Item(CommandIds.SettingsOpen, "gear");
         SyncSideBar();
@@ -435,6 +440,7 @@ internal sealed partial class MainWindowViewModel : ObservableObject
                 CommandIds.ViewToggleDatabase => ToolWindows.IsExplorerVisible && ToolWindows.IsDatabaseView,
                 CommandIds.ViewToggleProblems => ToolWindows.IsProblemsVisible,
                 CommandIds.ViewToggleTerminal => ToolWindows.IsTerminalVisible,
+                CommandIds.ViewToggleResults => ToolWindows.IsResultsVisible,
                 CommandIds.ClaudeToggle => ToolWindows.IsClaudeVisible,
                 _ => false,
             };
@@ -709,7 +715,7 @@ internal sealed partial class MainWindowViewModel : ObservableObject
                 Editor.RequestCompletion();
                 return Task.CompletedTask;
             },
-            _ => Editor.ActiveTab is { LanguageId: not null });
+            _ => Editor.ActiveTab is { } document && Editor.CanComplete(document));
         _commands.Register(CommandIds.EditorSave, "Salvar", _ => Editor.SaveAsync(), _ => Editor.ActiveTab is not null);
         _commands.Register(
             CommandIds.EditorCloseTab,
@@ -832,7 +838,7 @@ internal sealed partial class MainWindowViewModel : ObservableObject
     /// </summary>
     public async Task CloseSolutionAsync()
     {
-        if (!await Editor.ConfirmCloseAllAsync())
+        if (!await ConfirmConsolesAsync("fechar a solução") || !await Editor.ConfirmCloseAllAsync())
             return;
 
         ToolWindows.IsTerminalVisible = false;
@@ -857,7 +863,7 @@ internal sealed partial class MainWindowViewModel : ObservableObject
     }
 
     /// <summary>Antes de sair: confirma arquivos não salvos. Devolve <c>false</c> se o usuário cancelar.</summary>
-    public Task<bool> ConfirmExitAsync() => Editor.ConfirmCloseAllAsync();
+    public async Task<bool> ConfirmExitAsync() => await ConfirmConsolesAsync("sair") && await Editor.ConfirmCloseAllAsync();
 
     private async Task ShutdownDatabaseAsync()
     {
