@@ -29,3 +29,6 @@ nem toda conexão é de teste.
 ## Consequências
 - Conexões de produção podem ficar com "Nada" ou "Só estrutura" sem afetar o resto da IDE.
 - O aviso de aprovação de consulta reaproveita os cartões do chat (ADR-0015).
+- As ferramentas só usam conexões já abertas pelo usuário: o Claude nunca provoca um pedido de senha.
+- "Permitir sempre nesta conversa" no cartão de `db_query` vale por conexão, não por SQL: o Claude
+  costuma refinar a consulta, e um cartão a cada variação cansaria sem proteger mais.

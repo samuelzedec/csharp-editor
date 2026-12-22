@@ -123,6 +123,32 @@ Ferramentas MCP `db_connections`, `db_find_objects`, `db_describe_table`, `db_qu
 limitadas pelo que cada conexão permite (ADR-0022). Consultas rodam em transação somente leitura,
 com teto de linhas e valores cortados.
 
+Como ficou na entrega:
+- As ferramentas ficam na App (`Features/Database/Agent`), registradas como `IMcpTool` ao lado das de
+  código. Elas usam só as conexões **já abertas** no painel: nenhuma ferramenta conecta nem pede
+  senha. Conexão fechada responde pedindo ao usuário para conectar.
+- Conexão com "Nada" não aparece em `db_connections` e responde como inexistente nas outras.
+  Host, usuário, senha e connection string nunca entram no texto devolvido.
+- `db_describe_table` aceita `tabela` ou `schema.tabela`. Se o nome digitado não existir, tenta como
+  o banco guarda (maiúsculo no Oracle, minúsculo no PostgreSQL).
+- `db_query` passa pela ferramenta de aprovação: o cartão "Consultar {conexão}?" mostra o SQL exato.
+  "Permitir sempre nesta conversa" vale para as próximas consultas à **mesma conexão**. Conexão só de
+  estrutura ou fechada é recusada sem cartão, e a ferramenta confere de novo ao rodar.
+- No servidor, `query/inspect` roda na sessão de dados (nunca na do console, que guarda a transação
+  do usuário):
+  - aceita uma instrução só, classificada como leitura;
+  - abre transação, `SET TRANSACTION READ ONLY`, lê até 50 linhas e sempre faz rollback;
+  - não guarda os valores inteiros.
+  
+  O que o classificador deixa passar e escreve (uma função que faz `UPDATE`) é barrado pela
+  transação somente leitura e volta como `WriteRefused`.
+- Cada valor vai ao Claude com até 200 caracteres, numa linha, com `NULL` explícito.
+- A caixa de mensagem mostra uma etiqueta com a conexão da aba ativa (console, tabela ou plano),
+  removível como a de arquivo. Com ela, a mensagem leva o nome da conexão para o Claude usar nas
+  ferramentas.
+- As instruções do Claude na IDE pedem para usar as ferramentas `db_*` em vez de clientes de linha
+  de comando e para nunca pedir senha ou connection string.
+
 ### E5 — Ponte com o C#
 - Connection strings dos `appsettings*.json` dos projetos viram sugestão de conexão; a senha vai
   para o cofre.
