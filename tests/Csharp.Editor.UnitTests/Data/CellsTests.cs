@@ -40,9 +40,20 @@ public sealed class CellsTests
         { 1234.5m, "1234.5" },
         { 0.1d, "0.1" },
         { true, "true" },
-        { new DateTime(2026, 10, 16), "2026-10-16" },
+        { new DateOnly(2026, 10, 16), "2026-10-16" },
         { new DateTime(2026, 10, 16, 14, 30, 5), "2026-10-16 14:30:05" },
         { new byte[] { 0xCA, 0xFE }, "0xCAFE" },
         { new[] { 1, 2 }, "{1,2}" },
     };
+
+    [Fact(DisplayName = "Deve mostrar a hora também à meia-noite, para a coluna de data e hora não misturar formatos")]
+    [Trait("Category", "Success")]
+    public void BugFix_MidnightTimestamp_ShouldKeepTime()
+    {
+        // Act
+        var cell = Cells.Format(new DateTime(2026, 10, 16), 4000);
+
+        // Assert
+        cell.Text.ShouldBe("2026-10-16 00:00:00");
+    }
 }

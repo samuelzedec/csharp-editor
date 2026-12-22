@@ -108,4 +108,36 @@ public sealed class ToolWindowsTests : IAsyncDisposable
     }
 
     public ValueTask DisposeAsync() => _shell.DisposeAsync();
+
+    [Fact(DisplayName = "Deve trocar o painel da esquerda para o Banco de dados e esconder quando já estiver à vista")]
+    [Trait("Category", "Success")]
+    public void ToggleDatabase_FromExplorer_ShouldSwitchThenHide()
+    {
+        // Arrange
+        var windows = new ToolWindowsViewModel(NSubstitute.Substitute.For<ILayoutStore>(), TimeSpan.Zero) { IsExplorerVisible = true };
+
+        // Act
+        windows.ToggleDatabase();
+        var switched = (windows.IsExplorerVisible, windows.IsDatabaseView);
+        windows.ToggleDatabase();
+
+        // Assert
+        switched.ShouldBe((true, true));
+        windows.IsExplorerVisible.ShouldBeFalse();
+    }
+
+    [Fact(DisplayName = "Deve voltar para o Explorer sem fechar o painel quando o Banco de dados estiver à vista")]
+    [Trait("Category", "Success")]
+    public void ToggleExplorer_FromDatabase_ShouldSwitchBack()
+    {
+        // Arrange
+        var windows = new ToolWindowsViewModel(NSubstitute.Substitute.For<ILayoutStore>(), TimeSpan.Zero) { IsExplorerVisible = true, IsDatabaseView = true };
+
+        // Act
+        windows.ToggleExplorer();
+
+        // Assert
+        windows.IsExplorerVisible.ShouldBeTrue();
+        windows.IsDatabaseView.ShouldBeFalse();
+    }
 }
