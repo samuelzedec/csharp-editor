@@ -6,7 +6,7 @@ namespace Csharp.Editor.Core.Data;
 
 /// <summary>
 /// O que deu para tirar de uma connection string colada. A senha vem separada: quem chama manda para o
-/// cofre e nunca para o perfil (ADR-0021).
+/// cofre e nunca para o perfil (ADR-0023).
 /// </summary>
 public sealed record ParsedConnection(DatabaseKind Kind, string Host, int Port, string Database, string Username)
 {

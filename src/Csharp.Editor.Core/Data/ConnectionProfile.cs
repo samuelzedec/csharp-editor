@@ -1,6 +1,6 @@
 namespace Csharp.Editor.Core.Data;
 
-/// <summary>Bancos que o servidor de dados sabe abrir (ADR-0019).</summary>
+/// <summary>Bancos que o servidor de dados sabe abrir (ADR-0021).</summary>
 public enum DatabaseKind
 {
     Oracle,
@@ -20,7 +20,7 @@ public enum AccessMode
     ReadOnly,
 }
 
-/// <summary>O que o Claude pode ver desta conexão (ADR-0022).</summary>
+/// <summary>O que o Claude pode ver desta conexão (ADR-0024).</summary>
 public enum ClaudeAccess
 {
     None,
@@ -39,7 +39,7 @@ public enum ConnectionColor
 }
 
 /// <summary>
-/// Uma conexão salva. Nunca guarda senha: ela fica no cofre do sistema, pelo <see cref="Id"/> (ADR-0021).
+/// Uma conexão salva. Nunca guarda senha: ela fica no cofre do sistema, pelo <see cref="Id"/> (ADR-0023).
 /// </summary>
 /// <param name="Database">Nome do serviço no Oracle; nome do banco no PostgreSQL.</param>
 public sealed record ConnectionProfile(string Id, string Name, DatabaseKind Kind, string Host, int Port, string Database, string Username)
