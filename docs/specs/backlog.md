@@ -91,3 +91,11 @@ Pedido do autor durante a Fase 1C (2026-12-21):
 - Botões de executar, depurar (e parar) no canto superior direito, onde hoje fica a engrenagem de
   configurações, com a escolha do projeto/configuração de execução ao lado, como no Rider.
 - A engrenagem de configurações desce para a barra lateral, logo abaixo do botão do terminal.
+
+## Comentários de documentação renderizados — fase a definir
+
+Pedido do autor durante a Fase 1B (2026-12-22):
+
+- Mostrar os comentários XML (`/// <summary>`, `<param>`, `<returns>`, `<see cref>`) já formatados
+  dentro do editor, no lugar do texto cru, como o "Render doc comments" do Rider. O texto cru volta
+  ao editar ou com um atalho para alternar.
