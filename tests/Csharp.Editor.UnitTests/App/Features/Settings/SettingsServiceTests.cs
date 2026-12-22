@@ -72,6 +72,28 @@ public sealed class SettingsServiceTests : IDisposable
         File.Exists(service.FilePath).ShouldBeFalse();
     }
 
+    [Fact(DisplayName = "Deve guardar as contas extras do Claude sem espaços nem repetidas")]
+    [Trait("Category", "Success")]
+    public async Task UpdateAsync_ClaudeAccounts_ShouldNormalizeAndPersist()
+    {
+        // Arrange
+        var cancellationToken = TestContext.Current.CancellationToken;
+        var service = CreateService();
+        var notified = 0;
+        service.Changed += _ => notified++;
+
+        // Act
+        await service.UpdateAsync(current => current with { ClaudeAccounts = new TextList([" /opt/claude-a ", "", "/opt/claude-a", "/opt/claude-b"]) }, cancellationToken);
+        await service.UpdateAsync(current => current with { ClaudeAccounts = new TextList(["/opt/claude-a", "/opt/claude-b"]) }, cancellationToken);
+        var reloaded = CreateService();
+        await reloaded.LoadAsync(cancellationToken);
+
+        // Assert
+        notified.ShouldBe(1);
+        reloaded.Current.ClaudeAccounts.ShouldBe(["/opt/claude-a", "/opt/claude-b"]);
+        reloaded.Current.ShouldBe(service.Current);
+    }
+
     [Fact(DisplayName = "Deve corrigir valores fora da faixa num settings.json editado à mão")]
     [Trait("Category", "Failed")]
     public async Task LoadAsync_OutOfRangeValues_ShouldNormalize()

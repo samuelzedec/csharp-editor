@@ -23,6 +23,8 @@ public sealed class ClaudePanelTests : IAsyncDisposable
     private readonly SingleThreadDispatcher _ui = new();
     private readonly DocumentSyncFeature _sync = new();
     private readonly IAgentSession _session = Substitute.For<IAgentSession>();
+    private readonly FakeAgentSessions _sessions;
+    private readonly FakeAgentAccounts _accounts = new() { Accounts = { FakeAgentAccounts.Personal, FakeAgentAccounts.Work } };
     private readonly ShellHarness.InMemoryClaudeStore _store = new();
     private readonly EditorWorkspaceViewModel _editor;
     private readonly ClaudePanelViewModel _panel;
@@ -36,7 +38,8 @@ public sealed class ClaudePanelTests : IAsyncDisposable
         _session.StartAsync(Arg.Any<string>(), Arg.Any<string?>(), Arg.Any<CancellationToken>()).Returns(Result.Success());
         _session.SendAsync(Arg.Any<string>(), Arg.Any<CancellationToken>()).Returns(Result.Success());
         _editor = new EditorWorkspaceViewModel(_sync);
-        _panel = new ClaudePanelViewModel(_session, _editor, _ui, _store);
+        _sessions = new FakeAgentSessions(_session);
+        _panel = new ClaudePanelViewModel(_sessions, _accounts, _editor, _ui, _store);
     }
 
     private CancellationToken Token => TestContext.Current.CancellationToken;
@@ -301,6 +304,7 @@ public sealed class ClaudePanelTests : IAsyncDisposable
         {
             // Arrange
             await OpenAsync();
+            await SendAsync("renomeie");
             await RaiseAsync(new AgentToolStarted(new AgentToolCall("t1", "Edit", null, _file, null)));
             var deciding = _panel.DecideAsync(Edit(), Token);
             await UntilAsync(() => _panel.Reviews.Current is not null);
@@ -567,6 +571,7 @@ public sealed class ClaudePanelTests : IAsyncDisposable
         {
             // Arrange
             await OpenAsync();
+            await SendAsync("oi");
             var started = new AgentSessionStarted("s1", "claude-opus-5-5", true, "2.1");
 
             // Act
@@ -592,5 +597,130 @@ public sealed class ClaudePanelTests : IAsyncDisposable
         _ui.Dispose();
         await _sync.DisposeAsync();
         Directory.Delete(_root, recursive: true);
+    }
+    [Fact(DisplayName = "Deve abrir a conversa na conta guardada da solução")]
+    [Trait("Category", "Success")]
+    public async Task OpenSolutionAsync_StoredAccount_ShouldStartWithIt()
+    {
+        await _ui.RunAsync(async () =>
+        {
+            // Arrange
+            _store.Saved = _store.Saved with { Account = FakeAgentAccounts.Work.Command };
+            await OpenAsync();
+
+            // Act
+            await SendAsync("oi");
+
+            // Assert
+            _panel.HasAccountChoice.ShouldBeTrue();
+            _panel.Account!.Title.ShouldBe("Empresa");
+            _panel.Accounts.Single(account => account.IsSelected).Command.ShouldBe(FakeAgentAccounts.Work.Command);
+            _sessions.Created.ShouldHaveSingleItem().Command.ShouldBe(FakeAgentAccounts.Work.Command);
+        });
+    }
+
+    [Fact(DisplayName = "Deve escolher a primeira conta conectada quando a guardada não existe mais")]
+    [Trait("Category", "Success")]
+    public async Task OpenSolutionAsync_MissingAccount_ShouldPickFirstLoggedIn()
+    {
+        await _ui.RunAsync(async () =>
+        {
+            // Arrange
+            _accounts.Accounts.Insert(0, new AgentAccount("/bin/claude-antiga", IsLoggedIn: false, null, null, null));
+            _store.Saved = _store.Saved with { Account = "/bin/claude-removida" };
+
+            // Act
+            await OpenAsync();
+
+            // Assert
+            _panel.Account!.Command.ShouldBe(FakeAgentAccounts.Personal.Command);
+        });
+    }
+
+    [Fact(DisplayName = "Deve guardar a conversa e começar outra ao trocar de conta no meio dela")]
+    [Trait("Category", "Success")]
+    public async Task Account_ChangedWithConversation_ShouldStartOver()
+    {
+        await _ui.RunAsync(async () =>
+        {
+            // Arrange
+            await OpenAsync();
+            await SendAsync("primeira");
+            await RaiseAsync(new AgentSessionStarted("s1", "claude-opus-5-5", false, "2.1"), new AgentTurnFinished(AgentTurnOutcome.Completed, null));
+
+            // Act
+            _panel.SelectAccountCommand.Execute(_panel.Accounts[1]);
+            await UntilAsync(() => _store.Saved.Account == FakeAgentAccounts.Work.Command);
+            await SendAsync("segunda");
+
+            // Assert
+            var saved = _store.Saved.Conversations.ShouldHaveSingleItem();
+            saved.Account.ShouldBe(FakeAgentAccounts.Personal.Command);
+            _panel.Items.OfType<UserMessageItem>().ShouldHaveSingleItem().Text.ShouldBe("segunda");
+            await _session.Received(1).DisposeAsync();
+            _sessions.Created.Select(created => created.Command).ShouldBe([FakeAgentAccounts.Personal.Command, FakeAgentAccounts.Work.Command]);
+            await _session.Received(2).StartAsync(_root, null, Arg.Any<CancellationToken>());
+        });
+    }
+
+    [Fact(DisplayName = "Deve retomar uma conversa do histórico na conta em que ela foi feita")]
+    [Trait("Category", "Success")]
+    public async Task ResumeAsync_OtherAccount_ShouldSwitchAccount()
+    {
+        await _ui.RunAsync(async () =>
+        {
+            // Arrange
+            var conversation = new SavedConversation("s9", "Antiga", DateTimeOffset.UnixEpoch, [new SavedEntry(SavedEntryKind.User, "antiga")], FakeAgentAccounts.Work.Command);
+            _store.Saved = _store.Saved with { Conversations = [conversation] };
+            await OpenAsync();
+            await _panel.NewSessionAsync();
+
+            // Act
+            await _panel.ResumeCommand.ExecuteAsync(conversation);
+            await SendAsync("continua");
+
+            // Assert
+            _panel.Account!.Command.ShouldBe(FakeAgentAccounts.Work.Command);
+            _sessions.Created.ShouldHaveSingleItem().Command.ShouldBe(FakeAgentAccounts.Work.Command);
+            await _session.Received(1).StartAsync(_root, "s9", Arg.Any<CancellationToken>());
+        });
+    }
+
+    [Fact(DisplayName = "Deve esconder o seletor quando só há uma conta")]
+    [Trait("Category", "Success")]
+    public async Task OpenSolutionAsync_SingleAccount_ShouldHideChoice()
+    {
+        await _ui.RunAsync(async () =>
+        {
+            // Arrange
+            _accounts.Accounts.RemoveAt(1);
+
+            // Act
+            await OpenAsync();
+
+            // Assert
+            _panel.HasAccountChoice.ShouldBeFalse();
+            _panel.Account!.Title.ShouldBe("Pessoal");
+        });
+    }
+
+    [Fact(DisplayName = "Deve procurar as contas de novo com os comandos das configurações")]
+    [Trait("Category", "Success")]
+    public async Task ApplyAccountsAsync_NewCommands_ShouldSearchAgain()
+    {
+        await _ui.RunAsync(async () =>
+        {
+            // Arrange
+            await OpenAsync();
+
+            // Act
+            await _panel.ApplyAccountsAsync(["/opt/claude-cliente"]);
+            await _panel.ApplyAccountsAsync(["/opt/claude-cliente"]);
+
+            // Assert
+            _accounts.Searches.Count.ShouldBe(2);
+            _accounts.Searches[^1].ShouldBe(["/opt/claude-cliente"]);
+            _panel.Account!.Command.ShouldBe(FakeAgentAccounts.Personal.Command);
+        });
     }
 }

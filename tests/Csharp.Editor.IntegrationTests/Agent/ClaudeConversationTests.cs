@@ -70,8 +70,8 @@ public sealed class ClaudeConversationTests
         {
             var approval = new ApprovalTool { Handler = Decide };
             _server = new McpServer([approval], NullLoggerFactory.Instance);
-            var options = new ClaudeOptions { LogsDirectory = Workspace.Root, BridgeCommand = [BridgeExecutable(), AgentBridge.Argument], Model = "haiku" };
-            Session = new ClaudeSession(options, _server, NullLoggerFactory.Instance);
+            var options = new ClaudeOptions { LogsDirectory = Workspace.Root, BridgeCommand = [BridgeExecutable(), AgentBridge.Argument] };
+            Session = new ClaudeSession(options, new AgentSessionOptions(Command: null, Model: "haiku"), _server, NullLoggerFactory.Instance);
             Session.EventReceived += received => _events.Writer.TryWrite(received);
         }
 

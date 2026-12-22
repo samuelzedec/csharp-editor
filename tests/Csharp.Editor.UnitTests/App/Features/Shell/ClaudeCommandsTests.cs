@@ -165,7 +165,13 @@ public sealed class ClaudeCommandsTests
     {
         // Arrange
         await using var harness = new ShellHarness();
+        harness.ClaudeStates.Saved = ClaudeSolutionState.Empty with { IsTrusted = true };
+        harness.Agent.StartAsync(Arg.Any<string>(), Arg.Any<string?>(), Arg.Any<CancellationToken>()).Returns(Result.Success());
+        harness.Agent.SendAsync(Arg.Any<string>(), Arg.Any<CancellationToken>()).Returns(Result.Success());
         var shell = harness.CreateViewModel();
+        await shell.OpenAsync(harness.Solution);
+        shell.Claude.Input = "oi";
+        await shell.Claude.SendAsync();
 
         // Act
         await shell.ShutdownAsync();

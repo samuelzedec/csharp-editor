@@ -106,7 +106,7 @@ internal sealed class ShellHarness : IAsyncDisposable
             NullLogger<MainWindowViewModel>.Instance,
             new ToolWindowsViewModel(Layouts, TimeSpan.Zero),
             new TerminalPanelViewModel(Terminals, new InlineDispatcher(), NullLogger<TerminalPanelViewModel>.Instance),
-            new ClaudePanelViewModel(Agent, editor, new InlineDispatcher(), ClaudeStates),
+            new ClaudePanelViewModel(new Claude.FakeAgentSessions(Agent), new Claude.FakeAgentAccounts(), editor, new InlineDispatcher(), ClaudeStates),
             Clipboard,
             urls: Urls);
     }
