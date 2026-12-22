@@ -11,9 +11,35 @@ internal sealed class AppPaths
             ? data
             : Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "Csharp.Editor");
 
-    /// <summary>Logs, trace do LSP e métricas (<c>logs/</c> do diretório de trabalho, ou a variável de ambiente).</summary>
-    public string LogsDirectory { get; init; } =
-        Environment.GetEnvironmentVariable(LogsEnvironmentVariable) is { Length: > 0 } logs
-            ? logs
-            : Path.Combine(Environment.CurrentDirectory, "logs");
+    /// <summary>
+    /// Logs, trace do LSP e métricas: a variável de ambiente; senão <c>logs/</c> do diretório de trabalho;
+    /// senão, quando ele não aceita escrita (aberto pelo Finder, com diretório de trabalho <c>/</c>), a
+    /// pasta de logs do usuário.
+    /// </summary>
+    public string LogsDirectory { get; init; } = ResolveLogsDirectory(
+        Environment.GetEnvironmentVariable(LogsEnvironmentVariable),
+        Environment.CurrentDirectory,
+        UserLogsDirectory());
+
+    internal static string ResolveLogsDirectory(string? fromEnvironment, string workingDirectory, string userLogsDirectory)
+    {
+        if (fromEnvironment is { Length: > 0 })
+            return fromEnvironment;
+
+        var local = Path.Combine(workingDirectory, "logs");
+        try
+        {
+            Directory.CreateDirectory(local);
+            return local;
+        }
+        catch (Exception exception) when (exception is UnauthorizedAccessException or IOException)
+        {
+            return userLogsDirectory;
+        }
+    }
+
+    private static string UserLogsDirectory() =>
+        OperatingSystem.IsMacOS()
+            ? Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile), "Library", "Logs", "Csharp.Editor")
+            : Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "Csharp.Editor", "logs");
 }
