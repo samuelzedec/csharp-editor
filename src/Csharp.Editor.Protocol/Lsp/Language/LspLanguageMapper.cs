@@ -60,6 +60,38 @@ public static class LspLanguageMapper
         return new CompletionList(entries, isIncomplete);
     }
 
+    /// <summary>Lentes <c>dotnet.test.run</c> sem depurador; o título vem traduzido, então não serve para filtrar.</summary>
+    public static IReadOnlyList<TestLens> ToTestLenses(JsonElement result)
+    {
+        if (result.ValueKind != JsonValueKind.Array)
+            return [];
+
+        List<TestLens> lenses = [];
+        foreach (var lens in result.EnumerateArray())
+        {
+            if (lens.ValueKind != JsonValueKind.Object
+                || !lens.TryGetProperty("command", out var command)
+                || command.ValueKind != JsonValueKind.Object
+                || String(command, "command") != RoslynMethods.RunTestsCommand
+                || IsDebug(command)
+                || !lens.TryGetProperty("range", out var rangeElement)
+                || rangeElement.ValueKind != JsonValueKind.Object
+                || rangeElement.Deserialize(LspJsonContext.Default.LspRange)?.ToTextRange() is not { } range)
+                continue;
+
+            lenses.Add(new TestLens(range));
+        }
+
+        return lenses;
+
+        static bool IsDebug(JsonElement command) =>
+            command.TryGetProperty("arguments", out var arguments)
+            && arguments.ValueKind == JsonValueKind.Array
+            && arguments.EnumerateArray().Any(argument => argument.ValueKind == JsonValueKind.Object
+                && argument.TryGetProperty("attachDebugger", out var debug)
+                && debug.ValueKind == JsonValueKind.True);
+    }
+
     public static HoverInfo? ToHover(JsonElement result)
     {
         if (result.ValueKind != JsonValueKind.Object || !result.TryGetProperty("contents", out var contents))

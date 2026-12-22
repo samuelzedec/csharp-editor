@@ -23,7 +23,7 @@ public static class LanguageCodes
 }
 
 /// <summary>
-/// Completion, resolve, hover, navegação (definição, referências, implementações, símbolos), formatação,
+/// Completion, resolve, hover, lentes de teste, navegação (definição, referências, implementações, símbolos), formatação,
 /// ações rápidas e rename. Antes de cada request espera a fila do
 /// <see cref="DocumentSyncFeature"/> esvaziar, para o servidor responder sobre o texto atual. Cancelar o
 /// token manda <c>$/cancelRequest</c> (request obsoleto).
@@ -87,6 +87,16 @@ public sealed class LanguageFeatures(DocumentSyncFeature documents) : ILanguageS
     {
         var response = await RequestAsync(LspMethods.Hover, Position(uri, position), LspJsonContext.Default.TextDocumentPositionParams, cancellationToken);
         return response.IsFailure ? response.Error : Result<HoverInfo?>.Success(LspLanguageMapper.ToHover(response.Value));
+    }
+
+    /// <summary>
+    /// Testes e classes de teste que o Roslyn reconhece no documento (lentes <c>dotnet.test.run</c> do
+    /// <c>textDocument/codeLens</c>, sem as de depurar). As outras lentes (referências) não são resolvidas.
+    /// </summary>
+    public async Task<Result<IReadOnlyList<TestLens>>> TestLensesAsync(DocumentUri uri, CancellationToken cancellationToken)
+    {
+        var response = await RequestAsync(LspMethods.CodeLens, new CodeLensParams { TextDocument = new TextDocumentIdentifier { Uri = uri.Value } }, LspJsonContext.Default.CodeLensParams, cancellationToken);
+        return response.IsFailure ? response.Error : Result<IReadOnlyList<TestLens>>.Success(LspLanguageMapper.ToTestLenses(response.Value));
     }
 
     public async Task<Result<IReadOnlyList<DefinitionLocation>>> DefinitionAsync(DocumentUri uri, TextPosition position, CancellationToken cancellationToken)

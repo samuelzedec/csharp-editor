@@ -6,6 +6,11 @@ public sealed class TextDocumentPositionParams
     public required LspPosition Position { get; init; }
 }
 
+public sealed class CodeLensParams
+{
+    public required TextDocumentIdentifier TextDocument { get; init; }
+}
+
 public sealed class ReferenceContext
 {
     public bool IncludeDeclaration { get; init; }

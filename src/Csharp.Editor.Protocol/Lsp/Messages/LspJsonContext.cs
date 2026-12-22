@@ -40,6 +40,7 @@ namespace Csharp.Editor.Protocol.Lsp.Messages;
 [JsonSerializable(typeof(WorkspaceDiagnosticReport))]
 [JsonSerializable(typeof(PublishDiagnosticsParams))]
 [JsonSerializable(typeof(TextDocumentPositionParams))]
+[JsonSerializable(typeof(CodeLensParams))]
 [JsonSerializable(typeof(CompletionParams))]
 [JsonSerializable(typeof(ReferenceParams))]
 [JsonSerializable(typeof(WorkspaceSymbolParams))]

@@ -22,6 +22,7 @@ public static class LspMethods
     public const string Completion = "textDocument/completion";
     public const string CompletionResolve = "completionItem/resolve";
     public const string Hover = "textDocument/hover";
+    public const string CodeLens = "textDocument/codeLens";
     public const string Definition = "textDocument/definition";
     public const string References = "textDocument/references";
     public const string Implementation = "textDocument/implementation";
@@ -47,4 +48,7 @@ public static class RoslynMethods
     public const string Restore = "workspace/_roslyn_restore";
     public const string RestorableProjects = "workspace/_roslyn_restorableProjects";
     public const string ShowToast = "window/_roslyn_showToast";
+
+    /// <summary>Comando das lentes de "executar/depurar teste" do code lens do Roslyn.</summary>
+    public const string RunTestsCommand = "dotnet.test.run";
 }
