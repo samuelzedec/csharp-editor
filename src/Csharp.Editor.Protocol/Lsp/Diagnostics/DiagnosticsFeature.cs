@@ -217,9 +217,13 @@ public sealed partial class DiagnosticsFeature : ICapabilityRegistrationHandler,
         connection.AddRequestHandler(LspMethods.DiagnosticRefresh, (_, _) =>
         {
             // O refresh vale para tudo: o long-poll do workspace em andamento pode nunca responder
-            // (a mudança já aconteceu antes de ele abrir), então é cancelado e refeito na hora.
+            // (a mudança já aconteceu antes de ele abrir), então é cancelado e refeito na hora. Se o laço
+            // estiver no intervalo entre rodadas, a próxima começa já.
             lock (_gate)
+            {
                 _workspacePull?.Cancel();
+                _workspaceWake.TrySetResult();
+            }
 
             RefreshOpenDocuments();
             return ValueTask.FromResult(RequestHandlerResult.Null);
