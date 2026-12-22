@@ -50,6 +50,7 @@ public sealed partial class TestProjectLocator
 
     private async Task<TestProject?> EvaluateAsync(string projectPath, CancellationToken cancellationToken)
     {
+        projectPath = RealPath.Of(projectPath);
         var properties = await QueryAsync(projectPath, targetFramework: null, cancellationToken).ConfigureAwait(false);
         if (properties is null)
             return null;
@@ -72,7 +73,7 @@ public sealed partial class TestProjectLocator
         }
 
         var name = Value(properties, "MSBuildProjectName") is { Length: > 0 } projectName ? projectName : Path.GetFileNameWithoutExtension(projectPath);
-        return new TestProject(Path.GetFullPath(projectPath), name, targetPath, chosen);
+        return new TestProject(projectPath, name, targetPath, chosen);
     }
 
     private async Task<Dictionary<string, string>?> QueryAsync(string projectPath, string? targetFramework, CancellationToken cancellationToken)

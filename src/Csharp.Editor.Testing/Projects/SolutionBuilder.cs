@@ -36,7 +36,7 @@ public sealed partial class SolutionBuilder
     {
         // O mesmo projeto pode sair duas vezes (caminhos diferentes por link simbólico): conta pelo nome.
         HashSet<string> completed = new(StringComparer.Ordinal);
-        var fullPath = Path.GetFullPath(path);
+        var fullPath = RealPath.Of(path);
         var result = await _cli.RunAsync(
             ["build", fullPath, "-nologo", "-v:minimal"],
             Path.GetDirectoryName(fullPath)!,
