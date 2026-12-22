@@ -78,4 +78,22 @@ public sealed class LspLanguageMapperTests
         links.ShouldHaveSingleItem().IsMetadata.ShouldBeTrue();
         none.ShouldBeEmpty();
     }
+
+    [Fact(DisplayName = "Deve ler símbolos com tipo e container, e ignorar item sem posição")]
+    [Trait("Category", "Success")]
+    public void ToSymbols_MixedItems_ShouldMapLocatedOnes()
+    {
+        // Arrange
+        var file = DocumentUri.FromFilePath(Path.Combine(Path.GetTempPath(), "Order.cs"));
+        const string Located = """{"name":"Order","kind":5,"containerName":"Sample","location":{"uri":"URI","range":{"start":{"line":2,"character":0},"end":{"line":2,"character":5}}}}""";
+
+        // Act
+        var symbols = LspLanguageMapper.ToSymbols(Json($$"""[{{Located.Replace("URI", file.Value, StringComparison.Ordinal)}},{"name":"Solto","kind":6}]"""));
+
+        // Assert
+        var symbol = symbols.ShouldHaveSingleItem();
+        (symbol.Name, symbol.Kind, symbol.Container).ShouldBe(("Order", "class", "Sample"));
+        symbol.Location.Uri.ShouldBe(file);
+        LspLanguageMapper.ToSymbols(Json("null")).ShouldBeEmpty();
+    }
 }

@@ -1,0 +1,241 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:claude="using:Csharp.Editor.App.Features.Claude"
+             xmlns:commands="using:Csharp.Editor.App.Features.Commands"
+             xmlns:markdown="using:Csharp.Editor.App.Infrastructure.Markdown"
+             xmlns:sys="using:System"
+             x:Class="Csharp.Editor.App.Features.Claude.ClaudePanelView"
+             x:DataType="claude:ClaudePanelViewModel"
+             x:CompileBindings="True">
+  <UserControl.DataTemplates>
+    <DataTemplate DataType="claude:UserMessageItem">
+      <Border Classes="UserMessage">
+        <StackPanel Spacing="6">
+          <SelectableTextBlock Classes="MarkdownText" Text="{Binding Text}" />
+          <ItemsControl ItemsSource="{Binding Context}" IsVisible="{Binding Context.Count}">
+            <ItemsControl.ItemsPanel>
+              <ItemsPanelTemplate><StackPanel Orientation="Horizontal" /></ItemsPanelTemplate>
+            </ItemsControl.ItemsPanel>
+            <ItemsControl.ItemTemplate>
+              <DataTemplate x:DataType="sys:String">
+                <Border Classes="ContextChip"><TextBlock Text="{Binding}" /></Border>
+              </DataTemplate>
+            </ItemsControl.ItemTemplate>
+          </ItemsControl>
+          <TextBlock Classes="ClaudeFootnote" Text="Na fila: vai quando esta resposta terminar" IsVisible="{Binding IsQueued}" />
+        </StackPanel>
+      </Border>
+    </DataTemplate>
+
+    <DataTemplate DataType="claude:AssistantMessageItem">
+      <markdown:MarkdownView Margin="0,6"
+                             Text="{Binding Text}"
+                             LinkCommand="{Binding $parent[UserControl].((claude:ClaudePanelViewModel)DataContext).OpenLinkCommand}" />
+    </DataTemplate>
+
+    <DataTemplate DataType="claude:ToolItem">
+      <StackPanel>
+        <Button Classes="ToolRow" Command="{Binding ToggleCommand}">
+          <DockPanel>
+            <Ellipse DockPanel.Dock="Left" Classes="ToolDot" Classes.Running="{Binding IsRunning}" Classes.Succeeded="{Binding IsSucceeded}" Classes.Failed="{Binding IsFailed}" />
+            <TextBlock DockPanel.Dock="Left" Text="{Binding Verb}" Margin="0,0,6,0" />
+            <TextBlock Classes="ToolTarget" Text="{Binding Target}" ToolTip.Tip="{Binding Target}" />
+          </DockPanel>
+        </Button>
+        <Border Classes="ToolOutput" IsVisible="{Binding IsExpanded}">
+          <ScrollViewer>
+            <SelectableTextBlock Classes="CodeText" Text="{Binding Output}" />
+          </ScrollViewer>
+        </Border>
+      </StackPanel>
+    </DataTemplate>
+
+    <DataTemplate DataType="claude:NoticeItem">
+      <TextBlock Classes="ClaudeFootnote" Classes.High="{Binding IsError}" Margin="0,6" TextWrapping="Wrap" Text="{Binding Text}" />
+    </DataTemplate>
+
+    <DataTemplate DataType="claude:ActionApprovalItem">
+      <Border Classes="DecisionCard" Classes.Resolved="{Binding !IsPending}">
+        <StackPanel Spacing="10">
+          <DockPanel>
+            <TextBlock DockPanel.Dock="Right" Classes="Muted" Text="{Binding Outcome}" />
+            <TextBlock Classes="CardTitle" Text="{Binding Title}" />
+          </DockPanel>
+          <TextBlock Classes="Muted" TextWrapping="Wrap" Text="{Binding Description}" IsVisible="{Binding Description, Converter={x:Static ObjectConverters.IsNotNull}}" />
+          <Border Classes="CardCode">
+            <ScrollViewer><SelectableTextBlock Classes="CodeText" Text="{Binding Content}" /></ScrollViewer>
+          </Border>
+          <WrapPanel IsVisible="{Binding IsPending}" ItemSpacing="6" LineSpacing="6">
+            <Button Classes="Agent Accent" Content="Permitir" Command="{Binding AllowCommand}" />
+            <Button Classes="Agent" Content="Permitir sempre nesta conversa" Command="{Binding AllowForSessionCommand}" />
+            <Button Classes="Agent" Content="Negar" Command="{Binding DenyCommand}" />
+          </WrapPanel>
+        </StackPanel>
+      </Border>
+    </DataTemplate>
+
+    <DataTemplate DataType="claude:PlanApprovalItem">
+      <Border Classes="DecisionCard" Classes.Resolved="{Binding !IsPending}">
+        <StackPanel Spacing="12">
+          <DockPanel>
+            <TextBlock DockPanel.Dock="Right" Classes="Muted" Text="{Binding Outcome}" />
+            <TextBlock Classes="CardTitle" Text="Plano do Claude" />
+          </DockPanel>
+          <markdown:MarkdownView Text="{Binding Plan}" />
+          <StackPanel Spacing="8" IsVisible="{Binding IsPending}">
+            <TextBox Classes="AgentField" Text="{Binding Comment}" PlaceholderText="O que mudar no plano (opcional)" />
+            <StackPanel Orientation="Horizontal" Spacing="6">
+              <Button Classes="Agent Accent" Content="Aprovar plano" Command="{Binding ApproveCommand}" />
+              <Button Classes="Agent" Content="Pedir mudanças" Command="{Binding DenyCommand}" />
+            </StackPanel>
+          </StackPanel>
+        </StackPanel>
+      </Border>
+    </DataTemplate>
+
+    <DataTemplate DataType="claude:QuestionsItem">
+      <Border Classes="DecisionCard" Classes.Resolved="{Binding !IsPending}">
+        <StackPanel Spacing="12">
+          <TextBlock Classes="Muted" TextWrapping="Wrap" Text="{Binding Outcome}" IsVisible="{Binding !IsPending}" />
+          <ItemsControl ItemsSource="{Binding Questions}">
+            <ItemsControl.ItemsPanel>
+              <ItemsPanelTemplate><StackPanel Spacing="16" /></ItemsPanelTemplate>
+            </ItemsControl.ItemsPanel>
+            <ItemsControl.ItemTemplate>
+              <DataTemplate x:DataType="claude:QuestionViewModel">
+                <StackPanel Spacing="8">
+                  <TextBlock Classes="CardTitle" Text="{Binding Text}" />
+                  <TextBlock Classes="ClaudeFootnote" Text="Escolha uma ou mais" IsVisible="{Binding AllowsMultiple}" />
+                  <ItemsControl ItemsSource="{Binding Options}" IsVisible="{Binding $parent[ItemsControl].((claude:QuestionsItem)DataContext).IsPending}">
+                    <ItemsControl.ItemsPanel>
+                      <ItemsPanelTemplate><StackPanel Spacing="6" /></ItemsPanelTemplate>
+                    </ItemsControl.ItemsPanel>
+                    <ItemsControl.ItemTemplate>
+                      <DataTemplate x:DataType="claude:QuestionOptionViewModel">
+                        <Button Classes="QuestionOption" Classes.Selected="{Binding IsSelected}" Command="{Binding Select}">
+                          <StackPanel Spacing="2">
+                            <TextBlock Text="{Binding Label}" FontWeight="Medium" TextWrapping="Wrap" />
+                            <TextBlock Classes="Muted" Text="{Binding Description}" TextWrapping="Wrap" IsVisible="{Binding Description, Converter={x:Static ObjectConverters.IsNotNull}}" />
+                          </StackPanel>
+                        </Button>
+                      </DataTemplate>
+                    </ItemsControl.ItemTemplate>
+                  </ItemsControl>
+                  <TextBox Classes="AgentField" Text="{Binding Other}" PlaceholderText="Ou escreva outra resposta" IsVisible="{Binding $parent[ItemsControl].((claude:QuestionsItem)DataContext).IsPending}" />
+                </StackPanel>
+              </DataTemplate>
+            </ItemsControl.ItemTemplate>
+          </ItemsControl>
+          <StackPanel Orientation="Horizontal" Spacing="6" IsVisible="{Binding IsPending}">
+            <Button Classes="Agent Accent" Content="Responder" Command="{Binding SubmitCommand}" />
+            <Button Classes="Agent" Content="Não responder" Command="{Binding DenyCommand}" />
+          </StackPanel>
+        </StackPanel>
+      </Border>
+    </DataTemplate>
+  </UserControl.DataTemplates>
+
+  <Grid RowDefinitions="Auto,*,Auto">
+    <Border Grid.Row="0" Classes="ClaudeHeader">
+      <DockPanel>
+        <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" Spacing="2" IsVisible="{Binding IsReady}">
+          <Button Classes="Agent Ghost" Content="Histórico" IsVisible="{Binding HasHistory}">
+            <Button.Flyout>
+              <Flyout Placement="BottomEdgeAlignedRight">
+                <ItemsControl ItemsSource="{Binding History}" MaxWidth="340">
+                  <ItemsControl.ItemTemplate>
+                    <DataTemplate x:DataType="claude:SavedConversation">
+                      <Button Classes="Agent Ghost"
+                              HorizontalAlignment="Stretch"
+                              HorizontalContentAlignment="Left"
+                              Command="{Binding $parent[UserControl].((claude:ClaudePanelViewModel)DataContext).ResumeCommand}"
+                              CommandParameter="{Binding}">
+                        <StackPanel>
+                          <TextBlock Text="{Binding Title}" TextTrimming="CharacterEllipsis" Foreground="{DynamicResource Editor.Foreground}" />
+                          <TextBlock Classes="ClaudeFootnote" Text="{Binding UpdatedAt, StringFormat='{}{0:dd/MM HH:mm}'}" />
+                        </StackPanel>
+                      </Button>
+                    </DataTemplate>
+                  </ItemsControl.ItemTemplate>
+                </ItemsControl>
+              </Flyout>
+            </Button.Flyout>
+          </Button>
+          <Button Classes="Agent Ghost" Content="Nova conversa" Command="{Binding NewSessionCommand}" />
+        </StackPanel>
+        <StackPanel Orientation="Horizontal" Spacing="8" VerticalAlignment="Center">
+          <TextBlock Text="Claude" FontWeight="SemiBold" VerticalAlignment="Center" />
+          <TextBlock Classes="ClaudeFootnote" Text="{Binding Model}" VerticalAlignment="Center" />
+        </StackPanel>
+      </DockPanel>
+    </Border>
+
+    <Border Grid.Row="1" Classes="ClaudeWorking" ZIndex="1" IsVisible="{Binding IsRunning}" />
+
+    <ScrollViewer Grid.Row="1" Name="Conversation" HorizontalScrollBarVisibility="Disabled" IsVisible="{Binding IsReady}">
+      <Panel Margin="16,6,16,12">
+        <ItemsControl ItemsSource="{Binding Items}" />
+        <StackPanel Spacing="8" Margin="0,24,0,0" IsVisible="{Binding IsConversationEmpty}">
+          <TextBlock Classes="ClaudeHeading" Text="{Binding Heading}" Margin="0,0,0,8" />
+          <Button Classes="ClaudeSuggestion" Content="Explique a arquitetura desta solução" Command="{Binding SuggestCommand}" CommandParameter="Explique a arquitetura desta solução: projetos, dependências e por onde começar a ler." />
+          <Button Classes="ClaudeSuggestion" Content="Revise o arquivo aberto" Command="{Binding SuggestCommand}" CommandParameter="Revise o arquivo aberto no editor: bugs, casos não tratados e o que dá para simplificar." />
+          <Button Classes="ClaudeSuggestion" Content="Escreva testes para a seleção" Command="{Binding SuggestCommand}" CommandParameter="Escreva testes para o trecho selecionado, no estilo dos testes que já existem." />
+        </StackPanel>
+      </Panel>
+    </ScrollViewer>
+
+    <StackPanel Grid.Row="1" Margin="20" Spacing="12" VerticalAlignment="Center" IsVisible="{Binding NeedsTrust}">
+      <TextBlock Classes="ClaudeHeading" Text="Confiar nesta pasta?" />
+      <TextBlock Classes="Muted" TextWrapping="Wrap" Text="{Binding Folder}" />
+      <TextBlock TextWrapping="Wrap" LineHeight="20" Text="O Claude Code lê os arquivos daqui e executa os hooks e servidores MCP definidos no projeto. Só continue se você conhece a origem do código." />
+      <Button Classes="Agent Accent" Content="Confiar e começar" HorizontalAlignment="Left" Margin="0,4,0,0" Command="{Binding TrustCommand}" />
+    </StackPanel>
+
+    <StackPanel Grid.Row="2" IsVisible="{Binding IsReady}">
+      <Border Classes="ConflictBar" Margin="12,0,12,6" IsVisible="{Binding HasProblem}">
+        <StackPanel Spacing="8">
+          <SelectableTextBlock TextWrapping="Wrap" Text="{Binding Problem}" />
+          <Button Classes="Agent"
+                  HorizontalAlignment="Left"
+                  Content="Abrir no terminal"
+                  Command="{Binding OpenInTerminalCommand}"
+                  IsVisible="{Binding NeedsLogin}" />
+        </StackPanel>
+      </Border>
+      <TextBlock Classes="ClaudeFootnote" Margin="18,0,0,2" Text="{Binding Activity}" IsVisible="{Binding IsRunning}" />
+      <Border Classes="Composer">
+        <StackPanel>
+          <StackPanel Orientation="Horizontal" Margin="6,4,6,0" IsVisible="{Binding HasContext}">
+            <Border Classes="ContextChip" IsVisible="{Binding FileContext, Converter={x:Static ObjectConverters.IsNotNull}}">
+              <StackPanel Orientation="Horizontal">
+                <TextBlock Text="{Binding FileContext}" />
+                <Button Classes="ChipRemove" Content="×" ToolTip.Tip="Não enviar o arquivo aberto" Command="{Binding RemoveFileContextCommand}" />
+              </StackPanel>
+            </Border>
+            <Border Classes="ContextChip Selection" IsVisible="{Binding SelectionContext, Converter={x:Static ObjectConverters.IsNotNull}}">
+              <StackPanel Orientation="Horizontal">
+                <TextBlock Text="{Binding SelectionContext}" />
+                <Button Classes="ChipRemove" Content="×" ToolTip.Tip="Não enviar a seleção" Command="{Binding RemoveSelectionContextCommand}" />
+              </StackPanel>
+            </Border>
+          </StackPanel>
+          <TextBox Name="ComposerInput"
+                   Classes="ComposerInput"
+                   commands:CommandScope.Context="claudeInput"
+                   PlaceholderText="Pergunte ou peça uma mudança"
+                   Text="{Binding Input}" />
+          <DockPanel Margin="6,2,2,2">
+            <Button DockPanel.Dock="Right" Classes="Agent Accent ComposerSend" ToolTip.Tip="Enviar (Enter)" Command="{Binding SendCommand}" IsVisible="{Binding !IsRunning}">
+              <Path Data="M7,12 L7,2 M2.5,6.5 L7,2 L11.5,6.5" Stroke="{DynamicResource Editor.Background.TitleBar}" StrokeThickness="1.8" StrokeLineCap="Round" StrokeJoin="Round" />
+            </Button>
+            <Button DockPanel.Dock="Right" Classes="Agent ComposerSend" ToolTip.Tip="Parar (Esc)" Command="{Binding StopCommand}" IsVisible="{Binding IsRunning}">
+              <Border Width="10" Height="10" CornerRadius="2" Background="{DynamicResource Editor.Foreground}" />
+            </Button>
+            <CheckBox Classes="ComposerOption" Content="Aprovar edições automaticamente" IsChecked="{Binding AutoApproveEdits}" />
+          </DockPanel>
+        </StackPanel>
+      </Border>
+      <TextBlock Classes="ClaudeFootnote" Classes.High="{Binding IsUsageHigh}" Margin="18,0,0,8" Text="{Binding UsageText}" IsVisible="{Binding UsageText, Converter={x:Static ObjectConverters.IsNotNull}}" />
+    </StackPanel>
+  </Grid>
+</UserControl>

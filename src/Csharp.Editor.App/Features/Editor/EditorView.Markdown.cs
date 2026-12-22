@@ -51,7 +51,6 @@ internal sealed partial class EditorView
             ShowRendered(preview);
         }
 
-        ApplyMarkdownMode();
     }
 
     private void OnPreviewPropertyChanged(object? sender, PropertyChangedEventArgs e)
@@ -65,9 +64,10 @@ internal sealed partial class EditorView
             ShowRendered(preview);
     }
 
+    /// <summary>Com uma edição do Claude em revisão, o diff ocupa a aba qualquer que seja o modo escolhido.</summary>
     private void ApplyMarkdownMode()
     {
-        var mode = _shownPreview?.Mode ?? MarkdownMode.Editor;
+        var mode = _shownDocument?.Review is null ? _shownPreview?.Mode ?? MarkdownMode.Editor : MarkdownMode.Editor;
         var columns = EditorHost.ColumnDefinitions;
         columns[0].Width = mode == MarkdownMode.Preview ? new GridLength(0) : new GridLength(1, GridUnitType.Star);
         columns[1].Width = mode == MarkdownMode.Split ? new GridLength(1) : new GridLength(0);

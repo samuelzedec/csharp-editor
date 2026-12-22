@@ -6,6 +6,23 @@ public sealed class TextDocumentPositionParams
     public required LspPosition Position { get; init; }
 }
 
+public sealed class ReferenceContext
+{
+    public bool IncludeDeclaration { get; init; }
+}
+
+public sealed class ReferenceParams
+{
+    public required TextDocumentIdentifier TextDocument { get; init; }
+    public required LspPosition Position { get; init; }
+    public required ReferenceContext Context { get; init; }
+}
+
+public sealed class WorkspaceSymbolParams
+{
+    public required string Query { get; init; }
+}
+
 public sealed class CompletionContext
 {
     /// <summary>1 = invocado (Ctrl+Space ou digitação), 2 = caractere de gatilho.</summary>

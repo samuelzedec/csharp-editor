@@ -1,5 +1,5 @@
 {
-  "$comment": "Keymap padrão estilo Rider. Mod = Cmd no macOS e Ctrl nos demais. 'when' restringe ao contexto de foco (editorFocus, explorerFocus, welcome, renameFocus, terminalFocus, terminalRenameFocus); sem 'when' vale em qualquer lugar.",
+  "$comment": "Keymap padrão estilo Rider. Mod = Cmd no macOS e Ctrl nos demais. 'when' restringe ao contexto de foco (editorFocus, explorerFocus, welcome, renameFocus, terminalFocus, terminalRenameFocus, claudeInput, reviewComment); sem 'when' vale em qualquer lugar.",
   "bindings": [
     { "key": "Mod+O", "command": "solution.open" },
     { "key": "Mod+Shift+O", "command": "solution.openFolder" },
@@ -37,6 +37,14 @@
     { "key": "Mod+Shift+V", "command": "markdown.togglePreview" },
     { "key": "Mod+1", "command": "view.toggleExplorer" },
     { "key": "Mod+6", "command": "view.toggleProblems" },
-    { "key": "Alt+F12", "command": "view.toggleTerminal" }
+    { "key": "Alt+F12", "command": "view.toggleTerminal" },
+    { "key": "Mod+Shift+L", "command": "claude.toggle" },
+    { "key": "Mod+I", "command": "claude.askSelection" },
+    { "key": "Enter", "command": "claude.send", "when": "claudeInput" },
+    { "key": "Esc", "command": "claude.stop", "when": "claudeInput" },
+    { "key": "Mod+Enter", "command": "claude.acceptEdit" },
+    { "key": "Esc", "command": "claude.rejectEdit", "when": "editorFocus" },
+    { "key": "Enter", "command": "claude.rejectEdit", "when": "reviewComment" },
+    { "key": "Esc", "command": "claude.requestChange", "when": "reviewComment" }
   ]
 }

@@ -1,0 +1,90 @@
+<Styles xmlns="https://github.com/avaloniaui"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+  <Style Selector="StackPanel.Markdown">
+    <Setter Property="Spacing" Value="10" />
+  </Style>
+  <Style Selector="SelectableTextBlock.MarkdownText, SelectableTextBlock.MarkdownHeading">
+    <Setter Property="TextWrapping" Value="Wrap" />
+    <Setter Property="LineHeight" Value="20" />
+    <Setter Property="SelectionBrush" Value="{DynamicResource Editor.Background.Selection}" />
+  </Style>
+  <Style Selector="SelectableTextBlock.MarkdownHeading">
+    <Setter Property="FontWeight" Value="SemiBold" />
+    <Setter Property="Margin" Value="0,4,0,0" />
+    <Setter Property="LineHeight" Value="24" />
+  </Style>
+  <Style Selector="SelectableTextBlock.H1">
+    <Setter Property="FontSize" Value="18" />
+  </Style>
+  <Style Selector="SelectableTextBlock.H2">
+    <Setter Property="FontSize" Value="16" />
+  </Style>
+  <Style Selector="SelectableTextBlock.H3">
+    <Setter Property="FontSize" Value="14" />
+  </Style>
+  <Style Selector="Run.Code">
+    <Setter Property="FontFamily" Value="{StaticResource Font.Code}" />
+    <Setter Property="FontSize" Value="12" />
+    <Setter Property="Background" Value="{DynamicResource Editor.Background.Hover}" />
+  </Style>
+  <Style Selector="Run.Link">
+    <Setter Property="Foreground" Value="{DynamicResource Editor.Accent}" />
+  </Style>
+  <Style Selector="TextBlock.MarkdownMarker">
+    <Setter Property="Foreground" Value="{DynamicResource Editor.Foreground.Muted}" />
+    <Setter Property="LineHeight" Value="20" />
+    <Setter Property="MinWidth" Value="14" />
+    <Setter Property="Margin" Value="2,0,8,0" />
+  </Style>
+  <Style Selector="Grid.MarkdownList">
+    <Setter Property="RowSpacing" Value="4" />
+  </Style>
+  <Style Selector="Border.MarkdownQuote">
+    <Setter Property="BorderBrush" Value="{DynamicResource Editor.Border}" />
+    <Setter Property="BorderThickness" Value="2,0,0,0" />
+    <Setter Property="Padding" Value="12,0,0,0" />
+    <Setter Property="Opacity" Value="0.85" />
+  </Style>
+  <Style Selector="Border.MarkdownRule">
+    <Setter Property="Height" Value="1" />
+    <Setter Property="Background" Value="{DynamicResource Editor.Border}" />
+  </Style>
+  <Style Selector="Border.MarkdownCell">
+    <Setter Property="BorderBrush" Value="{DynamicResource Editor.Border}" />
+    <Setter Property="BorderThickness" Value="0,0,0,1" />
+    <Setter Property="Padding" Value="0,5,16,5" />
+  </Style>
+  <Style Selector="Border.MarkdownCell.Header SelectableTextBlock">
+    <Setter Property="FontWeight" Value="SemiBold" />
+  </Style>
+  <Style Selector="Border.MarkdownCodeBlock">
+    <Setter Property="Background" Value="{DynamicResource Editor.Background.Editor}" />
+    <Setter Property="BorderBrush" Value="{DynamicResource Editor.Border}" />
+    <Setter Property="BorderThickness" Value="1" />
+    <Setter Property="CornerRadius" Value="{StaticResource Radius.Medium}" />
+    <Setter Property="ClipToBounds" Value="True" />
+  </Style>
+  <Style Selector="Panel.MarkdownCodeHeader">
+    <Setter Property="Margin" Value="12,6,6,0" />
+  </Style>
+  <Style Selector="Panel.MarkdownCodeHeader > TextBlock">
+    <Setter Property="FontSize" Value="11" />
+    <Setter Property="Foreground" Value="{DynamicResource Editor.Foreground.Muted}" />
+    <Setter Property="VerticalAlignment" Value="Center" />
+  </Style>
+  <Style Selector="Button.MarkdownCopy">
+    <Setter Property="FontSize" Value="11" />
+    <Setter Property="Padding" Value="8,2" />
+    <Setter Property="MinHeight" Value="0" />
+    <Setter Property="Background" Value="Transparent" />
+    <Setter Property="BorderThickness" Value="0" />
+    <Setter Property="Foreground" Value="{DynamicResource Editor.Foreground.Muted}" />
+  </Style>
+  <Style Selector="SelectableTextBlock.MarkdownCode">
+    <Setter Property="FontFamily" Value="{StaticResource Font.Code}" />
+    <Setter Property="FontSize" Value="12" />
+    <Setter Property="LineHeight" Value="18" />
+    <Setter Property="Margin" Value="12,6,12,12" />
+    <Setter Property="SelectionBrush" Value="{DynamicResource Editor.Background.Selection}" />
+  </Style>
+</Styles>

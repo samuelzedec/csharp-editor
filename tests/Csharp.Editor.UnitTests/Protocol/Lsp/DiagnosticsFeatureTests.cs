@@ -97,6 +97,74 @@ public sealed class DiagnosticsFeatureTests
         diagnostics.Snapshot().ShouldBeEmpty();
     }
 
+    [Fact(DisplayName = "Deve mostrar o resultado parcial na hora e dar a análise por atualizada quando a rodada fica em silêncio")]
+    [Trait("Category", "Success")]
+    public async Task RefreshAsync_PartialReportThenHeldRound_ShouldSettleWithReport()
+    {
+        // Arrange
+        var cancellationToken = TestContext.Current.CancellationToken;
+        await using var server = new InMemoryServer();
+        await using var sync = new DocumentSyncFeature();
+        await using var diagnostics = new DiagnosticsFeature(sync, debounce: TimeSpan.Zero);
+        diagnostics.Configure(server.Client);
+        server.Client.Start();
+        await sync.OnSessionReadyAsync(server.Client, cancellationToken);
+        await diagnostics.OnSessionReadyAsync(server.Client, cancellationToken);
+        diagnostics.OnRegistrations(Registrations("""{"id":"1","method":"textDocument/diagnostic","registerOptions":{"identifier":"WorkspaceDocumentsAndProject","workspaceDiagnostics":true}}"""));
+        var round = await server.ReceiveAsync(cancellationToken);
+        var token = round.GetProperty("params").GetProperty("partialResultToken").GetRawText();
+        using var partial = JsonDocument.Parse($$$"""{"token":{{{token}}},"value":{"items":[{"kind":"full","uri":"{{{Uri.Value}}}","version":null,"resultId":"r1","items":[{"range":{"start":{"line":0,"character":0},"end":{"line":0,"character":1} },"severity":1,"code":"CS0103","message":"nome"}]}]} }""");
+
+        // Act: a resposta da rodada nunca chega, como no servidor real sem novidade
+        var refreshing = diagnostics.RefreshAsync(TimeSpan.Zero, TimeSpan.FromSeconds(4), cancellationToken);
+        diagnostics.OnProgress(partial.Deserialize(LspJsonContext.Default.ProgressParams)!);
+        var shown = diagnostics.Snapshot();
+        var early = refreshing.IsCompleted;
+        var isSettled = await refreshing;
+
+        // Assert
+        shown[Uri].ShouldHaveSingleItem().Code.ShouldBe("CS0103");
+        early.ShouldBeFalse();
+        isSettled.ShouldBeTrue();
+    }
+
+    [Fact(DisplayName = "Não deve dar por terminada a primeira análise antes de chegar algum resultado")]
+    [Trait("Category", "Failed")]
+    public async Task RefreshAsync_FirstRoundStillComputing_ShouldNotSettle()
+    {
+        // Arrange
+        var cancellationToken = TestContext.Current.CancellationToken;
+        await using var server = new InMemoryServer();
+        await using var sync = new DocumentSyncFeature();
+        await using var diagnostics = new DiagnosticsFeature(sync, debounce: TimeSpan.Zero);
+        diagnostics.Configure(server.Client);
+        server.Client.Start();
+        await diagnostics.OnSessionReadyAsync(server.Client, cancellationToken);
+        diagnostics.OnRegistrations(Registrations("""{"id":"1","method":"textDocument/diagnostic","registerOptions":{"identifier":"WorkspaceDocumentsAndProject","workspaceDiagnostics":true}}"""));
+        await server.ReceiveAsync(cancellationToken);
+
+        // Act
+        var isSettled = await diagnostics.RefreshAsync(TimeSpan.Zero, TimeSpan.FromSeconds(1.5), cancellationToken);
+
+        // Assert
+        isSettled.ShouldBeFalse();
+    }
+
+    [Fact(DisplayName = "Deve avisar que o resultado pode estar velho quando o servidor não responde a tempo")]
+    [Trait("Category", "Failed")]
+    public async Task RefreshAsync_SilentServer_ShouldGiveUpAtLimit()
+    {
+        // Arrange
+        await using var sync = new DocumentSyncFeature();
+        await using var diagnostics = new DiagnosticsFeature(sync);
+
+        // Act
+        var isSettled = await diagnostics.RefreshAsync(TimeSpan.Zero, TimeSpan.FromMilliseconds(100), TestContext.Current.CancellationToken);
+
+        // Assert
+        isSettled.ShouldBeFalse();
+    }
+
     [Fact(DisplayName = "Deve ignorar registros de providers de outras linguagens e de Hot Reload")]
     [Trait("Category", "Failed")]
     public async Task OnRegistrations_IgnoredProviders_ShouldNotPull()

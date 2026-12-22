@@ -9,6 +9,7 @@
     <ListBox Name="List"
              Classes="ProblemsList"
              ItemsSource="{Binding Items}"
+             ScrollViewer.HorizontalScrollBarVisibility="Disabled"
              SelectedItem="{Binding SelectedItem}">
       <ListBox.ItemsPanel>
         <ItemsPanelTemplate>
@@ -17,18 +18,24 @@
       </ListBox.ItemsPanel>
       <ListBox.ItemTemplate>
         <DataTemplate x:DataType="problems:ProblemItem">
-          <StackPanel Orientation="Horizontal" Spacing="10">
-            <TextBlock Classes="SeverityGlyph"
-                       Classes.Error="{Binding IsError}"
-                       Classes.Warning="{Binding IsWarning}"
-                       Text="{Binding SeverityGlyph}" />
-            <TextBlock Classes="Muted" Text="{Binding Code}" MinWidth="64" />
-            <TextBlock Text="{Binding Message}" />
-            <TextBlock Classes="Muted">
-              <Run Text="{Binding RelativePath}" />
-              <Run Text="(" /><Run Text="{Binding Line}" /><Run Text=":" /><Run Text="{Binding Column}" /><Run Text=")" />
-            </TextBlock>
-          </StackPanel>
+          <Panel>
+            <StackPanel Orientation="Horizontal" Spacing="10">
+              <TextBlock Classes="SeverityGlyph"
+                         Classes.Error="{Binding IsError}"
+                         Classes.Warning="{Binding IsWarning}"
+                         Text="{Binding SeverityGlyph}" />
+              <TextBlock Classes="Muted" Text="{Binding Code}" MinWidth="64" />
+              <TextBlock Text="{Binding Message}" />
+              <TextBlock Classes="Muted">
+                <Run Text="{Binding RelativePath}" />
+                <Run Text="(" /><Run Text="{Binding Line}" /><Run Text=":" /><Run Text="{Binding Column}" /><Run Text=")" />
+              </TextBlock>
+            </StackPanel>
+            <Button Classes="Agent Ghost FixProblem"
+                    Content="Corrigir com Claude"
+                    Command="{Binding $parent[problems:ProblemsView].((problems:ProblemsViewModel)DataContext).FixProblem}"
+                    CommandParameter="{Binding Diagnostic}" />
+          </Panel>
         </DataTemplate>
       </ListBox.ItemTemplate>
     </ListBox>

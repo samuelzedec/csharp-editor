@@ -43,6 +43,44 @@
                Classes="ExplorerNotice"
                Text="{Binding Notice}"
                IsVisible="{Binding Notice, Converter={x:Static ObjectConverters.IsNotNull}}" />
+    <Border DockPanel.Dock="Top" Classes="ReviewBar" IsVisible="{Binding ActiveTab.Review, Converter={x:Static ObjectConverters.IsNotNull}, FallbackValue=False}">
+      <StackPanel Spacing="8">
+        <DockPanel>
+          <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" Spacing="6">
+            <Button Classes="Agent" Command="{Binding CommentReview}" Content="Pedir ajuste" IsVisible="{Binding ActiveTab.Review.IsPending, FallbackValue=False}" />
+            <Button Classes="Agent" Command="{Binding RejectReview}" Content="Rejeitar" ToolTip.Tip="Rejeitar (Esc)" IsVisible="{Binding ActiveTab.Review.IsPending, FallbackValue=False}" />
+            <Button Classes="Agent Accent" Command="{Binding AcceptReview}" Content="Aceitar" ToolTip.Tip="Aceitar (⌘↵ ou Ctrl+Enter)" IsVisible="{Binding ActiveTab.Review.IsPending, FallbackValue=False}" />
+            <TextBlock Classes="Muted" Text="Gravando…" VerticalAlignment="Center" IsVisible="{Binding ActiveTab.Review.IsApplying, FallbackValue=False}" />
+          </StackPanel>
+          <StackPanel Orientation="Horizontal" Spacing="10" VerticalAlignment="Center">
+            <Ellipse Classes="AgentDot" />
+            <TextBlock Classes="ReviewTitle" Text="{Binding ActiveTab.Review.Title, FallbackValue={x:Null}}" />
+            <TextBlock Classes="DiffCount Added" Text="{Binding ActiveTab.Review.AddedText, FallbackValue={x:Null}}" />
+            <TextBlock Classes="DiffCount Removed" Text="{Binding ActiveTab.Review.RemovedText, FallbackValue={x:Null}}" />
+            <TextBlock Classes="Muted" Text="{Binding ActiveTab.Review.WaitingText, FallbackValue={x:Null}}" />
+          </StackPanel>
+        </DockPanel>
+        <TextBox Name="ReviewComment"
+                 Classes="AgentField"
+                 commands:CommandScope.Context="reviewComment"
+                 PlaceholderText="O que mudar? Enter rejeita e manda o pedido ao Claude"
+                 Text="{Binding ActiveTab.Review.Comment, FallbackValue={x:Null}}"
+                 IsVisible="{Binding ActiveTab.Review.IsCommenting, FallbackValue=False}" />
+      </StackPanel>
+    </Border>
+    <Border DockPanel.Dock="Top" Classes="ConflictBar" IsVisible="{Binding ActiveTab.HasDiskConflict, FallbackValue=False}">
+      <DockPanel>
+        <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" Spacing="6">
+          <Button Classes="Agent" Content="Usar o do disco" Command="{Binding ResolveConflictCommand}">
+            <Button.CommandParameter><x:Boolean>True</x:Boolean></Button.CommandParameter>
+          </Button>
+          <Button Classes="Agent" Content="Manter o meu" Command="{Binding ResolveConflictCommand}">
+            <Button.CommandParameter><x:Boolean>False</x:Boolean></Button.CommandParameter>
+          </Button>
+        </StackPanel>
+        <TextBlock VerticalAlignment="Center" TextWrapping="Wrap" Text="Este arquivo mudou no disco e você tem alterações não salvas." />
+      </DockPanel>
+    </Border>
     <Panel>
       <Grid Name="EditorHost" ColumnDefinitions="*,0,0" IsVisible="{Binding HasTabs}">
         <ae:TextEditor Name="Editor"

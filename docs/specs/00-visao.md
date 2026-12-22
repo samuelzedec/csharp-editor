@@ -41,6 +41,9 @@ próximas são escritas quando chegarmos nelas, com o que aprendemos.
 | 3 — Diferencial | Inspeções de arquitetura, DI, EF Core e mensageria; valores inline no debug; IL ↔ C#; Assembly Explorer | Usuários beta trocariam de IDE por isso? |
 | 4 — Plataforma | API de plugins out-of-process; IA usando o índice semântico como contexto | Produto aberto a extensões de terceiros |
 
+**Trilha paralela — Claude integrado** ([spec](06-claude-integrado.md)): conversa com o Claude Code, diff no
+editor, contexto do Roslyn e o Claude Code numa aba do terminal da 1C. Antecipa parte da Fase 4 para uso dos autores.
+
 ## Fora do produto (por enquanto)
 
 - Razor, XAML, F#, Blazor como linguagens de primeira classe

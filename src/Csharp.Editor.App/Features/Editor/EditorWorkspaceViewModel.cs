@@ -150,6 +150,18 @@ internal sealed partial class EditorWorkspaceViewModel : ObservableObject
     /// <summary>Botão de fechar da aba (comando <c>editor.closeTab</c>), ligado pelo shell.</summary>
     public System.Windows.Input.ICommand? CloseTab { get; set; }
 
+    /// <summary>Decisões da edição em revisão (comandos <c>claude.*</c>), ligadas pelo shell.</summary>
+    public System.Windows.Input.ICommand? AcceptReview { get; set; }
+    public System.Windows.Input.ICommand? RejectReview { get; set; }
+    public System.Windows.Input.ICommand? CommentReview { get; set; }
+
+    /// <summary>"Corrigir com Claude", com o diagnostic como parâmetro.</summary>
+    public System.Windows.Input.ICommand? FixProblem { get; set; }
+
+    /// <summary>Conflito com o disco: fica com o texto de lá, ou com o do editor.</summary>
+    [CommunityToolkit.Mvvm.Input.RelayCommand]
+    private void ResolveConflict(bool useDisk) => ActiveTab?.ResolveDiskConflict(useDisk);
+
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(HasTabs))]
     public partial EditorDocumentViewModel? ActiveTab { get; set; }
@@ -162,7 +174,7 @@ internal sealed partial class EditorWorkspaceViewModel : ObservableObject
     /// <summary>Pedido para a view posicionar o cursor (abrir na linha de um problema, por exemplo).</summary>
     public event Action<EditorNavigation>? NavigationRequested;
 
-    public async Task<EditorDocumentViewModel?> OpenAsync(string filePath, TextPosition? position = null)
+    public async Task<EditorDocumentViewModel?> OpenAsync(string filePath, TextPosition? position = null, bool activate = true)
     {
         var path = Path.GetFullPath(filePath);
         var document = Tabs.FirstOrDefault(tab => string.Equals(tab.FilePath, path, StringComparison.OrdinalIgnoreCase));
@@ -191,11 +203,45 @@ internal sealed partial class EditorWorkspaceViewModel : ObservableObject
         }
 
         Notice = null;
-        ActiveTab = document;
+        if (activate || ActiveTab is null)
+            ActiveTab = document;
+
         if (position is { } target)
             NavigationRequested?.Invoke(new EditorNavigation(document, target));
 
         return document;
+    }
+
+    /// <summary>Aba de um arquivo que ainda não existe, só para mostrar a revisão de quem quer criá-lo.</summary>
+    public EditorDocumentViewModel OpenProvisional(string filePath)
+    {
+        var document = new EditorDocumentViewModel(filePath, string.Empty, new System.Text.UTF8Encoding(encoderShouldEmitUTF8Identifier: false)) { IsProvisional = true };
+        Tabs.Add(document);
+        Notice = null;
+        ActiveTab = document;
+        return document;
+    }
+
+    /// <summary>
+    /// Compara as abas com o disco e traz o que mudou por fora (o agente, um hook, um comando). Alteração
+    /// não salva nunca é sobrescrita: a aba fica com o aviso de conflito.
+    /// </summary>
+    public async Task ReconcileWithDiskAsync(EditorDocumentViewModel? only = null)
+    {
+        foreach (var document in only is null ? Tabs.ToList() : [only])
+        {
+            if (document.IsProvisional)
+                continue;
+
+            var saved = document.SavedText;
+            var content = await EditorFile.ReadAsync(document.FilePath, CancellationToken.None);
+            if (content.IsFailure || document.SavedText != saved || !Tabs.Contains(document))
+                continue;
+
+            document.ApplyDiskText(content.Value.Text);
+            if (!document.IsDirty && document.LanguageId is not null && content.Value.Text != saved)
+                sync.Save(document.Uri);
+        }
     }
 
     /// <summary>Salva todas as abas com alterações; para no primeiro erro (o aviso já fica em <see cref="Notice"/>).</summary>
@@ -231,7 +277,7 @@ internal sealed partial class EditorWorkspaceViewModel : ObservableObject
     public async Task<FormatOutcome> FormatAsync(EditorDocumentViewModel? document = null, TextRange? range = null, CancellationToken cancellationToken = default)
     {
         document ??= ActiveTab;
-        if (document?.LanguageId is null || _language is null)
+        if (document?.LanguageId is null || document.Review is not null || _language is null)
             return FormatOutcome.Unsupported;
 
         var version = document.Version;

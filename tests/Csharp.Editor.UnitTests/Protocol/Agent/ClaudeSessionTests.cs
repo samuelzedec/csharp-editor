@@ -1,0 +1,140 @@
+using System.Text.Json;
+using System.Threading.Channels;
+
+using Csharp.Editor.Core.Agent;
+using Csharp.Editor.Core.Common;
+using Csharp.Editor.Protocol.Agent;
+using Csharp.Editor.Protocol.Tracing;
+using Csharp.Editor.UnitTests.Protocol.Infrastructure;
+
+using Microsoft.Extensions.Logging.Abstractions;
+
+namespace Csharp.Editor.UnitTests.Protocol.Agent;
+
+public sealed class ClaudeSessionTests : IAsyncDisposable
+{
+    private const string Init = """{"type":"system","subtype":"init","session_id":"s1","apiKeySource":"none"}""";
+    private const string Completed = """{"type":"result","subtype":"success","is_error":false,"terminal_reason":"completed"}""";
+
+    private readonly InMemoryLauncher _launcher = new();
+    private readonly ClaudeSession _session;
+    private readonly Channel<AgentEvent> _events = Channel.CreateUnbounded<AgentEvent>();
+
+    public ClaudeSessionTests()
+    {
+        _session = new ClaudeSession(_launcher, NullLogger.Instance, NullProtocolTrace.Instance);
+        _session.EventReceived += received => _events.Writer.TryWrite(received);
+    }
+
+    private static CancellationToken Token => TestContext.Current.CancellationToken;
+
+    private Task<AgentEvent> NextAsync() => _events.Reader.ReadAsync(Token).AsTask().WaitAsync(TimeSpan.FromSeconds(5), Token);
+
+    [Fact(DisplayName = "Deve enviar vários turnos ao mesmo processo")]
+    [Trait("Category", "Success")]
+    public async Task SendAsync_TwoTurns_ShouldReuseProcess()
+    {
+        // Arrange
+        var text = new Faker("pt_BR").Lorem.Sentence() + "\n\"aspas\"";
+        await _session.StartAsync("/repo", null, Token);
+        var claude = _launcher.Started[0].Process;
+
+        // Act
+        await _session.SendAsync(text, Token);
+        var first = await claude.ReceiveAsync(Token);
+        await claude.EmitAsync(Init, Token);
+        await claude.EmitAsync(Completed, Token);
+        await NextAsync();
+        await NextAsync();
+        await _session.SendAsync("de novo", Token);
+        await claude.ReceiveAsync(Token);
+
+        // Assert
+        using var message = JsonDocument.Parse(first);
+        message.RootElement.GetProperty("message").GetProperty("content")[0].GetProperty("text").GetString().ShouldBe(text);
+        _launcher.Started.Count.ShouldBe(1);
+        _session.SessionId.ShouldBe("s1");
+    }
+
+    [Fact(DisplayName = "Deve retomar a mesma conversa depois de interromper")]
+    [Trait("Category", "Success")]
+    public async Task InterruptAsync_ActiveTurn_ShouldResumeSession()
+    {
+        // Arrange
+        await _session.StartAsync("/repo", null, Token);
+        await _session.SendAsync("conte", Token);
+        await _launcher.Started[0].Process.EmitAsync(Init, Token);
+        await NextAsync();
+
+        // Act
+        await _session.InterruptAsync(Token);
+        var finished = await NextAsync();
+        var sent = await _session.SendAsync("continue", Token);
+
+        // Assert
+        finished.ShouldBe(new AgentTurnFinished(AgentTurnOutcome.Interrupted, null));
+        sent.IsSuccess.ShouldBeTrue();
+        _launcher.Started[0].Process.WasInterrupted.ShouldBeTrue();
+        _launcher.Started.Last().Resumed.ShouldBe("s1");
+    }
+
+    [Fact(DisplayName = "Deve avisar quando o processo cair e retomar no próximo envio")]
+    [Trait("Category", "Failed")]
+    public async Task ProcessExit_Unexpected_ShouldNotifyAndResumeOnSend()
+    {
+        // Arrange
+        await _session.StartAsync("/repo", null, Token);
+        await _launcher.Started[0].Process.EmitAsync(Init, Token);
+        await NextAsync();
+
+        // Act
+        _launcher.Started[0].Process.Exit();
+        var exited = await NextAsync();
+        await _session.SendAsync("oi", Token);
+
+        // Assert
+        exited.ShouldBe(new AgentProcessExited(1, "falhou"));
+        _launcher.Started.Select(run => run.Resumed).ShouldBe([null, "s1"]);
+    }
+
+    [Fact(DisplayName = "Deve descartar linhas inválidas sem derrubar a conversa")]
+    [Trait("Category", "Failed")]
+    public async Task ReadLoop_InvalidLine_ShouldContinue()
+    {
+        // Arrange
+        await _session.StartAsync("/repo", null, Token);
+
+        // Act
+        await _launcher.Started[0].Process.EmitAsync("isto não é json", Token);
+        await _launcher.Started[0].Process.EmitAsync(Init, Token);
+
+        // Assert
+        (await NextAsync()).ShouldBeOfType<AgentSessionStarted>();
+    }
+
+    [Fact(DisplayName = "Não deve iniciar o processo sem conta conectada")]
+    [Trait("Category", "Failed")]
+    public async Task StartAsync_LoggedOut_ShouldFail()
+    {
+        // Arrange
+        _launcher.Account = Error.Unavailable("desconectado", ClaudeCodes.NotLoggedIn);
+
+        // Act
+        var started = await _session.StartAsync("/repo", null, Token);
+
+        // Assert
+        started.IsFailure.ShouldBeTrue();
+        started.Error.Code.ShouldBe(ClaudeCodes.NotLoggedIn);
+        _launcher.Started.ShouldBeEmpty();
+    }
+
+    [Theory(DisplayName = "Só a resposta clara de desconectado deve bloquear")]
+    [Trait("Category", "Success")]
+    [InlineData("""{"loggedIn":false}""", true)]
+    [InlineData("""{"loggedIn":true}""", false)]
+    [InlineData("texto", false)]
+    [InlineData("{}", false)]
+    public void IsLoggedOut_ShouldBeTolerant(string status, bool expected) => ClaudeLauncher.IsLoggedOut(status).ShouldBe(expected);
+
+    public ValueTask DisposeAsync() => _session.DisposeAsync();
+}

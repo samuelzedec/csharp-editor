@@ -19,6 +19,8 @@ internal sealed partial class EditorView : UserControl
     private readonly TextMate.Installation _textMate;
     private readonly SelectionWhitespaceRenderer _selectionWhitespace;
     private readonly DiagnosticsRenderer _diagnostics = new();
+    private readonly DiffRenderer _diff = new();
+    private readonly DiffMargin _diffMargin = new();
     private CancellationTokenSource? _completionRequest;
     private CancellationTokenSource? _hoverRequest;
     private AvaloniaEdit.CodeCompletion.CompletionWindow? _completionWindow;
@@ -37,6 +39,7 @@ internal sealed partial class EditorView : UserControl
         _selectionWhitespace = new SelectionWhitespaceRenderer(Editor.TextArea);
         Editor.TextArea.TextView.BackgroundRenderers.Add(_selectionWhitespace);
         Editor.TextArea.TextView.BackgroundRenderers.Add(_diagnostics);
+        Editor.TextArea.TextView.BackgroundRenderers.Add(_diff);
         Editor.TextArea.TextView.PointerHover += OnPointerHover;
         Editor.TextArea.TextView.PointerHoverStopped += (_, _) =>
         {
@@ -47,6 +50,7 @@ internal sealed partial class EditorView : UserControl
         Editor.TextArea.AddHandler(PointerPressedEvent, OnPointerPressed, Avalonia.Interactivity.RoutingStrategies.Tunnel);
         Editor.TextArea.SelectionChanged += (_, _) =>
         {
+            PushSelection();
             if (_selectionWhitespace.IsEnabled)
                 Editor.TextArea.TextView.InvalidateLayer(_selectionWhitespace.Layer);
         };
@@ -62,6 +66,11 @@ internal sealed partial class EditorView : UserControl
         Editor.TextArea.TextView.ScrollOffsetChanged += (_, _) => _quickActionsMenu?.Close();
         InitializeMarkdown();
         DataContextChanged += (_, _) => Attach(DataContext as EditorWorkspaceViewModel);
+        ReviewComment.PropertyChanged += (_, e) =>
+        {
+            if (e.Property == IsVisibleProperty && ReviewComment.IsVisible)
+                Dispatcher.UIThread.Post(() => ReviewComment.Focus(), DispatcherPriority.Input);
+        };
     }
 
     /// <summary>Fundo, texto, seleção, cursor e números de linha vêm das cores do próprio tema.</summary>
@@ -104,20 +113,30 @@ internal sealed partial class EditorView : UserControl
         options.ShowSpaces = options.ShowTabs = settings.Whitespace == WhitespaceMode.Always;
         _selectionWhitespace.IsEnabled = settings.Whitespace == WhitespaceMode.Selection;
         options.HighlightCurrentLine = settings.HighlightCurrentLine;
-        Editor.ShowLineNumbers = settings.ShowLineNumbers;
-        PlaceLightbulb();
-        if (settings.ShowLineNumbers && Editor.TextArea.LeftMargins is [var lineNumbers, ..])
-            lineNumbers.Margin = new Avalonia.Thickness(8, 0, 4, 0);
-
+        ShowLineNumbers();
         Editor.WordWrap = settings.WordWrap;
         Editor.FontFamily = new FontFamily(Infrastructure.CodeFonts.Resolve(settings.FontFamily));
         Editor.FontSize = settings.FontSize;
         Editor.TextArea.TextView.InvalidateLayer(_selectionWhitespace.Layer);
     }
 
+    /// <summary>Na revisão, a margem do diff ocupa o lugar dos números de linha: os do documento não valem.</summary>
+    private void ShowLineNumbers()
+    {
+        var margins = Editor.TextArea.LeftMargins;
+        margins.Remove(_diffMargin);
+        _diffMargin.Lines = _shownDocument?.Review?.Diff.Lines ?? [];
+        Editor.ShowLineNumbers = _shownDocument?.Review is null && _viewModel?.Settings.ShowLineNumbers != false;
+        PlaceLightbulb();
+        if (_shownDocument?.Review is not null)
+            margins.Insert(0, _diffMargin);
+        else if (Editor.ShowLineNumbers && margins is [var lineNumbers, ..])
+            lineNumbers.Margin = new Avalonia.Thickness(8, 0, 4, 0);
+    }
+
     private void ShowDiagnostics()
     {
-        _diagnostics.Diagnostics = _shownDocument?.Diagnostics ?? [];
+        _diagnostics.Diagnostics = _shownDocument is { Review: null } shown ? shown.Diagnostics : [];
         Editor.TextArea.TextView.InvalidateLayer(_diagnostics.Layer);
     }
 
@@ -129,7 +148,7 @@ internal sealed partial class EditorView : UserControl
     {
         try
         {
-            if (Editor.Document is not { } document || _shownDocument is not { } shown || Editor.GetPositionFromPoint(e.GetPosition(Editor)) is not { } position)
+            if (Editor.Document is not { } document || _shownDocument is not { Review: null } shown || Editor.GetPositionFromPoint(e.GetPosition(Editor)) is not { } position)
                 return;
 
             _hoverRequest?.Cancel();
@@ -222,7 +241,7 @@ internal sealed partial class EditorView : UserControl
     /// </summary>
     private async Task ShowCompletionAsync(char? trigger)
     {
-        if (_viewModel is null || _shownDocument is not { LanguageId: not null } document)
+        if (_viewModel is null || _shownDocument is not { LanguageId: not null, Review: null } document)
             return;
 
         _completionRequest?.Cancel();
@@ -384,6 +403,8 @@ internal sealed partial class EditorView : UserControl
             ApplyIndentation(document.Indentation);
         else if (e.PropertyName == nameof(EditorDocumentViewModel.Diagnostics))
             ShowDiagnostics();
+        else if (e.PropertyName == nameof(EditorDocumentViewModel.Review))
+            ShowDocument(_shownDocument);
     }
 
     private void ShowDocument(EditorDocumentViewModel? document)
@@ -400,21 +421,42 @@ internal sealed partial class EditorView : UserControl
                 ApplyIndentation(document.Indentation);
             }
 
-            ShowDiagnostics();
             ShowMarkdown(document);
         }
 
+        ApplyMarkdownMode();
+        ShowDiagnostics();
+        ShowLineNumbers();
+        ShowLightbulb();
+        if (document?.Review is not null)
+        {
+            _rename?.Cancel();
+            _quickActionsMenu?.Close();
+        }
+
+        _diff.Lines = document?.Review?.Diff.Lines ?? [];
+        Editor.IsReadOnly = document?.Review is not null;
+        Editor.Options.HighlightCurrentLine = document?.Review is null && _viewModel?.Settings.HighlightCurrentLine != false;
         if (document is null)
         {
             Editor.Document = new AvaloniaEdit.Document.TextDocument();
             return;
         }
 
-        if (ReferenceEquals(Editor.Document, document.Document))
+        var text = document.Review?.Document ?? document.Document;
+        if (ReferenceEquals(Editor.Document, text))
             return;
 
-        Editor.Document = document.Document;
+        Editor.Document = text;
         _textMate.SetGrammar(CodeTheme.ScopeForFile(document.Title));
+        if (document.Review is { } review)
+        {
+            var firstChange = Math.Max(1, review.Diff.FirstChange + 1);
+            Editor.TextArea.Caret.Position = new AvaloniaEdit.TextViewPosition(firstChange, 1);
+            Dispatcher.UIThread.Post(() => Editor.ScrollTo(firstChange, 1), DispatcherPriority.Background);
+            return;
+        }
+
         var caret = document.Caret;
         Editor.TextArea.Caret.Position = new AvaloniaEdit.TextViewPosition(caret.Line + 1, caret.Character + 1);
         Dispatcher.UIThread.Post(() => Editor.Focus(), DispatcherPriority.Input);
@@ -508,7 +550,7 @@ internal sealed partial class EditorView : UserControl
 
     private void ShowLightbulb()
     {
-        _lightbulb.Line = _quickActions?.LightbulbLine is { } line ? line + 1 : null;
+        _lightbulb.Line = _shownDocument is { Review: null } && _quickActions?.LightbulbLine is { } line ? line + 1 : null;
         _lightbulb.IsFix = _quickActions?.LightbulbIsFix == true;
     }
 
@@ -523,6 +565,16 @@ internal sealed partial class EditorView : UserControl
 
         _quickActionsMenu?.Close();
         var items = BuildItems(menu, menu.Actions, quickActions);
+        if (menu.Problem is not null)
+        {
+            if (items.Count > 0)
+                items.Add(new Separator());
+
+            var fix = new MenuItem { Header = "Corrigir com Claude" };
+            fix.Click += (_, _) => quickActions.FixProblem(menu);
+            items.Add(fix);
+        }
+
         var textView = Editor.TextArea.TextView;
         var caret = Editor.TextArea.Caret.CalculateCaretRectangle().Translate(new Avalonia.Vector(-textView.HorizontalOffset, -textView.VerticalOffset));
         var contextMenu = new ContextMenu
@@ -577,10 +629,29 @@ internal sealed partial class EditorView : UserControl
     private void OnNavigationRequested(EditorNavigation navigation)
     {
         ShowDocument(navigation.Document);
+        if (navigation.Document.Review is not null)
+            return;
+
         var line = Math.Clamp(navigation.Position.Line + 1, 1, Editor.Document.LineCount);
         Editor.TextArea.Caret.Position = new AvaloniaEdit.TextViewPosition(line, navigation.Position.Character + 1);
         Editor.ScrollTo(line, navigation.Position.Character + 1);
         Dispatcher.UIThread.Post(() => Editor.Focus(), DispatcherPriority.Input);
+    }
+
+    private void PushSelection()
+    {
+        if (_viewModel?.ActiveTab is not { } document || !ReferenceEquals(document.Document, Editor.Document))
+            return;
+
+        if (Editor.TextArea.Selection.IsEmpty)
+        {
+            document.Selection = null;
+            return;
+        }
+
+        var start = Editor.Document.GetLocation(Editor.SelectionStart);
+        var end = Editor.Document.GetLocation(Editor.SelectionStart + Editor.SelectionLength);
+        document.Selection = new Csharp.Editor.Core.Text.TextRange(new(start.Line - 1, start.Column - 1), new(end.Line - 1, end.Column - 1));
     }
 
     private void PushCaret()

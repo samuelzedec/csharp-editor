@@ -169,8 +169,15 @@ public sealed class RoslynLanguageServerHost(
 
         connection.AddNotificationHandler(LspMethods.Progress, LspJsonContext.Default.ProgressParams, (parameters, _) =>
         {
-            if (parameters is not null && _session == session && session.Progress.Apply(parameters))
+            if (parameters is null || _session != session)
+                return ValueTask.CompletedTask;
+
+            foreach (var feature in _features.OfType<Lsp.Diagnostics.DiagnosticsFeature>())
+                feature.OnProgress(parameters);
+
+            if (session.Progress.Apply(parameters))
                 ProgressChanged?.Invoke(session.Progress.Snapshot());
+
             return ValueTask.CompletedTask;
         });
 

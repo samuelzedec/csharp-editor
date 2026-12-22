@@ -53,6 +53,16 @@ internal static class CommandIds
     public const string ViewToggleExplorer = "view.toggleExplorer";
     public const string ViewToggleProblems = "view.toggleProblems";
     public const string ViewToggleTerminal = "view.toggleTerminal";
+    public const string ClaudeToggle = "claude.toggle";
+    public const string ClaudeAskSelection = "claude.askSelection";
+    public const string ClaudeFixProblem = "claude.fixProblem";
+    public const string ClaudeSend = "claude.send";
+    public const string ClaudeStop = "claude.stop";
+    public const string ClaudeNewSession = "claude.newSession";
+    public const string ClaudeOpenInTerminal = "claude.openInTerminal";
+    public const string ClaudeAcceptEdit = "claude.acceptEdit";
+    public const string ClaudeRejectEdit = "claude.rejectEdit";
+    public const string ClaudeRequestChange = "claude.requestChange";
 }
 
 /// <summary>Contextos de foco em que um atalho vale (ADR-0009).</summary>
@@ -64,4 +74,6 @@ internal static class CommandContexts
     public const string Welcome = "welcome";
     public const string Terminal = "terminalFocus";
     public const string TerminalRename = "terminalRenameFocus";
+    public const string ClaudeInput = "claudeInput";
+    public const string ReviewComment = "reviewComment";
 }

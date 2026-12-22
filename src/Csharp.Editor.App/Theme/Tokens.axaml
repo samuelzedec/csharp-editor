@@ -15,6 +15,9 @@
   <Color x:Key="Color.Error">#FFE5666A</Color>
   <Color x:Key="Color.Warning">#FFD9B36C</Color>
   <Color x:Key="Color.Info">#FF6EA6F7</Color>
+  <Color x:Key="Color.Success">#FF7BC98F</Color>
+  <Color x:Key="Color.Agent">#FFAF9CFF</Color>
+  <Color x:Key="Color.Background.Raised">#FF222429</Color>
 
   <SolidColorBrush x:Key="Editor.Background.Window" Color="{StaticResource Color.Background.Window}" />
   <SolidColorBrush x:Key="Editor.Background.Panel" Color="{StaticResource Color.Background.Panel}" />
@@ -30,9 +33,21 @@
   <SolidColorBrush x:Key="Editor.Error" Color="{StaticResource Color.Error}" />
   <SolidColorBrush x:Key="Editor.Warning" Color="{StaticResource Color.Warning}" />
 
+  <!-- Painel do Claude e revisão de edições: uma cor só para tudo que é do agente. -->
+  <SolidColorBrush x:Key="Editor.Success" Color="{StaticResource Color.Success}" />
+  <SolidColorBrush x:Key="Editor.Agent" Color="{StaticResource Color.Agent}" />
+  <SolidColorBrush x:Key="Editor.Agent.Subtle" Color="{StaticResource Color.Agent}" Opacity="0.12" />
+  <SolidColorBrush x:Key="Editor.Agent.Line" Color="{StaticResource Color.Agent}" Opacity="0.35" />
+  <SolidColorBrush x:Key="Editor.Background.Raised" Color="{StaticResource Color.Background.Raised}" />
+  <SolidColorBrush x:Key="Diff.Added.Background" Color="{StaticResource Color.Success}" Opacity="0.14" />
+  <SolidColorBrush x:Key="Diff.Removed.Background" Color="{StaticResource Color.Error}" Opacity="0.14" />
+  <SolidColorBrush x:Key="Diff.Added.Foreground" Color="{StaticResource Color.Success}" />
+  <SolidColorBrush x:Key="Diff.Removed.Foreground" Color="{StaticResource Color.Error}" />
+
   <FontFamily x:Key="Font.Ui">fonts:Inter#Inter, $Default</FontFamily>
   <FontFamily x:Key="Font.Code">fonts:JetBrainsMono#JetBrains Mono, Cascadia Code, Menlo, Consolas, DejaVu Sans Mono, monospace</FontFamily>
   <x:Double x:Key="Font.Size.Ui">13</x:Double>
   <x:Double x:Key="Font.Size.Small">12</x:Double>
   <CornerRadius x:Key="Radius.Small">4</CornerRadius>
+  <CornerRadius x:Key="Radius.Medium">8</CornerRadius>
 </ResourceDictionary>

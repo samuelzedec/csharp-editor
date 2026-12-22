@@ -23,7 +23,8 @@ public static class LanguageCodes
 }
 
 /// <summary>
-/// Completion, resolve, hover, definição e formatação. Antes de cada request espera a fila do
+/// Completion, resolve, hover, navegação (definição, referências, implementações, símbolos), formatação,
+/// ações rápidas e rename. Antes de cada request espera a fila do
 /// <see cref="DocumentSyncFeature"/> esvaziar, para o servidor responder sobre o texto atual. Cancelar o
 /// token manda <c>$/cancelRequest</c> (request obsoleto).
 /// </summary>
@@ -92,6 +93,33 @@ public sealed class LanguageFeatures(DocumentSyncFeature documents) : ILanguageS
     {
         var response = await RequestAsync(LspMethods.Definition, Position(uri, position), LspJsonContext.Default.TextDocumentPositionParams, cancellationToken);
         return response.IsFailure ? response.Error : Result<IReadOnlyList<DefinitionLocation>>.Success(LspLanguageMapper.ToDefinitions(response.Value));
+    }
+
+    /// <summary>Usos do símbolo na solução, com a declaração.</summary>
+    public async Task<Result<IReadOnlyList<DefinitionLocation>>> ReferencesAsync(DocumentUri uri, TextPosition position, CancellationToken cancellationToken)
+    {
+        var parameters = new ReferenceParams
+        {
+            TextDocument = new TextDocumentIdentifier { Uri = uri.Value },
+            Position = LspPosition.From(position),
+            Context = new ReferenceContext { IncludeDeclaration = true },
+        };
+        var response = await RequestAsync(LspMethods.References, parameters, LspJsonContext.Default.ReferenceParams, cancellationToken).ConfigureAwait(false);
+        return response.IsFailure ? response.Error : Result<IReadOnlyList<DefinitionLocation>>.Success(LspLanguageMapper.ToDefinitions(response.Value));
+    }
+
+    /// <summary>Implementações de interface ou membro abstrato, e sobrescritas de membro virtual.</summary>
+    public async Task<Result<IReadOnlyList<DefinitionLocation>>> ImplementationsAsync(DocumentUri uri, TextPosition position, CancellationToken cancellationToken)
+    {
+        var response = await RequestAsync(LspMethods.Implementation, Position(uri, position), LspJsonContext.Default.TextDocumentPositionParams, cancellationToken).ConfigureAwait(false);
+        return response.IsFailure ? response.Error : Result<IReadOnlyList<DefinitionLocation>>.Success(LspLanguageMapper.ToDefinitions(response.Value));
+    }
+
+    /// <summary>Tipos e membros da solução cujo nome combina com <paramref name="query"/>.</summary>
+    public async Task<Result<IReadOnlyList<SymbolMatch>>> SymbolsAsync(string query, CancellationToken cancellationToken)
+    {
+        var response = await RequestAsync(LspMethods.WorkspaceSymbol, new WorkspaceSymbolParams { Query = query }, LspJsonContext.Default.WorkspaceSymbolParams, cancellationToken).ConfigureAwait(false);
+        return response.IsFailure ? response.Error : Result<IReadOnlyList<SymbolMatch>>.Success(LspLanguageMapper.ToSymbols(response.Value));
     }
 
     /// <summary>

@@ -21,7 +21,7 @@ public sealed class JsonRpcConnection : IAsyncDisposable
 {
     private const string CancelRequestMethod = "$/cancelRequest";
 
-    private readonly MessageReader _reader;
+    private readonly IMessageReader _reader;
     private readonly MessageWriter _writer;
     private readonly PipeReader _input;
     private readonly IProtocolTrace _trace;
@@ -37,17 +37,17 @@ public sealed class JsonRpcConnection : IAsyncDisposable
     private Task? _notificationLoop;
     private int _disposed;
 
-    public JsonRpcConnection(PipeReader input, PipeWriter output, ILogger logger, IProtocolTrace? trace = null)
+    public JsonRpcConnection(PipeReader input, PipeWriter output, ILogger logger, IProtocolTrace? trace = null, MessageFraming framing = MessageFraming.ContentLength)
     {
         _input = input;
-        _reader = new MessageReader(input);
-        _writer = new MessageWriter(output);
+        _reader = framing == MessageFraming.Lines ? new LineMessageReader(input) : new MessageReader(input);
+        _writer = new MessageWriter(output, framing);
         _logger = logger;
         _trace = trace ?? NullProtocolTrace.Instance;
     }
 
-    public static JsonRpcConnection FromStreams(Stream input, Stream output, ILogger logger, IProtocolTrace? trace = null) =>
-        new(PipeReader.Create(input), PipeWriter.Create(output), logger, trace);
+    public static JsonRpcConnection FromStreams(Stream input, Stream output, ILogger logger, IProtocolTrace? trace = null, MessageFraming framing = MessageFraming.ContentLength) =>
+        new(PipeReader.Create(input), PipeWriter.Create(output), logger, trace, framing);
 
     /// <summary>Completa quando o servidor fecha o fluxo ou a leitura falha.</summary>
     public Task Completion => _readLoop ?? Task.CompletedTask;
@@ -277,8 +277,14 @@ public sealed class JsonRpcConnection : IAsyncDisposable
         if (message.Params is not { } parameters)
             return;
 
-        var cancel = parameters.Deserialize(JsonRpcJsonContext.Default.CancelParams);
-        if (cancel is not null && _incoming.TryGetValue(cancel.Id, out var source))
+        if (parameters.Deserialize(JsonRpcJsonContext.Default.CancelParams) is { } cancel)
+            CancelIncoming(cancel.Id);
+    }
+
+    /// <summary>Cancela um request recebido que ainda está em andamento (o MCP avisa por outro método).</summary>
+    public void CancelIncoming(JsonRpcId id)
+    {
+        if (_incoming.TryGetValue(id, out var source))
             source.Cancel();
     }
 

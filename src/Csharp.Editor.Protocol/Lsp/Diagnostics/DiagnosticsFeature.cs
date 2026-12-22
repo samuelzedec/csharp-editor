@@ -1,3 +1,4 @@
+using System.Diagnostics;
 using System.Text.Json;
 
 using Csharp.Editor.Core.Diagnostics;
@@ -34,7 +35,11 @@ public sealed partial class DiagnosticsFeature : ICapabilityRegistrationHandler,
     private const string PushSource = "$push";
     private const string RestoreSource = "$restore";
     private const string WorkspaceSource = "$workspace";
+    private const string WorkspaceToken = "workspace-diagnostics";
     private static readonly TimeSpan WorkspaceRetryDelay = TimeSpan.FromSeconds(2);
+    private static readonly TimeSpan WorkspaceChangedDelay = TimeSpan.FromMilliseconds(300);
+    private static readonly TimeSpan MinimumSilence = TimeSpan.FromSeconds(1);
+    private static readonly TimeSpan RefreshPollInterval = TimeSpan.FromMilliseconds(50);
 
     private readonly Lock _gate = new();
     private readonly Dictionary<DocumentUri, Dictionary<string, IReadOnlyList<EditorDiagnostic>>> _bySource = [];
@@ -50,6 +55,10 @@ public sealed partial class DiagnosticsFeature : ICapabilityRegistrationHandler,
     private CancellationTokenSource? _workspacePull;
     private Task _workspaceLoop = Task.CompletedTask;
     private bool _workspaceRegistered;
+    private long? _workspacePullStart;
+    private long _lastWorkspaceReport;
+    private TimeSpan _longestWorkspacePull;
+    private TaskCompletionSource _workspaceWake = new(TaskCreationOptions.RunContinuationsAsynchronously);
 
     public DiagnosticsFeature(DocumentSyncFeature documents, ILogger<DiagnosticsFeature>? logger = null, TimeSpan? debounce = null)
     {
@@ -71,6 +80,65 @@ public sealed partial class DiagnosticsFeature : ICapabilityRegistrationHandler,
     {
         lock (_gate)
             return _bySource.ToDictionary(pair => pair.Key, pair => Merge(pair.Value));
+    }
+
+    /// <summary>
+    /// Consulta tudo de novo e espera o resultado: abas abertas e, para os arquivos fechados, uma rodada
+    /// de workspace sem novidade. <paramref name="settle"/> é o tempo para uma gravação em disco chegar ao
+    /// servidor. Devolve <c>false</c> se <paramref name="limit"/> passar antes: o instantâneo pode estar
+    /// desatualizado.
+    /// </summary>
+    /// <remarks>
+    /// O Roslyn calcula no começo da rodada, manda os resultados parciais e segura a resposta até algo mudar.
+    /// O protocolo não avisa quando o cálculo acaba: uma rodada em silêncio por mais tempo que a análise mais
+    /// longa já vista conta como terminada. Antes do primeiro resultado não há referência, e nada conta.
+    /// </remarks>
+    public async Task<bool> RefreshAsync(TimeSpan settle, TimeSpan limit, CancellationToken cancellationToken)
+    {
+        var deadline = Stopwatch.GetTimestamp() + (long)(limit.TotalSeconds * Stopwatch.Frequency);
+        await _documents.FlushAsync().WaitAsync(cancellationToken).ConfigureAwait(false);
+        await Task.Delay(settle, cancellationToken).ConfigureAwait(false);
+        var start = Stopwatch.GetTimestamp();
+        RefreshOpenDocuments();
+        while (Stopwatch.GetTimestamp() < deadline)
+        {
+            lock (_gate)
+            {
+                if (_pendingPulls.Count == 0 && IsWorkspaceSettled(start))
+                    return true;
+
+                _workspaceWake.TrySetResult();
+            }
+
+            await Task.Delay(RefreshPollInterval, cancellationToken).ConfigureAwait(false);
+        }
+
+        return false;
+    }
+
+    /// <summary>Recebe os resultados parciais da rodada de workspace; outros tokens não são daqui.</summary>
+    public void OnProgress(ProgressParams progress)
+    {
+        if (progress.Token.ValueKind != JsonValueKind.String || progress.Token.GetString() != WorkspaceToken || progress.Value.ValueKind != JsonValueKind.Object)
+            return;
+
+        lock (_gate)
+        {
+            _lastWorkspaceReport = Stopwatch.GetTimestamp();
+            if (_workspacePullStart is { } start && Stopwatch.GetElapsedTime(start) is var elapsed && elapsed > _longestWorkspacePull)
+                _longestWorkspacePull = elapsed;
+        }
+
+        ApplyWorkspaceReport(progress.Value.Deserialize(LspJsonContext.Default.WorkspaceDiagnosticReport));
+    }
+
+    private bool IsWorkspaceSettled(long since)
+    {
+        if (_workspacePullStart is not { } start || _longestWorkspacePull == TimeSpan.Zero)
+            return false;
+
+        var silence = _longestWorkspacePull > MinimumSilence ? _longestWorkspacePull : MinimumSilence;
+        return Stopwatch.GetElapsedTime(Math.Max(Math.Max(start, since), _lastWorkspaceReport)) >= silence;
     }
 
     /// <summary>
@@ -187,6 +255,8 @@ public sealed partial class DiagnosticsFeature : ICapabilityRegistrationHandler,
             _pendingPulls.Clear();
             _documentIdentifiers.Clear();
             _workspaceRegistered = false;
+            _workspacePullStart = null;
+            _longestWorkspacePull = TimeSpan.Zero;
             cleared = [.. _bySource.Keys];
             _bySource.Clear();
         }
@@ -344,20 +414,21 @@ public sealed partial class DiagnosticsFeature : ICapabilityRegistrationHandler,
 
             if (!registered)
             {
-                await Task.Delay(WorkspaceRetryDelay, cancellationToken);
+                await WaitForNextWorkspacePullAsync(WorkspaceRetryDelay, cancellationToken);
                 continue;
             }
 
+            var start = Stopwatch.GetTimestamp();
             using var pull = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
             lock (_gate)
-                _workspacePull = pull;
+                (_workspacePull, _workspacePullStart) = (pull, start);
 
             Csharp.Editor.Core.Common.Result<WorkspaceDiagnosticReport?> response;
             try
             {
                 response = await connection.SendRequestAsync(
                     LspMethods.WorkspaceDiagnostic,
-                    new WorkspaceDiagnosticParams { Identifier = WorkspaceIdentifier, PreviousResultIds = previous },
+                    new WorkspaceDiagnosticParams { Identifier = WorkspaceIdentifier, PreviousResultIds = previous, PartialResultToken = WorkspaceToken },
                     LspJsonContext.Default.WorkspaceDiagnosticParams,
                     LspJsonContext.Default.WorkspaceDiagnosticReport,
                     pull.Token);
@@ -371,7 +442,7 @@ public sealed partial class DiagnosticsFeature : ICapabilityRegistrationHandler,
                 lock (_gate)
                 {
                     if (_workspacePull == pull)
-                        _workspacePull = null;
+                        (_workspacePull, _workspacePullStart) = (null, null);
                 }
             }
 
@@ -385,14 +456,35 @@ public sealed partial class DiagnosticsFeature : ICapabilityRegistrationHandler,
                 if (response.Error.Code != JsonRpcCodes.FromErrorCode(JsonRpcErrorCodes.ServerCancelled))
                     LogWorkspacePullFailed(_logger, response.Error.Message);
 
-                await Task.Delay(WorkspaceRetryDelay, cancellationToken);
+                await WaitForNextWorkspacePullAsync(WorkspaceRetryDelay, cancellationToken);
                 continue;
             }
 
-            var changed = ApplyWorkspaceReport(response.Value);
-            if (!changed)
-                await Task.Delay(WorkspaceRetryDelay, cancellationToken);
+            if (ApplyWorkspaceReport(response.Value))
+                continue;
+
+            var isChange = Stopwatch.GetElapsedTime(start) >= MinimumSilence;
+            await WaitForNextWorkspacePullAsync(isChange ? WorkspaceChangedDelay : WorkspaceRetryDelay, cancellationToken);
         }
+    }
+
+    /// <summary>
+    /// Intervalo entre rodadas: curto depois de uma que ficou retida (fechou porque algo mudou), longo
+    /// quando o servidor responde na hora, e nenhum quando alguém precisa do resultado agora.
+    /// </summary>
+    private async Task WaitForNextWorkspacePullAsync(TimeSpan delay, CancellationToken cancellationToken)
+    {
+        Task wake;
+        lock (_gate)
+        {
+            if (_workspaceWake.Task.IsCompleted)
+                _workspaceWake = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+
+            wake = _workspaceWake.Task;
+        }
+
+        await Task.WhenAny(Task.Delay(delay, cancellationToken), wake);
+        cancellationToken.ThrowIfCancellationRequested();
     }
 
     private bool ApplyWorkspaceReport(WorkspaceDiagnosticReport? report)

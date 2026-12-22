@@ -1,0 +1,596 @@
+using System.Text;
+
+using Csharp.Editor.App.Features.Claude;
+using Csharp.Editor.App.Features.Editor;
+using Csharp.Editor.Core.Agent;
+using Csharp.Editor.Core.Common;
+using Csharp.Editor.Core.Text;
+using Csharp.Editor.Protocol.Agent;
+using Csharp.Editor.Protocol.Lsp.Documents;
+using Csharp.Editor.UnitTests.App.Features.Shell;
+using Csharp.Editor.UnitTests.Fakers;
+
+using NSubstitute;
+
+namespace Csharp.Editor.UnitTests.App.Features.Claude;
+
+/// <summary>Painel e revisão de edições com o editor de verdade, arquivos em disco e um agente falso.</summary>
+public sealed class ClaudePanelTests : IAsyncDisposable
+{
+    private const string Original = "class Order\n{\n    void Place() { }\n}\n";
+
+    private readonly string _root = Path.Combine(Path.GetTempPath(), $"claude-panel-{Guid.NewGuid():N}");
+    private readonly SingleThreadDispatcher _ui = new();
+    private readonly DocumentSyncFeature _sync = new();
+    private readonly IAgentSession _session = Substitute.For<IAgentSession>();
+    private readonly ShellHarness.InMemoryClaudeStore _store = new();
+    private readonly EditorWorkspaceViewModel _editor;
+    private readonly ClaudePanelViewModel _panel;
+    private readonly string _file;
+
+    public ClaudePanelTests()
+    {
+        Directory.CreateDirectory(_root);
+        _file = Path.Combine(_root, "Order.cs");
+        File.WriteAllText(_file, Original);
+        _session.StartAsync(Arg.Any<string>(), Arg.Any<string?>(), Arg.Any<CancellationToken>()).Returns(Result.Success());
+        _session.SendAsync(Arg.Any<string>(), Arg.Any<CancellationToken>()).Returns(Result.Success());
+        _editor = new EditorWorkspaceViewModel(_sync);
+        _panel = new ClaudePanelViewModel(_session, _editor, _ui, _store);
+    }
+
+    private CancellationToken Token => TestContext.Current.CancellationToken;
+
+    private async Task OpenAsync(bool isTrusted = true)
+    {
+        _store.Saved = _store.Saved with { IsTrusted = isTrusted };
+        await _panel.OpenSolutionAsync(_root, "Amostra");
+    }
+
+    private Task SendAsync(string text)
+    {
+        _panel.Input = text;
+        return _panel.SendAsync();
+    }
+
+    /// <summary>Entrega o evento como a sessão faz e deixa a UI processá-lo.</summary>
+    private async Task RaiseAsync(params AgentEvent[] events)
+    {
+        foreach (var received in events)
+            _session.EventReceived += Raise.Event<Action<AgentEvent>>(received);
+
+        await Task.Yield();
+    }
+
+    private async Task UntilAsync(Func<bool> condition)
+    {
+        using var limit = CancellationTokenSource.CreateLinkedTokenSource(Token);
+        limit.CancelAfter(TimeSpan.FromSeconds(10));
+        while (!condition())
+            await Task.Delay(5, limit.Token);
+    }
+
+    private AgentEditRequest Edit(string oldText = "Place", string newText = "Submit", string? path = null) =>
+        new("t1", "Edit", path ?? _file, oldText, newText, false);
+
+    [Fact(DisplayName = "Deve iniciar o Claude só no primeiro envio e mandar o arquivo aberto como contexto")]
+    [Trait("Category", "Success")]
+    public async Task SendAsync_TwoMessages_ShouldStartOnceWithContext()
+    {
+        await _ui.RunAsync(async () =>
+        {
+            // Arrange
+            await OpenAsync();
+            await _editor.OpenAsync(_file);
+
+            // Act
+            await SendAsync("primeira");
+            await RaiseAsync(new AgentTurnFinished(AgentTurnOutcome.Completed, null));
+            await SendAsync("segunda");
+
+            // Assert
+            await _session.Received(1).StartAsync(_root, null, Arg.Any<CancellationToken>());
+            await _session.Received(1).SendAsync(Arg.Is<string>(message => message.StartsWith("primeira") && message.Contains("Arquivo aberto no editor: Order.cs")), Arg.Any<CancellationToken>());
+            await _session.Received(1).SendAsync(Arg.Is<string>(message => message.StartsWith("segunda")), Arg.Any<CancellationToken>());
+            _panel.Input.ShouldBeEmpty();
+        });
+    }
+
+    [Fact(DisplayName = "Deve mandar o trecho selecionado, e nada do editor quando a etiqueta é removida")]
+    [Trait("Category", "Success")]
+    public async Task SendAsync_Selection_ShouldFollowContextChips()
+    {
+        await _ui.RunAsync(async () =>
+        {
+            // Arrange
+            await OpenAsync();
+            var tab = (await _editor.OpenAsync(_file))!;
+            tab.Selection = new TextRange(new TextPosition(2, 4), new TextPosition(2, 16));
+
+            // Act
+            var chip = _panel.SelectionContext;
+            await SendAsync("com");
+            await RaiseAsync(new AgentTurnFinished(AgentTurnOutcome.Completed, null));
+            _panel.RemoveSelectionContextCommand.Execute(null);
+            _panel.RemoveFileContextCommand.Execute(null);
+            await SendAsync("sem");
+
+            // Assert
+            chip.ShouldBe("Order.cs:3");
+            await _session.Received(1).SendAsync(Arg.Is<string>(message => message.StartsWith("com") && message.Contains("void Place()")), Arg.Any<CancellationToken>());
+            await _session.Received(1).SendAsync("sem", Arg.Any<CancellationToken>());
+        });
+    }
+
+    [Fact(DisplayName = "Não deve iniciar o Claude antes de a pasta ser confiável, e deve lembrar da confiança")]
+    [Trait("Category", "Failed")]
+    public async Task SendAsync_UntrustedFolder_ShouldNotStart()
+    {
+        await _ui.RunAsync(async () =>
+        {
+            // Arrange
+            await OpenAsync(isTrusted: false);
+
+            // Act
+            await SendAsync("oi");
+            var needed = _panel.NeedsTrust;
+            await _panel.TrustCommand.ExecuteAsync(null);
+
+            // Assert
+            await _session.DidNotReceive().StartAsync(Arg.Any<string>(), Arg.Any<string?>(), Arg.Any<CancellationToken>());
+            needed.ShouldBeTrue();
+            _panel.IsReady.ShouldBeTrue();
+            _store.Saved.IsTrusted.ShouldBeTrue();
+        });
+    }
+
+    [Fact(DisplayName = "Deve devolver o texto à caixa com o motivo quando o Claude não inicia")]
+    [Trait("Category", "Failed")]
+    public async Task SendAsync_StartFails_ShouldReturnText()
+    {
+        await _ui.RunAsync(async () =>
+        {
+            // Arrange
+            await OpenAsync();
+            _session.StartAsync(Arg.Any<string>(), Arg.Any<string?>(), Arg.Any<CancellationToken>()).Returns(Error.Unavailable("Claude Code não encontrado.", "X"));
+
+            // Act
+            await SendAsync("oi");
+
+            // Assert
+            (_panel.Input, _panel.Problem, _panel.IsRunning).ShouldBe(("oi", "Claude Code não encontrado.", false));
+            _panel.Items.ShouldBeEmpty();
+        });
+    }
+
+    [Theory(DisplayName = "Deve oferecer abrir no terminal só quando o Claude Code não está conectado a uma conta")]
+    [Trait("Category", "Failed")]
+    [InlineData(ClaudeCodes.NotLoggedIn, true)]
+    [InlineData(ClaudeCodes.NotFound, false)]
+    public async Task SendAsync_StartFails_ShouldOfferTerminalOnlyForLogin(string code, bool expected)
+    {
+        await _ui.RunAsync(async () =>
+        {
+            // Arrange
+            await OpenAsync();
+            _session.StartAsync(Arg.Any<string>(), Arg.Any<string?>(), Arg.Any<CancellationToken>()).Returns(Error.Unavailable("Falhou.", code));
+
+            // Act
+            await SendAsync("oi");
+            var needsLogin = _panel.NeedsLogin;
+            _session.StartAsync(Arg.Any<string>(), Arg.Any<string?>(), Arg.Any<CancellationToken>()).Returns(Result.Success());
+            await SendAsync("de novo");
+
+            // Assert
+            needsLogin.ShouldBe(expected);
+            _panel.NeedsLogin.ShouldBeFalse();
+        });
+    }
+
+    [Fact(DisplayName = "Deve juntar o texto num só bloco acima da mensagem na fila, e enviá-la quando o turno acaba")]
+    [Trait("Category", "Success")]
+    public async Task SendAsync_WhileRunning_ShouldQueueBelowAnswer()
+    {
+        await _ui.RunAsync(async () =>
+        {
+            // Arrange
+            await OpenAsync();
+            await SendAsync("primeira");
+            await RaiseAsync(new AgentTextDelta("Ol"));
+
+            // Act
+            await SendAsync("segunda");
+            await RaiseAsync(new AgentTextDelta("á"), new AgentTextDelta("!"));
+            var queued = _panel.Items.ToList();
+            var wasQueued = ((UserMessageItem)queued[^1]).IsQueued;
+            await RaiseAsync(new AgentTurnFinished(AgentTurnOutcome.Completed, null));
+
+            // Assert
+            queued.Count.ShouldBe(3);
+            queued[1].ShouldBeOfType<AssistantMessageItem>().Text.ShouldBe("Olá!");
+            wasQueued.ShouldBeTrue();
+            ((UserMessageItem)queued[^1]).IsQueued.ShouldBeFalse();
+            await _session.Received(1).SendAsync("segunda", Arg.Any<CancellationToken>());
+        });
+    }
+
+    [Fact(DisplayName = "Deve devolver à caixa o que estava na fila quando o processo cai")]
+    [Trait("Category", "Failed")]
+    public async Task ProcessExited_WithQueue_ShouldReturnQueuedText()
+    {
+        await _ui.RunAsync(async () =>
+        {
+            // Arrange
+            await OpenAsync();
+            await SendAsync("primeira");
+            await SendAsync("segunda");
+            await SendAsync("terceira");
+
+            // Act
+            await RaiseAsync(new AgentProcessExited(1, "faltou memória"));
+
+            // Assert
+            _panel.Input.ShouldBe("segunda\n\nterceira");
+            _panel.Problem.ShouldBe("O Claude Code parou: faltou memória");
+            _panel.IsRunning.ShouldBeFalse();
+            _panel.Items.OfType<UserMessageItem>().ShouldHaveSingleItem();
+        });
+    }
+
+    [Fact(DisplayName = "Não deve enviar a mensagem se a conversa foi trocada enquanto o Claude iniciava")]
+    [Trait("Category", "Failed")]
+    public async Task NewSessionAsync_WhileStarting_ShouldDropOldMessage()
+    {
+        await _ui.RunAsync(async () =>
+        {
+            // Arrange
+            await OpenAsync();
+            var starting = new TaskCompletionSource<Result>();
+            _session.StartAsync(Arg.Any<string>(), Arg.Any<string?>(), Arg.Any<CancellationToken>()).Returns(starting.Task);
+            var sending = SendAsync("antiga");
+
+            // Act
+            await _panel.NewSessionAsync();
+            starting.SetResult(Result.Success());
+            await sending;
+
+            // Assert
+            await _session.DidNotReceive().SendAsync(Arg.Any<string>(), Arg.Any<CancellationToken>());
+            _panel.Items.ShouldBeEmpty();
+            _panel.IsRunning.ShouldBeFalse();
+        });
+    }
+
+    [Fact(DisplayName = "Deve mostrar o diff sem tocar no buffer e, aceito, trazer o disco num único desfazer")]
+    [Trait("Category", "Success")]
+    public async Task DecideAsync_EditAccepted_ShouldApplyDiskTextWithSingleUndo()
+    {
+        await _ui.RunAsync(async () =>
+        {
+            // Arrange
+            await OpenAsync();
+            await SendAsync("renomeie");
+            var deciding = _panel.DecideAsync(Edit(), Token);
+            await UntilAsync(() => _panel.Reviews.Current is not null);
+            var tab = _editor.ActiveTab!;
+            var (review, buffer) = (tab.Review!, tab.Document.Text);
+
+            // Act
+            _panel.Reviews.Accept();
+            var decision = await deciding;
+            var stillShown = tab.Review == review;
+            await File.WriteAllTextAsync(_file, Original.Replace("Place", "Submit"), Token);
+            await _panel.Reviews.FinishAsync("t1");
+            var (text, isDirty, shown) = (tab.Document.Text, tab.IsDirty, tab.Review);
+            tab.Document.UndoStack.Undo();
+
+            // Assert
+            (review.AddedText, review.RemovedText, buffer).ShouldBe(("+1", "−1", Original));
+            decision.ShouldBe(AgentPermissionDecision.Allowed);
+            stillShown.ShouldBeTrue();
+            (text, isDirty, shown).ShouldBe((Original.Replace("Place", "Submit"), false, null));
+            tab.Document.Text.ShouldBe(Original);
+        });
+    }
+
+    [Fact(DisplayName = "Deve recusar levando o comentário ao Claude e marcar a ação como recusada, não como falha")]
+    [Trait("Category", "Failed")]
+    public async Task DecideAsync_EditRejectedWithComment_ShouldDenyWithComment()
+    {
+        await _ui.RunAsync(async () =>
+        {
+            // Arrange
+            await OpenAsync();
+            await RaiseAsync(new AgentToolStarted(new AgentToolCall("t1", "Edit", null, _file, null)));
+            var deciding = _panel.DecideAsync(Edit(), Token);
+            await UntilAsync(() => _panel.Reviews.Current is not null);
+
+            // Act
+            _panel.Reviews.ToggleComment();
+            _panel.Reviews.Current!.Comment = "use Confirm";
+            _panel.Reviews.Reject();
+            var decision = await deciding;
+            await RaiseAsync(new AgentToolFinished("t1", true, "recusado"));
+
+            // Assert
+            decision.ShouldBeOfType<AgentPermissionDecision.Deny>().Reason.ShouldEndWith("use Confirm");
+            _panel.Items.OfType<ToolItem>().ShouldHaveSingleItem().State.ShouldBe(ToolState.Refused);
+            _editor.ActiveTab!.Review.ShouldBeNull();
+            _editor.ActiveTab.Document.Text.ShouldBe(Original);
+        });
+    }
+
+    [Fact(DisplayName = "Deve recusar a edição quando a aba em revisão é fechada")]
+    [Trait("Category", "Failed")]
+    public async Task DecideAsync_TabClosed_ShouldDeny()
+    {
+        await _ui.RunAsync(async () =>
+        {
+            // Arrange
+            await OpenAsync();
+            var deciding = _panel.DecideAsync(Edit(), Token);
+            await UntilAsync(() => _panel.Reviews.Current is not null);
+
+            // Act
+            _editor.CloseWithoutPrompt(_editor.ActiveTab!);
+
+            // Assert
+            (await deciding).ShouldBeOfType<AgentPermissionDecision.Deny>();
+            _panel.Reviews.Current.ShouldBeNull();
+        });
+    }
+
+    [Fact(DisplayName = "Deve mostrar uma edição por vez, contando as que esperam")]
+    [Trait("Category", "Success")]
+    public async Task DecideAsync_TwoEdits_ShouldReviewOneAtATime()
+    {
+        await _ui.RunAsync(async () =>
+        {
+            // Arrange
+            await OpenAsync();
+            var first = _panel.DecideAsync(Edit(), Token);
+            await UntilAsync(() => _panel.Reviews.Current is not null);
+            var second = _panel.DecideAsync(Edit(newText: "Confirm") with { ToolUseId = "t2" }, Token);
+            await UntilAsync(() => _panel.Reviews.Current!.Waiting == 1);
+
+            // Act
+            _panel.Reviews.Reject();
+            var firstDecision = await first;
+            await UntilAsync(() => _panel.Reviews.Current is not null);
+            var waiting = _panel.Reviews.Current!.WaitingText;
+            _panel.Reviews.Accept();
+
+            // Assert
+            firstDecision.ShouldBeOfType<AgentPermissionDecision.Deny>();
+            waiting.ShouldBeNull();
+            (await second).ShouldBe(AgentPermissionDecision.Allowed);
+        });
+    }
+
+    [Fact(DisplayName = "Deve mostrar o arquivo novo numa aba provisória e voltar à anterior se for recusado")]
+    [Trait("Category", "Failed")]
+    public async Task DecideAsync_NewFileRejected_ShouldRestorePreviousTab()
+    {
+        await _ui.RunAsync(async () =>
+        {
+            // Arrange
+            await OpenAsync();
+            var previous = await _editor.OpenAsync(_file);
+            var deciding = _panel.DecideAsync(new AgentWriteRequest("t1", "Write", Path.Combine(_root, "Novo.cs"), "class Novo;\n"), Token);
+            await UntilAsync(() => _panel.Reviews.Current is not null);
+            var shown = _editor.ActiveTab!;
+
+            // Act
+            _panel.Reviews.Reject();
+            await deciding;
+
+            // Assert
+            (shown.Title, shown.IsProvisional, shown.Review?.IsNewFile).ShouldBe(("Novo.cs", true, null));
+            _editor.Tabs.ShouldBe([previous!]);
+            _editor.ActiveTab.ShouldBe(previous);
+        });
+    }
+
+    [Fact(DisplayName = "Deve trocar a aba provisória pelo arquivo de verdade quando o Claude o cria")]
+    [Trait("Category", "Success")]
+    public async Task DecideAsync_NewFileAccepted_ShouldOpenCreatedFile()
+    {
+        await _ui.RunAsync(async () =>
+        {
+            // Arrange
+            await OpenAsync();
+            var path = Path.Combine(_root, "Novo.cs");
+            var deciding = _panel.DecideAsync(new AgentWriteRequest("t1", "Write", path, "class Novo;\n"), Token);
+            await UntilAsync(() => _panel.Reviews.Current is not null);
+
+            // Act
+            _panel.Reviews.Accept();
+            await deciding;
+            await File.WriteAllTextAsync(path, "class Novo;\n", Token);
+            await _panel.Reviews.FinishAsync("t1");
+
+            // Assert
+            var tab = _editor.Tabs.ShouldHaveSingleItem();
+            (tab.IsProvisional, tab.Document.Text, _editor.ActiveTab == tab).ShouldBe((false, "class Novo;\n", true));
+        });
+    }
+
+    [Fact(DisplayName = "Deve liberar a edição sem diff quando a aprovação automática está ligada")]
+    [Trait("Category", "Success")]
+    public async Task DecideAsync_AutoApprove_ShouldAllowInsideSolution()
+    {
+        await _ui.RunAsync(async () =>
+        {
+            // Arrange
+            await OpenAsync();
+            _panel.AutoApproveEdits = true;
+
+            // Act
+            var decision = await _panel.DecideAsync(Edit(), Token);
+
+            // Assert
+            decision.ShouldBe(AgentPermissionDecision.Allowed);
+            _editor.Tabs.ShouldBeEmpty();
+        });
+    }
+
+    [Theory(DisplayName = "Deve pedir revisão, mesmo com aprovação automática, fora da solução e em pastas de configuração")]
+    [Trait("Category", "Failed")]
+    [InlineData("../fora.txt")]
+    [InlineData(".claude/settings.json")]
+    [InlineData(".git/hooks/pre-commit")]
+    [InlineData(".mcp.json")]
+    public async Task DecideAsync_AutoApproveSensitivePath_ShouldStillReview(string path)
+    {
+        await _ui.RunAsync(async () =>
+        {
+            // Arrange
+            await OpenAsync();
+            _panel.AutoApproveEdits = true;
+
+            // Act
+            var deciding = _panel.DecideAsync(new AgentWriteRequest("t1", "Write", Path.Combine(_root, path), "x"), Token);
+            await UntilAsync(() => _panel.Reviews.Current is not null);
+            _panel.Reviews.Reject();
+
+            // Assert
+            (await deciding).ShouldBeOfType<AgentPermissionDecision.Deny>();
+        });
+    }
+
+    [Fact(DisplayName = "Deve lembrar do comando liberado na conversa, só com o mesmo texto e até a próxima conversa")]
+    [Trait("Category", "Success")]
+    public async Task DecideAsync_CommandAllowedForSession_ShouldNotAskSameCommandAgain()
+    {
+        await _ui.RunAsync(async () =>
+        {
+            // Arrange
+            await OpenAsync();
+            var build = new AgentCommandRequest("t1", "Bash", "dotnet build", null);
+            var first = _panel.DecideAsync(build, Token);
+            await UntilAsync(() => _panel.Items.Count == 1);
+            ((ActionApprovalItem)_panel.Items[0]).AllowForSessionCommand.Execute(null);
+
+            // Act
+            var decisions = (await first, await _panel.DecideAsync(build, Token));
+            var other = _panel.DecideAsync(build with { Command = "dotnet build && rm x" }, Token);
+            await UntilAsync(() => _panel.Items.Count == 2);
+            var askedOther = !other.IsCompleted;
+            await _panel.NewSessionAsync();
+            var again = _panel.DecideAsync(build, Token);
+            await UntilAsync(() => _panel.Items.Count == 1);
+
+            // Assert
+            decisions.ShouldBe((AgentPermissionDecision.Allowed, AgentPermissionDecision.Allowed));
+            askedOther.ShouldBeTrue();
+            again.IsCompleted.ShouldBeFalse();
+        });
+    }
+
+    [Fact(DisplayName = "Deve responder às perguntas do Claude com opções e com texto livre")]
+    [Trait("Category", "Success")]
+    public async Task DecideAsync_Questions_ShouldReturnAnswers()
+    {
+        await _ui.RunAsync(async () =>
+        {
+            // Arrange
+            await OpenAsync();
+            AgentQuestionOption[] options = [new("A", null), new("B", null)];
+            var deciding = _panel.DecideAsync(new AgentQuestionRequest("t1", "AskUserQuestion", [new("Quais?", null, options, true), new("Nome?", null, options, false)]), Token);
+            await UntilAsync(() => _panel.Items.Count == 1);
+            var item = (QuestionsItem)_panel.Items[0];
+
+            // Act
+            var canSubmitEmpty = item.SubmitCommand.CanExecute(null);
+            item.Questions[0].Options[0].Select.Execute(null);
+            item.Questions[0].Options[1].Select.Execute(null);
+            item.Questions[1].Other = "Outro";
+            item.SubmitCommand.Execute(null);
+
+            // Assert
+            canSubmitEmpty.ShouldBeFalse();
+            (await deciding).ShouldBeOfType<AgentPermissionDecision.Answer>().Answers.ShouldBe(new Dictionary<string, string> { ["Quais?"] = "A, B", ["Nome?"] = "Outro" });
+        });
+    }
+
+    [Fact(DisplayName = "Deve encerrar o cartão quando o Claude para de esperar")]
+    [Trait("Category", "Failed")]
+    public async Task DecideAsync_Cancelled_ShouldResolveCard()
+    {
+        await _ui.RunAsync(async () =>
+        {
+            // Arrange
+            await OpenAsync();
+            using var waiting = new CancellationTokenSource();
+            var deciding = _panel.DecideAsync(new AgentCommandRequest("t1", "Bash", "ls", null), waiting.Token);
+            await UntilAsync(() => _panel.Items.Count == 1);
+
+            // Act
+            await waiting.CancelAsync();
+
+            // Assert
+            await Should.ThrowAsync<OperationCanceledException>(() => deciding);
+            ((DecisionItem)_panel.Items[0]).Outcome.ShouldBe("Cancelado");
+        });
+    }
+
+    [Fact(DisplayName = "Deve reabrir a solução com a última conversa e retomá-la no próximo envio")]
+    [Trait("Category", "Success")]
+    public async Task OpenSolutionAsync_SavedConversation_ShouldResume()
+    {
+        await _ui.RunAsync(async () =>
+        {
+            // Arrange
+            await OpenAsync();
+            await SendAsync("pergunta");
+            await RaiseAsync(new AgentSessionStarted("s1", "claude-opus-5-5", false, "2.1"), new AgentTextCompleted("resposta"), new AgentTurnFinished(AgentTurnOutcome.Completed, null));
+            await _panel.CloseSolutionAsync();
+            var closed = _panel.Items.Count;
+
+            // Act
+            await _panel.OpenSolutionAsync(_root, "Amostra");
+            var texts = (((UserMessageItem)_panel.Items[0]).Text, ((AssistantMessageItem)_panel.Items[1]).Text);
+            await SendAsync("continua");
+
+            // Assert
+            closed.ShouldBe(0);
+            texts.ShouldBe(("pergunta", "resposta"));
+            await _session.Received(1).StartAsync(_root, "s1", Arg.Any<CancellationToken>());
+        });
+    }
+
+    [Fact(DisplayName = "Deve avisar uma vez quando a conversa usa chave de API em vez da assinatura")]
+    [Trait("Category", "Success")]
+    public async Task SessionStarted_WithApiKey_ShouldWarnOnce()
+    {
+        await _ui.RunAsync(async () =>
+        {
+            // Arrange
+            await OpenAsync();
+            var started = new AgentSessionStarted("s1", "claude-opus-5-5", true, "2.1");
+
+            // Act
+            await RaiseAsync(started, started);
+
+            // Assert
+            _panel.Items.OfType<NoticeItem>().ShouldHaveSingleItem().Text.ShouldContain("ANTHROPIC_API_KEY");
+        });
+    }
+
+    [Theory(DisplayName = "Deve mostrar o nome curto do modelo")]
+    [Trait("Category", "Success")]
+    [InlineData("claude-opus-5-5", "Opus 5.5")]
+    [InlineData("claude-haiku-5-5-20260801", "Haiku 5.5")]
+    [InlineData("claude-sonnet-5[1m]", "Sonnet 5")]
+    [InlineData("outro", "outro")]
+    public void ModelName_Id_ShouldBeReadable(string id, string expected) =>
+        // Act & Assert
+        ClaudePanelViewModel.ModelName(id).ShouldBe(expected);
+
+    public async ValueTask DisposeAsync()
+    {
+        _ui.Dispose();
+        await _sync.DisposeAsync();
+        Directory.Delete(_root, recursive: true);
+    }
+}

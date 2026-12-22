@@ -3980,6 +3980,16 @@
       </DrawingGroup>
     </DrawingImage.Drawing>
   </DrawingImage>
+  <DrawingImage x:Key="FileIcon.tool-claude" Viewbox="0,0,24,24">
+    <DrawingImage.Drawing>
+      <DrawingGroup ClipGeometry="M0,0 H24 V24 H0 Z">
+        <GeometryDrawing Brush="Transparent"><GeometryDrawing.Geometry><RectangleGeometry Rect="0,0,24,24" /></GeometryDrawing.Geometry></GeometryDrawing>
+        <GeometryDrawing><GeometryDrawing.Geometry><StreamGeometry>F1 M5 4H19C20.1046 4 21 4.89543 21 6V15C21 16.1046 20.1046 17 19 17H11L6.5 20.5V17H5C3.89543 17 3 16.1046 3 15V6C3 4.89543 3.89543 4 5 4Z</StreamGeometry></GeometryDrawing.Geometry><GeometryDrawing.Pen><Pen Brush="#64748B" Thickness="2" LineCap="Flat" LineJoin="Round"></Pen></GeometryDrawing.Pen></GeometryDrawing>
+        <GeometryDrawing><GeometryDrawing.Geometry><StreamGeometry>F1 M8 8.5L10.5 10.75L8 13</StreamGeometry></GeometryDrawing.Geometry><GeometryDrawing.Pen><Pen Brush="#AF9CFF" Thickness="2" LineCap="Round" LineJoin="Round"></Pen></GeometryDrawing.Pen></GeometryDrawing>
+        <GeometryDrawing><GeometryDrawing.Geometry><StreamGeometry>F1 M12.5 13H16</StreamGeometry></GeometryDrawing.Geometry><GeometryDrawing.Pen><Pen Brush="#AF9CFF" Thickness="2" LineCap="Round" LineJoin="Miter"></Pen></GeometryDrawing.Pen></GeometryDrawing>
+      </DrawingGroup>
+    </DrawingImage.Drawing>
+  </DrawingImage>
   <DrawingImage x:Key="FileIcon.tool-problems" Viewbox="0,0,24,24">
     <DrawingImage.Drawing>
       <DrawingGroup ClipGeometry="M0,0 H24 V24 H0 Z">

@@ -11,6 +11,7 @@ rodando **fora do processo** da UI, com um engine de análise estilo ReSharper n
 
 > **Fase atual: Fase 1B — Testes estilo Rider.** Spec: [`docs/specs/05-fase-1b-testes.md`](docs/specs/05-fase-1b-testes.md)
 > Fases concluídas: 0 (`docs/reports/fase-0.md`), 1A (`docs/reports/fase-1a.md`) e 1C (`docs/reports/fase-1c.md`).
+> Em paralelo: **Claude integrado**. Spec: [`docs/specs/06-claude-integrado.md`](docs/specs/06-claude-integrado.md)
 
 ## Como trabalhar neste repositório
 

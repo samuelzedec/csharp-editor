@@ -26,6 +26,7 @@ public static class ClientCapabilitiesFactory
             DidChangeConfiguration = new DidChangeConfigurationCapabilities { DynamicRegistration = false },
             DidChangeWatchedFiles = new DidChangeWatchedFilesCapabilities { DynamicRegistration = true, RelativePatternSupport = true },
             Diagnostics = new RefreshCapabilities { RefreshSupport = true },
+            Symbol = new WorkspaceSymbolCapabilities { DynamicRegistration = false },
         },
         TextDocument = new TextDocumentClientCapabilities
         {
@@ -49,6 +50,8 @@ public static class ClientCapabilitiesFactory
             },
             Hover = new HoverCapabilities { DynamicRegistration = false, ContentFormat = ["markdown", "plaintext"] },
             Definition = new DefinitionCapabilities { DynamicRegistration = false, LinkSupport = false },
+            Implementation = new DefinitionCapabilities { DynamicRegistration = false, LinkSupport = false },
+            References = new ReferencesCapabilities { DynamicRegistration = false },
             Formatting = new FormattingCapabilities { DynamicRegistration = false },
             Rename = new RenameCapabilities { DynamicRegistration = false, PrepareSupport = true },
             CodeAction = new CodeActionCapabilities

@@ -1,4 +1,5 @@
 using System.Collections.ObjectModel;
+using System.Windows.Input;
 
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
@@ -36,6 +37,9 @@ internal sealed partial class ProblemsViewModel : ObservableObject
 
     [ObservableProperty]
     public partial string Header { get; private set; } = "Problemas";
+
+    /// <summary>"Corrigir com Claude", com o diagnostic como parâmetro.</summary>
+    public ICommand? FixProblem { get; set; }
 
     public event Action<DocumentUri, TextPosition>? NavigateRequested;
 

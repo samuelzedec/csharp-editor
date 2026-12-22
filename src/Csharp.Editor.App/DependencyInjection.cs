@@ -11,6 +11,7 @@ using Csharp.Editor.App.Infrastructure;
 using Csharp.Editor.App.Infrastructure.Logging;
 using Csharp.Editor.App.Infrastructure.Persistence;
 using Csharp.Editor.Protocol;
+using Csharp.Editor.Protocol.Agent;
 using Csharp.Editor.Protocol.Roslyn;
 
 using Microsoft.Extensions.DependencyInjection;
@@ -29,6 +30,13 @@ internal static class DependencyInjection
                 .AddProvider(new FileLoggerProvider(Path.Combine(paths.LogsDirectory, "app.log"), LogLevel.Information)));
 
             services.ConfigureProtocolLayer(new RoslynServerOptions { LogsDirectory = paths.LogsDirectory });
+
+            services.ConfigureAgent(new ClaudeOptions
+            {
+                LogsDirectory = paths.LogsDirectory,
+                BridgeCommand = BridgeCommand(Environment.ProcessPath!, AppContext.BaseDirectory),
+                AdditionalInstructions = Features.Claude.ClaudeInstructions.Text,
+            });
 
             services.AddSingleton(paths);
             services.AddSingleton<Infrastructure.Metrics.MetricsLog>();
@@ -65,9 +73,20 @@ internal static class DependencyInjection
             services.AddSingleton(provider => new Features.Layout.ToolWindowsViewModel(provider.GetRequiredService<Features.Layout.ILayoutStore>()));
             services.AddSingleton<ProblemsViewModel>();
             services.AddSingleton<StatusBarViewModel>();
+            services.AddSingleton<Features.Claude.IClaudeStore, Features.Claude.ClaudeStore>();
+            services.AddSingleton<Features.Claude.ClaudePanelViewModel>();
             services.AddSingleton<MainWindowViewModel>();
             services.AddSingleton<MainWindow>();
             return services;
         }
     }
+
+    /// <summary>
+    /// O próprio executável em modo ponte. Aberta com <c>dotnet Csharp.Editor.App.dll</c>, o processo é o
+    /// host do .NET, que precisa receber a dll.
+    /// </summary>
+    internal static IReadOnlyList<string> BridgeCommand(string processPath, string baseDirectory) =>
+        Path.GetFileNameWithoutExtension(processPath) == "dotnet"
+            ? [processPath, Path.Combine(baseDirectory, "Csharp.Editor.App.dll"), AgentBridge.Argument]
+            : [processPath, AgentBridge.Argument];
 }

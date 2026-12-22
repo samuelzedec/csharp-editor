@@ -16,5 +16,7 @@
     <semi:SemiTheme />
     <StyleInclude Source="avares://Semi.Avalonia.AvaloniaEdit/AvaloniaEditSemiTheme.axaml" />
     <StyleInclude Source="avares://Csharp.Editor.App/Theme/Styles.axaml" />
+    <StyleInclude Source="avares://Csharp.Editor.App/Theme/Markdown.axaml" />
+    <StyleInclude Source="avares://Csharp.Editor.App/Theme/Claude.axaml" />
   </Application.Styles>
 </Application>

@@ -1,12 +1,16 @@
 using System.Text;
 using System.Text.Json;
+using System.Windows.Input;
 
 using Csharp.Editor.App.Features.Editor;
+using Csharp.Editor.Core.Diagnostics;
 using Csharp.Editor.Core.Text;
 using Csharp.Editor.Protocol.Lsp.Documents;
 using Csharp.Editor.Protocol.Lsp.Language;
 using Csharp.Editor.UnitTests.Fakers;
 using Csharp.Editor.UnitTests.Protocol.Infrastructure;
+
+using NSubstitute;
 
 namespace Csharp.Editor.UnitTests.App.Features.Editor;
 
@@ -134,6 +138,33 @@ public sealed class QuickActionsTests : IAsyncDisposable
             menu.ShouldBeNull();
             opened.ShouldBeFalse();
             _workspace.Notice.ShouldBe("Nenhuma ação rápida disponível aqui.");
+        });
+    }
+
+    [Fact(DisplayName = "Deve abrir o menu só com a correção pelo Claude quando o Roslyn não tem ação para o erro")]
+    [Trait("Category", "Success")]
+    public async Task RequestAsync_ErrorWithoutActions_ShouldOfferClaude()
+    {
+        await _ui.RunAsync(async () =>
+        {
+            // Arrange
+            var (tab, path) = await OpenAsync("class A {}");
+            var problem = new EditorDiagnostic(DocumentUri.FromFilePath(path), new TextRange(new TextPosition(0, 0), new TextPosition(0, 5)), DiagnosticSeverity.Error, "erro");
+            tab.Diagnostics = [problem];
+            var fix = Substitute.For<ICommand>();
+            fix.CanExecute(problem).Returns(true);
+            _workspace.FixProblem = fix;
+
+            // Act
+            var requesting = _quickActions.RequestAsync(Token);
+            await AnswerAsync("textDocument/codeAction", "[]");
+            var menu = (await requesting)!;
+            _quickActions.FixProblem(menu);
+
+            // Assert
+            menu.Actions.ShouldBeEmpty();
+            menu.Problem.ShouldBe(problem);
+            fix.Received(1).Execute(problem);
         });
     }
 
