@@ -327,9 +327,12 @@ public sealed class RoslynLanguageServerHost(
             using var timeout = new CancellationTokenSource(options.ShutdownTimeout);
             try
             {
+                // Depois do shutdown respondido não há mais trabalho a perder. O exit faria o servidor sair
+                // sozinho e deixar os BuildHost do MSBuild órfãos (filhos dele, fora do alcance do KillTree
+                // depois que ele sai): a árvore é encerrada inteira enquanto ainda está ligada.
                 var shutdown = await session.Connection.SendRequestAsync(LspMethods.Shutdown, timeout.Token).ConfigureAwait(false);
                 if (shutdown.IsSuccess)
-                    await session.Connection.SendNotificationAsync(LspMethods.Exit, timeout.Token).ConfigureAwait(false);
+                    KillTree(session.Process);
 
                 await session.Process.WaitForExitAsync(timeout.Token).ConfigureAwait(false);
             }
