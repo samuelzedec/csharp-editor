@@ -5,6 +5,7 @@ using Csharp.Editor.Testing.Projects;
 namespace Csharp.Editor.IntegrationTests.Testing;
 
 /// <summary>Build e separação dos projetos de teste da <c>TestSolution</c> (ver <c>EXPECTED.md</c>).</summary>
+[Collection(TestRunnerCollection.Name)]
 public sealed class TestProjectsTests
 {
     [Fact(DisplayName = "Deve compilar a TestSolution e separar os projetos MTP e VSTest pelo MSBuild")]

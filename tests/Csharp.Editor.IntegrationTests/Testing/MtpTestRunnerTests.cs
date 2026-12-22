@@ -7,7 +7,8 @@ using Csharp.Editor.Testing.Mtp;
 namespace Csharp.Editor.IntegrationTests.Testing;
 
 /// <summary>Modo servidor do MTP contra o <c>XunitV3.Tests</c> da <c>TestSolution</c> (ver <c>EXPECTED.md</c>).</summary>
-public sealed class MtpTestRunnerTests(TestSolutionFixture fixture) : IClassFixture<TestSolutionFixture>
+[Collection(TestRunnerCollection.Name)]
+public sealed class MtpTestRunnerTests(TestSolutionFixture fixture)
 {
     private TestProject Project => fixture.Project("XunitV3.Tests");
 

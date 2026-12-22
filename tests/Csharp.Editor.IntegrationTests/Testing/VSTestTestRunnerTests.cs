@@ -7,7 +7,8 @@ using Csharp.Editor.Testing.VSTest;
 namespace Csharp.Editor.IntegrationTests.Testing;
 
 /// <summary>Modo de design do <c>vstest.console</c> contra os projetos VSTest da <c>TestSolution</c> (ver <c>EXPECTED.md</c>).</summary>
-public sealed class VSTestTestRunnerTests(TestSolutionFixture fixture) : IClassFixture<TestSolutionFixture>
+[Collection(TestRunnerCollection.Name)]
+public sealed class VSTestTestRunnerTests(TestSolutionFixture fixture)
 {
     public static TheoryData<string, string> Projects => new()
     {

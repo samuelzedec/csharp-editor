@@ -4,7 +4,7 @@ using Csharp.Editor.Testing.Projects;
 
 namespace Csharp.Editor.IntegrationTests.Testing;
 
-/// <summary>Uma cópia compilada da <c>TestSolution</c>, com os projetos de teste já separados, por classe de teste.</summary>
+/// <summary>Uma cópia compilada da <c>TestSolution</c>, com os projetos de teste já separados, para a coleção do runner.</summary>
 public sealed class TestSolutionFixture : IAsyncLifetime
 {
     private SampleWorkspace? _workspace;
