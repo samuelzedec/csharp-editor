@@ -27,3 +27,35 @@ fluxo no shell (abrir pelo comando, salvar, dicas e aviso atualizados).
 Smoke no binário AOT com um `keymap.json` de rascunho: comentário e vírgula sobrando aceitos, comando
 inexistente ignorado com aviso no log, remoção aplicada; salvar o arquivo com o app aberto recompôs
 o keymap em menos de um segundo. Suíte completa: 926 testes; AOT sem warnings de IL.
+
+## E2 — Presets
+
+- **Arquivos:** `common.json` (igual em todos: Enter e Esc por contexto, salvar, desfazer, área de
+  transferência, terminal e Claude) mais um arquivo por preset: `rider.json` (o keymap padrão de
+  antes, sem nenhuma tecla mudada), `vscode.json` e `visualstudio.json`. Os atalhos do preset vêm à
+  frente dos comuns.
+- **Variante de macOS:** cada atalho pode ter `mac` ao lado de `key`. Sem tecla para o sistema, o
+  atalho não existe nele (ex.: sair no VS Code só tem atalho no macOS). O Visual Studio não tem versão
+  para Mac, e lá `Mod` vira `Cmd`. O mesmo campo vale no `keymap.json` do usuário.
+- **Fonte das teclas:** só entrou atalho confirmado na documentação oficial, lida em 2026-12-22:
+  - VS Code: `code.visualstudio.com/docs/reference/default-keybindings`. A página não lista testes,
+    renomear e apagar no explorer, novo e dividir terminal, nem abrir pasta; esses ficaram sem atalho.
+  - Visual Studio (perfil Geral): `learn.microsoft.com/visualstudio/ide/default-keyboard-shortcuts-in-visual-studio`.
+    Sem atalho confirmado: abrir pasta, configurações, terminal, renomear no Solution Explorer,
+    executar falhados e selecionados.
+- **Tecla nova:** `\` (`Backslash`), para o `Ctrl+\, E` da Lista de Erros do Visual Studio.
+- **Escolher:** seção **Atalhos** nas configurações, com o preset e o caminho do `keymap.json`. A
+  escolha grava só o campo `preset` do arquivo, editando o texto para não perder comentários, e vale na
+  hora. O seletor relê o preset ao abrir, porque o arquivo pode ter mudado à mão.
+- **Conflitos:** atalho do usuário com a mesma tecla e o mesmo contexto de outro comando do preset
+  continua valendo (o do usuário vem antes) e aparece no aviso como conflito. O aviso do keymap passou
+  a dizer "aviso(s)", porque não lista só atalhos ignorados.
+
+Testes: cada preset nos dois sistemas (tecla válida, só comandos existentes, sem tecla repetida no
+mesmo contexto), teclas documentadas inclusive acordes e variante de macOS, `Ctrl+C` no terminal
+continua do terminal, conflito avisado, edição do preset no texto e troca pelas configurações que
+sobrevive a reabrir.
+
+Smoke no binário AOT: `keymap.json` com preset `vscode` carregou 46 atalhos; trocado para
+`visualstudio` com o app aberto, recompôs com 50, sem problemas. A seção Atalhos não foi vista na
+tela (a ferramenta de clique não alcança a IDE). Suíte completa: 938 testes; AOT sem warnings de IL.
