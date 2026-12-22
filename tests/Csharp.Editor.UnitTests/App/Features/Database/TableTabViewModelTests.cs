@@ -306,4 +306,26 @@ public sealed class TableTabViewModelTests
         // Assert
         tab.RowCountText.ShouldBe("≈ 1.200 linhas");
     }
+
+    [Fact(DisplayName = "Deve terminar a carga sem erro quando a aba é fechada no meio dela")]
+    [Trait("Category", "Failed")]
+    public async Task BugFix_ClosedWhileLoading_ShouldNotThrow()
+    {
+        // Arrange
+        var answer = new TaskCompletionSource<Result<TableDetails>>();
+        _client.TableAsync("c1", "loja", "cliente", Arg.Any<CancellationToken>()).Returns(call =>
+        {
+            call.Arg<CancellationToken>().Register(() => answer.TrySetCanceled());
+            return answer.Task;
+        });
+        var tab = new TableTabViewModel(_client, _connection, _table);
+        var loading = tab.LoadAsync();
+
+        // Act
+        tab.Closed();
+
+        // Assert
+        await Should.NotThrowAsync(loading);
+        await _client.DidNotReceiveWithAnyArgs().TablePageAsync(default!, default!, default, default, TestContext.Current.CancellationToken);
+    }
 }
