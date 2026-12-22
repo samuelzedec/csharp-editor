@@ -21,7 +21,7 @@ internal sealed record ClaudeSolutionState
     public string? Root { get; init; }
     public bool IsTrusted { get; init; }
 
-    /// <summary>Comando da conta escolhida por último nesta solução (ADR-0017).</summary>
+    /// <summary>Comando da conta escolhida por último nesta solução (ADR-0018).</summary>
     public string? Account { get; init; }
 
     /// <summary>Modelo e esforço escolhidos por último nesta solução; valem para as abas novas.</summary>

@@ -18,7 +18,7 @@ using Microsoft.Extensions.Logging.Abstractions;
 namespace Csharp.Editor.App.Features.Claude;
 
 /// <summary>
-/// Painel do Claude: as conversas em abas, as contas, o histórico e o contexto do editor (ADR-0017). Cada aba
+/// Painel do Claude: as conversas em abas, as contas, o histórico e o contexto do editor (ADR-0018). Cada aba
 /// é uma <see cref="ClaudeConversationViewModel"/>; as edições de todas passam pela mesma fila no editor.
 /// </summary>
 internal sealed partial class ClaudePanelViewModel : ObservableObject

@@ -9,7 +9,7 @@ using Microsoft.Extensions.Logging;
 namespace Csharp.Editor.App.Features.Claude;
 
 /// <summary>
-/// Uma aba do painel do Claude: a conversa, o processo dela e os pedidos de aprovação (ADR-0017). Cada aba
+/// Uma aba do painel do Claude: a conversa, o processo dela e os pedidos de aprovação (ADR-0018). Cada aba
 /// tem conta, processo e canal de aprovação próprios. Os eventos chegam do processo em outra thread e entram
 /// em lote na UI thread; todo o resto roda nela.
 /// </summary>

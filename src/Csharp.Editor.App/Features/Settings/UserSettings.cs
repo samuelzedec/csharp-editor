@@ -45,7 +45,7 @@ internal sealed record UserSettings
 
     /// <summary>
     /// Comandos de outras contas do Claude, além do <c>claude</c> e dos scripts <c>claude-*</c> que a IDE
-    /// encontra sozinha (ADR-0017).
+    /// encontra sozinha (ADR-0018).
     /// </summary>
     public TextList ClaudeAccounts { get; init; } = TextList.Empty;
 
