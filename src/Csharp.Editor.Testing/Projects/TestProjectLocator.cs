@@ -1,6 +1,3 @@
-using System.Text.Json;
-using System.Text.Json.Serialization;
-
 using Csharp.Editor.Core.Testing;
 using Csharp.Editor.Testing.Cli;
 
@@ -56,7 +53,7 @@ public sealed partial class TestProjectLocator
             return null;
 
         // Multi-target: sem TargetFramework não há TargetPath; vale o primeiro framework da lista.
-        if (Value(properties, "TargetPath").Length == 0 && Value(properties, "TargetFrameworks").Split(';', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries) is [var first, ..])
+        if (properties.Value("TargetPath").Length == 0 && properties.Value("TargetFrameworks").Split(';', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries) is [var first, ..])
             properties = await QueryAsync(projectPath, first, cancellationToken).ConfigureAwait(false) ?? properties;
 
         TestPlatform? platform = IsTrue(properties, "IsTestingPlatformApplication") ? TestPlatform.TestingPlatform
@@ -65,60 +62,34 @@ public sealed partial class TestProjectLocator
         if (platform is not { } chosen)
             return null;
 
-        var targetPath = Value(properties, "TargetPath");
+        var targetPath = properties.Value("TargetPath");
         if (targetPath.Length == 0)
         {
             LogNoTargetPath(_logger, projectPath);
             return null;
         }
 
-        var name = Value(properties, "MSBuildProjectName") is { Length: > 0 } projectName ? projectName : Path.GetFileNameWithoutExtension(projectPath);
+        var name = properties.Value("MSBuildProjectName") is { Length: > 0 } projectName ? projectName : Path.GetFileNameWithoutExtension(projectPath);
         return new TestProject(projectPath, name, targetPath, chosen);
     }
 
     private async Task<Dictionary<string, string>?> QueryAsync(string projectPath, string? targetFramework, CancellationToken cancellationToken)
     {
-        List<string> arguments = ["msbuild", projectPath, .. Properties.Select(property => $"-getProperty:{property}")];
-        if (targetFramework is not null)
-            arguments.Add($"-p:TargetFramework={targetFramework}");
-
-        var result = await _cli.RunAsync(arguments, Path.GetDirectoryName(Path.GetFullPath(projectPath))!, onLine: null, cancellationToken).ConfigureAwait(false);
-        var output = string.Join('\n', result.Output);
-        var start = output.IndexOf('{', StringComparison.Ordinal);
-        var end = output.LastIndexOf('}');
-        var json = start >= 0 && end > start ? output[start..(end + 1)] : output;
-        if (result.ExitCode != 0)
+        var result = await MsBuildProperties.QueryAsync(_cli, projectPath, Properties, targetFramework, cancellationToken).ConfigureAwait(false);
+        if (result.IsFailure)
         {
-            LogEvaluationFailed(_logger, projectPath, result.ExitCode, output);
+            LogEvaluationFailed(_logger, projectPath, result.Error.Message);
             return null;
         }
 
-        try
-        {
-            return JsonSerializer.Deserialize(json, TestingCliJsonContext.Default.MsBuildPropertiesOutput)?.Properties;
-        }
-        catch (JsonException exception)
-        {
-            LogEvaluationFailed(_logger, projectPath, result.ExitCode, exception.Message);
-            return null;
-        }
+        return result.Value;
     }
 
-    private static string Value(Dictionary<string, string> properties, string name) => properties.GetValueOrDefault(name) ?? string.Empty;
+    private static bool IsTrue(Dictionary<string, string> properties, string name) => string.Equals(properties.Value(name), "true", StringComparison.OrdinalIgnoreCase);
 
-    private static bool IsTrue(Dictionary<string, string> properties, string name) => string.Equals(Value(properties, name), "true", StringComparison.OrdinalIgnoreCase);
-
-    [LoggerMessage(Level = LogLevel.Warning, Message = "Não foi possível avaliar {ProjectPath} pelo MSBuild (saída {ExitCode}): {Output}")]
-    private static partial void LogEvaluationFailed(ILogger logger, string projectPath, int exitCode, string output);
+    [LoggerMessage(Level = LogLevel.Warning, Message = "Não foi possível avaliar {ProjectPath} pelo MSBuild: {Reason}")]
+    private static partial void LogEvaluationFailed(ILogger logger, string projectPath, string reason);
 
     [LoggerMessage(Level = LogLevel.Warning, Message = "Projeto de teste {ProjectPath} sem TargetPath na avaliação do MSBuild; ignorado")]
     private static partial void LogNoTargetPath(ILogger logger, string projectPath);
 }
-
-internal sealed class MsBuildPropertiesOutput
-{
-    public Dictionary<string, string> Properties { get; init; } = [];
-}
-
-[JsonSerializable(typeof(MsBuildPropertiesOutput))]
-internal sealed partial class TestingCliJsonContext : JsonSerializerContext;
