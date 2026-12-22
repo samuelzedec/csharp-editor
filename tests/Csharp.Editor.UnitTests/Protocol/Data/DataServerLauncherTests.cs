@@ -67,4 +67,42 @@ public sealed class DataServerLauncherTests : IDisposable
         if (Directory.Exists(_root))
             Directory.Delete(_root, recursive: true);
     }
+
+    [Fact(DisplayName = "Deve achar o servidor nos recursos do pacote .app quando não está ao lado do executável")]
+    [Trait("Category", "Success")]
+    public void Packaged_MacBundle_ShouldFindInResources()
+    {
+        // Arrange
+        var macOs = Path.Combine(_root, "Csharp Editor.app", "Contents", "MacOS");
+        var resources = Path.Combine(_root, "Csharp Editor.app", "Contents", "Resources", "data-server");
+        Directory.CreateDirectory(macOs);
+        Directory.CreateDirectory(resources);
+        var dll = Path.Combine(resources, DataServerOptions.AssemblyName + ".dll");
+        File.WriteAllText(dll, string.Empty);
+
+        // Act
+        var found = DataServerLauncher.Packaged(macOs);
+
+        // Assert
+        found.ShouldBe(dll);
+    }
+
+    [Fact(DisplayName = "Deve preferir o servidor ao lado do executável e não achar nada sem publicação")]
+    [Trait("Category", "Success")]
+    public void Packaged_BesideExecutable_ShouldWin()
+    {
+        // Arrange
+        var empty = Path.Combine(_root, "vazio");
+        var beside = Path.Combine(_root, "data-server");
+        Directory.CreateDirectory(empty);
+        Directory.CreateDirectory(beside);
+        var dll = Path.Combine(beside, DataServerOptions.AssemblyName + ".dll");
+        File.WriteAllText(dll, string.Empty);
+
+        // Act
+        var found = (DataServerLauncher.Packaged(_root), DataServerLauncher.Packaged(empty));
+
+        // Assert
+        found.ShouldBe((dll, null));
+    }
 }
