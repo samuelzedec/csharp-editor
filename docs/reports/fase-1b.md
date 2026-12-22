@@ -192,3 +192,51 @@ nome ainda pendente.
 Limitação do smoke: a ferramenta de clique não alcança o executável de Debug (não é um bundle).
 Por isso o painel foi aberto por uma chamada temporária ao comando `tests.runAll`, fora do commit.
 O detalhe e os links do stack trace foram verificados só pelos testes unitários.
+
+## E4 — Margem do editor
+
+- **Pista antes do build:** vem do `textDocument/codeLens` do `roslyn-language-server`. Um spike
+  contra o servidor real mostrou que ele já marca os testes pela semântica nos três frameworks: uma
+  lente `dotnet.test.run` por método de teste e uma por classe, e nada na propriedade `TestContext`
+  do MSTest. O cliente fica só com as lentes `dotnet.test.run` sem depurador, comparando pelo comando
+  e não pelo título, que vem traduzido. As lentes de referências nunca são resolvidas. O
+  `documentSymbol` foi descartado porque não traz atributos e obrigaria a ler `[Fact]` e companhia
+  no texto.
+- **Marcadores:** pedidos ao abrir uma aba C#, depois de cada edição (com espera de 500 ms) e quando
+  o servidor termina de carregar os projetos. A resposta de uma versão velha do documento é
+  descartada.
+  - Cada marcador fica preso à linha por uma âncora do AvaloniaEdit.
+  - Classe é a lente com `class`, `record` ou `struct` antes do nome; método é o resto, da classe
+    acima.
+- **Ligação com o runner:** um marcador se liga aos testes descobertos pelo método, pela classe
+  (nome simples, sem `Externa+` nem aridade genérica) e pelo arquivo. Quando o runner não informa
+  o arquivo, usa o namespace do arquivo. O ícone mostra o estado agregado, na cor do resultado, com
+  um selo quando passou ou falhou, e atualiza a cada lote de resultados.
+- **Menu:** clicar no ícone abre **Executar** (comando `tests.runMarker`) e **Depurar**
+  desabilitado, com a dica "Disponível na Fase 1E". Antes da primeira descoberta, executar descobre
+  primeiro e só então procura os testes do marcador. Sem nenhum, avisa no painel.
+- **Teste do cursor:** comando `tests.runAtCursor`, com atalho `Ctrl+Shift+R` só no editor (o "Run"
+  do Rider no macOS; livre no keymap). Roda o método de teste mais próximo acima do cursor e, sem
+  método, a classe. Limite: a lente marca só o identificador, então um método comum logo abaixo de
+  um teste conta como esse teste.
+
+Testes:
+
+- unitários: montar marcadores, seguir a âncora, ligar aos testes (arquivo, namespace, nome
+  simples), estado agregado, executar o marcador antes da descoberta, marcador sem testes, o
+  serviço (abrir, editar, descartar versão velha, resultado nos marcadores) e o teste do cursor;
+- integração: o code lens contra a `TestSolution` real nos três frameworks.
+
+Smoke com a `SampleSolution` (build de Debug, com abertura do arquivo e "executar todos" por
+chamada temporária, fora do commit): os marcadores apareceram antes do build e ficaram verdes com o
+selo depois da execução. O menu do clique não foi visto na tela, pelo mesmo limite da E3. AOT sem
+warnings de IL.
+
+Achados:
+
+- O enumerador de linhas do `TextDocument` (`document.Lines`) confere a thread de UI global do
+  Avalonia, e não a thread dona do documento. Nos testes isso derrubava o processo. O código lê as
+  linhas por número.
+- Instáveis sob a carga da suíte inteira, fora desta etapa: dois testes do Claude
+  (`ClaudeSessionTests`: ordem dos eventos de contexto e retomar a sessão depois de uma queda) e um
+  da recarga da árvore do explorer. Cada um falhou uma vez em algumas rodadas.
