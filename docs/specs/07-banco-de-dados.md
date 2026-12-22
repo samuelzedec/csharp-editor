@@ -35,15 +35,20 @@ parâmetros no PostgreSQL 16+, LOB parcial e tempo de subida. Resultado em
 ambiente da empresa, a fase para e volta para discussão.
 
 ### E1 — Servidor de dados e protocolo
-- Métodos: `initialize`, `connection/test`, `connection/unlock`, `session/open|close`,
-  `catalog/schemas|objects|table|ddl|dependencies|search`, `query/execute|fetch|cancel`, `value/read`,
-  `transaction/commit|rollback|status` e `plan/explain`.
+- Métodos: `initialize`, `connection/test|unlock|forget`, `session/open|close`,
+  `catalog/schemas|objects|table|ddl|dependencies|search`, `table/page|count`, `query/execute|fetch`,
+  `value/read`, `transaction/commit|rollback|status` e `plan/explain`. Cancelar é o `$/cancelRequest`
+  do JSON-RPC, que cancela o comando no banco; não há `query/cancel` à parte.
+- Erros esperados (senha, SQL inválido, escrita recusada) voltam dentro da resposta, com tipo e código
+  (`DataReply`); erro JSON-RPC fica para falha de protocolo.
+- O console tem um cursor aberto por conexão: rodar outra instrução fecha o anterior.
 - Três sessões por conexão, como no OraView: console (com a transação), catálogo e dados. Uma lentidão
   na tabela não trava o explorer.
 - Limites: página de 100 a 5.000 linhas, teto de cerca de 8 MB por página, LOB e XML com só o começo
   (1.000 caracteres ou 64 bytes) e o valor inteiro por pedido.
 - Política de acesso por conexão: somente leitura (recusa escrita), confirmar escrita e livre.
-- Perfis em JSON no diretório de dados do usuário, sem segredo; senhas no cofre do sistema (ADR-0021).
+- Senhas no cofre do sistema (ADR-0021). Os perfis em JSON, sem segredo, são guardados pela App e
+  entram na E2, junto do painel que os edita.
 
 ### E2 — Painel só leitura
 - Visão **Banco de dados** na barra lateral, alternando com o Explorer: conexões com cor e banco,
