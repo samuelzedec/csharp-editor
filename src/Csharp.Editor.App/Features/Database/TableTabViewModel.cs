@@ -224,21 +224,30 @@ internal sealed partial class TableTabViewModel : ContentTab
 
     // ---- carga ----
 
-    /// <summary>Primeira carga: estrutura e primeira página (ou o código, nos objetos sem dados).</summary>
+    /// <summary>
+    /// Primeira carga: estrutura e primeira página (ou o código, nos objetos sem dados). A aba fechada no meio da carga
+    /// cancela o pedido; aí não há o que mostrar, e o cancelamento termina aqui.
+    /// </summary>
     public async Task LoadAsync()
     {
         var cancellationToken = _lifetime.Token;
-        if (!HasData)
+        try
         {
-            await LoadDdlAsync(cancellationToken);
-            return;
+            if (!HasData)
+            {
+                await LoadDdlAsync(cancellationToken);
+                return;
+            }
+
+            var details = await _client.TableAsync(Connection.ConnectionId, Target.Schema, Target.Name, cancellationToken);
+            if (details.IsSuccess)
+                ApplyDetails(details.Value!);
+
+            await LoadPageAsync(0);
         }
-
-        var details = await _client.TableAsync(Connection.ConnectionId, Target.Schema, Target.Name, cancellationToken);
-        if (details.IsSuccess)
-            ApplyDetails(details.Value!);
-
-        await LoadPageAsync(0);
+        catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
+        {
+        }
     }
 
     private void ApplyDetails(TableDetails details)
