@@ -155,6 +155,44 @@ Como ficou na entrega:
 - No SQL dentro de uma string do C#, "Abrir tabela" e "Ver plano", com `@p` e `:p` tratados.
 - `samples/DataSolution`, isolada, para os testes.
 
+Como ficou na entrega:
+- **Connection strings da solução.**
+  - Ao abrir a solução, a App procura `appsettings*.json` sob a raiz, fora de `bin`, `obj`, pastas
+    ocultas e `node_modules`. Lê só a seção `ConnectionStrings` (JSON com comentário e vírgula
+    sobrando é aceito).
+  - Só entram as que o parser reconhece como Oracle ou PostgreSQL e que têm host e banco, então
+    `localhost:6379` fica de fora.
+  - No painel, a seção "Na solução" lista as que ainda não viraram conexão. "Criar conexão" abre o
+    diálogo preenchido com o nome da chave.
+  - A senha vai ao cofre ao salvar, como na conexão nova. O texto com senha fica só em memória
+    enquanto a solução está aberta.
+- **SQL em string do C#.**
+  - `CodeSql` (Core) acha o literal sob o cursor sem o Roslyn: string comum, verbatim, raw e
+    interpolada (`$`, `$$`). Pula comentários e caracteres, e cada buraco `{…}` vira `@p1`, `@p2`….
+  - Concatenação (`"a" + "b"`) não é juntada.
+  - Os parâmetros viram a sintaxe do banco:
+    - **PostgreSQL:** `$1`, `$2`…, o mesmo nome com o mesmo número;
+    - **Oracle:** `:nome`.
+    
+    `::` e `tabela@dblink` ficam como estão.
+  - O plano do PostgreSQL com parâmetros usa `PREPARE` com plano genérico, que já existia (E1), e
+    por isso não depende do `GENERIC_PLAN` do 16+.
+- **Comandos.**
+  - `database.openTableInCode` e `database.explainInCode` ficam no menu **Banco de dados**.
+    `Mod+E` no editor C# vê o plano, como no console.
+  - No menu de ações rápidas (Alt+Enter), "Abrir a tabela do SQL" e "Ver o plano do SQL" aparecem
+    depois das ações do Roslyn quando o cursor está numa string com SQL. O editor não tem menu de
+    botão direito; o Alt+Enter faz esse papel, como no Rider.
+  - A conexão vem das abertas, ou de todas se nenhuma estiver aberta. Com mais de uma, a IDE
+    pergunta. Conecta se precisar, e pode pedir a senha, porque foi a pessoa que pediu.
+  - "Abrir tabela" usa a primeira tabela depois de `FROM`, `JOIN`, `UPDATE` ou `INTO`, no schema
+    escrito ou no padrão da conexão. View e afins são reconhecidas pelo catálogo.
+- **Extensão no editor (área do Samuel).** `EditorWorkspaceViewModel.QuickCommands` deixa outra
+  feature somar comandos ao menu de ações rápidas (`QuickActionsMenu.Commands`).
+- **Amostra.** `samples/DataSolution` (Dapper 2.1.100, Npgsql) traz consultas nas tabelas `customer`
+  e `orders` do schema dos testes de integração, e connection strings de exemplo com senha de
+  desenvolvimento.
+
 ## Comandos e atalhos
 
 Toda ação é um comando (ADR-0009), no menu **Banco de dados**. Atalhos de partida, no contexto do
