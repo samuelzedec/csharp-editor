@@ -81,10 +81,27 @@ internal sealed partial class EditorWorkspaceViewModel : ObservableObject
 
     public void RequestCompletion() => CompletionRequested?.Invoke();
 
-    public Task<Result<CompletionList>> CompletionAsync(EditorDocumentViewModel document, TextPosition position, char? trigger, CancellationToken cancellationToken) =>
-        _language is null || document.LanguageId is null
-            ? Task.FromResult(Result<CompletionList>.Success(CompletionList.Empty))
-            : _language.CompletionAsync(document.Uri, position, trigger, cancellationToken);
+    /// <summary>Completar de arquivos fora do servidor de linguagem (o console SQL).</summary>
+    public IDocumentCompletion? DocumentCompletion { get; set; }
+
+    /// <summary>Antes de fechar um arquivo (o console resolve a transação aberta); falso cancela o fechamento.</summary>
+    public Func<EditorDocumentViewModel, Task<bool>>? BeforeClose { get; set; }
+
+    public bool CanComplete(EditorDocumentViewModel document) =>
+        document.Review is null && (document.LanguageId is not null || DocumentCompletion?.Handles(document) == true);
+
+    public async Task<Result<CompletionList>> CompletionAsync(EditorDocumentViewModel document, TextPosition position, char? trigger, CancellationToken cancellationToken)
+    {
+        if (document.LanguageId is null && DocumentCompletion is { } other && other.Handles(document))
+        {
+            var line = document.Document.GetLineByNumber(Math.Clamp(position.Line + 1, 1, document.Document.LineCount));
+            return await other.CompleteAsync(document, line.Offset + Math.Clamp(position.Character, 0, line.Length), trigger is null, cancellationToken);
+        }
+
+        return _language is null || document.LanguageId is null
+            ? CompletionList.Empty
+            : await _language.CompletionAsync(document.Uri, position, trigger, cancellationToken);
+    }
 
     public Task<Result<CompletionEntry>> ResolveAsync(CompletionEntry entry, CancellationToken cancellationToken) =>
         _language is null ? Task.FromResult(Result<CompletionEntry>.Success(entry)) : _language.ResolveAsync(entry, cancellationToken);
@@ -499,6 +516,9 @@ internal sealed partial class EditorWorkspaceViewModel : ObservableObject
     {
         document ??= ActiveTab;
         if (document is null)
+            return false;
+
+        if (BeforeClose is { } beforeClose && !await beforeClose(document))
             return false;
 
         if (document.IsDirty && dialogs is not null)

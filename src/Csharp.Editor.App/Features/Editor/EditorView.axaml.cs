@@ -241,7 +241,7 @@ internal sealed partial class EditorView : UserControl
     /// </summary>
     private async Task ShowCompletionAsync(char? trigger)
     {
-        if (_viewModel is null || _shownDocument is not { LanguageId: not null, Review: null } document)
+        if (_viewModel is null || _shownDocument is not { } document || !_viewModel.CanComplete(document))
             return;
 
         _completionRequest?.Cancel();
