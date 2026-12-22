@@ -71,6 +71,49 @@ internal static class CommandIds
     public const string TestsOpenLocation = "tests.openLocation";
     public const string TestsRunAtCursor = "tests.runAtCursor";
     public const string TestsRunMarker = "tests.runMarker";
+
+    public const string ViewToggleDatabase = "view.toggleDatabase";
+
+    public const string ViewToggleResults = "view.toggleResults";
+    public const string DatabaseNewConnection = "database.newConnection";
+    public const string DatabaseImportOraView = "database.importOraView";
+    public const string DatabaseEditConnection = "database.editConnection";
+    public const string DatabaseDeleteConnection = "database.deleteConnection";
+    public const string DatabaseForgetPassword = "database.forgetPassword";
+    public const string DatabaseConnect = "database.connect";
+    public const string DatabaseDisconnect = "database.disconnect";
+    public const string DatabaseRefresh = "database.refresh";
+    public const string DatabaseActivate = "database.activate";
+    public const string DatabaseCountRows = "database.countRows";
+    public const string DatabaseNextPage = "database.nextPage";
+    public const string DatabasePreviousPage = "database.previousPage";
+    public const string DatabaseReloadTable = "database.reloadTable";
+    public const string DatabaseAddFilter = "database.addFilter";
+    public const string DatabaseClearFilters = "database.clearFilters";
+    public const string DatabaseApplyFilter = "database.applyFilter";
+    public const string DatabaseCancelFilter = "database.cancelFilter";
+    public const string DatabaseFollowForeignKey = "database.followForeignKey";
+    public const string DatabaseCopyCell = "database.copyCell";
+
+    public const string DatabaseOpenConsole = "database.openConsole";
+
+    public const string DatabaseRunStatement = "database.runStatement";
+
+    public const string DatabaseRunScript = "database.runScript";
+
+    public const string DatabaseExplain = "database.explain";
+    public const string DatabaseExplainInCode = "database.explainInCode";
+    public const string DatabaseOpenTableInCode = "database.openTableInCode";
+
+    public const string DatabaseCancelExecution = "database.cancelExecution";
+
+    public const string DatabaseCommit = "database.commit";
+
+    public const string DatabaseRollback = "database.rollback";
+
+    public const string DatabaseFetchMore = "database.fetchMore";
+
+    public const string DatabaseCopyResultCell = "database.copyResultCell";
     public const string ClaudeToggle = "claude.toggle";
     public const string ClaudeAskSelection = "claude.askSelection";
     public const string ClaudeFixProblem = "claude.fixProblem";

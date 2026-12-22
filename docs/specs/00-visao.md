@@ -44,6 +44,10 @@ próximas são escritas quando chegarmos nelas, com o que aprendemos.
 **Trilha paralela — Claude integrado** ([spec](06-claude-integrado.md)): conversa com o Claude Code, diff no
 editor, contexto do Roslyn e o Claude Code numa aba do terminal da 1C. Antecipa parte da Fase 4 para uso dos autores.
 
+**Trilha paralela — Banco de dados** ([spec](07-banco-de-dados.md)): conexões, objetos, dados, console SQL e
+plano em Oracle e PostgreSQL, no Windows, macOS e Linux, com o Claude enxergando o schema. Servidor de
+dados próprio fora do processo da UI (ADR-0021).
+
 ## Fora do produto (por enquanto)
 
 - Razor, XAML, F#, Blazor como linguagens de primeira classe

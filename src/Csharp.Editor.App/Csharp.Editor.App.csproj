@@ -14,6 +14,18 @@
   </ItemGroup>
 
   <ItemGroup>
+    <!--
+      Servidor de dados (ADR-0021): outro processo. Compila junto para o launcher achar o executável, mas
+      nunca entra como assembly da App (sem driver de banco no processo da UI, nem no AOT).
+    -->
+    <ProjectReference Include="..\Csharp.Editor.Data.Server\Csharp.Editor.Data.Server.csproj"
+                      ReferenceOutputAssembly="false"
+                      Private="false"
+                      SkipGetTargetFrameworkProperties="true"
+                      GlobalPropertiesToRemove="RuntimeIdentifier;SelfContained;PublishAot" />
+  </ItemGroup>
+
+  <ItemGroup>
     <PackageReference Include="Avalonia" />
     <PackageReference Include="Avalonia.Desktop" />
     <PackageReference Include="Avalonia.Fonts.Inter" />
@@ -42,24 +54,38 @@
 
   <ItemGroup>
     <InternalsVisibleTo Include="Csharp.Editor.UnitTests" />
+    <!-- NSubstitute cria os dublês das interfaces internas da App nos testes. -->
+    <InternalsVisibleTo Include="DynamicProxyGenAssembly2" />
   </ItemGroup>
+
+  <!-- No publish, o servidor de dados vai para data-server/, onde o DataServerLauncher procura primeiro. -->
+  <Target Name="PublishDataServer" AfterTargets="Publish">
+    <MSBuild Projects="..\Csharp.Editor.Data.Server\Csharp.Editor.Data.Server.csproj"
+             Targets="Publish"
+             Properties="Configuration=$(Configuration);PublishDir=$(PublishDir)data-server/"
+             RemoveProperties="RuntimeIdentifier;SelfContained;PublishAot;_IsPublishing" />
+  </Target>
 
   <!--
     macOS: o publish monta "Csharp Editor.app" (o nome não pode ser Csharp.Editor.app: no disco sem distinção de maiúsculas, colide com o executável). Solto, o executável morre ao abrir: o nome termina em
     ".App" e o Gatekeeper do macOS 27 o trata como pacote, falha ao registrá-lo e o encerra (ADR-0019).
   -->
-  <Target Name="BundleMacApp" AfterTargets="Publish" Condition="$(RuntimeIdentifier.StartsWith('osx-'))">
+  <Target Name="BundleMacApp" AfterTargets="Publish" DependsOnTargets="PublishDataServer" Condition="$(RuntimeIdentifier.StartsWith('osx-'))">
     <PropertyGroup>
       <MacBundleDir>$(PublishDir)Csharp Editor.app/</MacBundleDir>
     </PropertyGroup>
     <ItemGroup>
       <MacBundleBinary Include="$(PublishDir)$(TargetName)" />
       <MacBundleBinary Include="$(PublishDir)*.dylib" />
+      <MacBundleDataServer Include="$(PublishDir)data-server/**" />
     </ItemGroup>
     <RemoveDir Directories="$(MacBundleDir)" />
     <Copy SourceFiles="Platforms/macOS/Info.plist" DestinationFolder="$(MacBundleDir)Contents" />
     <Copy SourceFiles="@(MacBundleBinary)" DestinationFolder="$(MacBundleDir)Contents/MacOS" />
     <Delete Files="@(MacBundleBinary)" />
+    <!-- O servidor de dados vai nos recursos do pacote, onde o DataServerLauncher procura: o codesign recusa pastas que não são código em Contents/MacOS (ADR-0021). -->
+    <Copy SourceFiles="@(MacBundleDataServer)" DestinationFiles="@(MacBundleDataServer->'$(MacBundleDir)Contents/Resources/data-server/%(RecursiveDir)%(Filename)%(Extension)')" />
+    <RemoveDir Directories="$(PublishDir)data-server" />
     <Exec Command="codesign --force --deep --sign - &quot;$(MacBundleDir)&quot;" Condition="$([MSBuild]::IsOSPlatform('OSX'))" />
   </Target>
 

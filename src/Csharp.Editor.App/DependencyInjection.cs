@@ -80,6 +80,22 @@ internal static class DependencyInjection
             services.AddSingleton<Features.Tests.TestsPanelViewModel>();
             services.AddSingleton<Features.Tests.TestMarkersService>();
             services.AddSingleton<Infrastructure.ShellEnvironment>();
+            services.AddSingleton(new Csharp.Editor.Protocol.Data.DataServerOptions(paths.LogsDirectory, [AppContext.BaseDirectory, Environment.CurrentDirectory]));
+            services.AddSingleton<Csharp.Editor.Protocol.Data.IDataClient>(provider => new Csharp.Editor.Protocol.Data.DataServerClient(
+                provider.GetRequiredService<Csharp.Editor.Protocol.Data.DataServerOptions>(),
+                provider.GetRequiredService<ILoggerFactory>()));
+            services.AddSingleton<Features.Database.IConnectionStore, Features.Database.ConnectionStore>();
+            services.AddSingleton<Features.Database.DatabaseDialogs>();
+            services.AddSingleton<Features.Database.IDatabaseDialogs>(provider => provider.GetRequiredService<Features.Database.DatabaseDialogs>());
+            services.AddSingleton<Features.Database.DatabaseViewModel>();
+            services.AddSingleton<Features.Database.ResultsViewModel>();
+            services.AddSingleton<Features.Database.SqlConsoles>();
+            services.AddSingleton<Features.Database.Agent.AgentDatabases>();
+            services.AddSingleton<Csharp.Editor.Protocol.Agent.Mcp.IMcpTool, Features.Database.Agent.ConnectionsTool>();
+            services.AddSingleton<Csharp.Editor.Protocol.Agent.Mcp.IMcpTool, Features.Database.Agent.FindObjectsTool>();
+            services.AddSingleton<Csharp.Editor.Protocol.Agent.Mcp.IMcpTool, Features.Database.Agent.DescribeTableTool>();
+            services.AddSingleton<Csharp.Editor.Protocol.Agent.Mcp.IMcpTool, Features.Database.Agent.ExplainTool>();
+            services.AddSingleton<Csharp.Editor.Protocol.Agent.Mcp.IMcpTool, Features.Database.Agent.QueryTool>();
             services.AddSingleton<MainWindowViewModel>();
             services.AddSingleton<MainWindow>();
             return services;

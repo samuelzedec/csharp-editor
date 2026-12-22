@@ -1,0 +1,57 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:database="using:Csharp.Editor.App.Features.Database"
+             xmlns:commands="using:Csharp.Editor.App.Features.Commands"
+             x:Class="Csharp.Editor.App.Features.Database.ResultsView"
+             x:DataType="database:ResultsViewModel"
+             x:CompileBindings="True"
+             commands:CommandScope.Context="resultsFocus">
+  <DockPanel>
+    <Border DockPanel.Dock="Top" Classes="DbToolbar">
+      <DockPanel>
+        <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" Spacing="4">
+          <TextBlock Classes="DbPending" Text="Transação aberta" IsVisible="{Binding HasPendingTransaction}" ToolTip.Tip="Há escrita sem commit nesta conexão" />
+          <Button Classes="DbTool" Content="Confirmar" Command="{Binding CommitCommand}" ToolTip.Tip="Commit da transação aberta" />
+          <Button Classes="DbTool" Content="Desfazer" Command="{Binding RollbackCommand}" ToolTip.Tip="Rollback da transação aberta" />
+          <Border Width="1" Background="{DynamicResource Editor.Border}" Margin="4,2" />
+          <Button Classes="DbTool" Content="Mais linhas" Command="{Binding FetchMoreCommand}" ToolTip.Tip="Buscar a próxima página do resultado" />
+          <Button Classes="DbTool" Content="Cancelar" Command="{Binding CancelCommand}" IsVisible="{Binding IsRunning}" ToolTip.Tip="Cancelar a execução" />
+        </StackPanel>
+        <TextBlock DockPanel.Dock="Left" Classes="DbLabel" Text="{Binding ConnectionText}" Margin="4,0,10,0" />
+        <ListBox Classes="DbSections" ItemsSource="{Binding Entries}" SelectedItem="{Binding Selected}">
+          <ListBox.ItemsPanel>
+            <ItemsPanelTemplate>
+              <StackPanel Orientation="Horizontal" />
+            </ItemsPanelTemplate>
+          </ListBox.ItemsPanel>
+          <ListBox.ItemTemplate>
+            <DataTemplate x:DataType="database:ResultEntry">
+              <TextBlock Text="{Binding Title}" Classes.Failed="{Binding HasError}" ToolTip.Tip="{Binding Sql}" />
+            </DataTemplate>
+          </ListBox.ItemTemplate>
+        </ListBox>
+      </DockPanel>
+    </Border>
+
+    <Panel>
+      <StackPanel Classes="DbEmpty" IsVisible="{Binding IsEmpty}">
+        <TextBlock Text="Execute uma instrução no console SQL: ⌘/Ctrl+Enter roda a do cursor e ⌘/Ctrl+Shift+Enter, o script." />
+      </StackPanel>
+      <DockPanel IsVisible="{Binding HasSelection}">
+        <Border DockPanel.Dock="Top" Classes="DbError" IsVisible="{Binding Selected.HasError, FallbackValue=False}">
+          <SelectableTextBlock Text="{Binding Selected.Error, FallbackValue={x:Null}}" TextWrapping="Wrap" />
+        </Border>
+        <Border DockPanel.Dock="Bottom" Classes="ResultMessages" IsVisible="{Binding Selected.HasMessages, FallbackValue=False}">
+          <ScrollViewer>
+            <SelectableTextBlock Classes="CellValue" Text="{Binding Selected.Messages, FallbackValue={x:Null}}" />
+          </ScrollViewer>
+        </Border>
+        <TextBlock DockPanel.Dock="Top" Classes="ResultSummary" Text="{Binding Selected.Summary, FallbackValue={x:Null}}" IsVisible="{Binding !Selected.HasGrid, FallbackValue=True}" />
+        <DockPanel IsVisible="{Binding Selected.HasGrid, FallbackValue=False}">
+          <TextBlock DockPanel.Dock="Bottom" Classes="DbStatus" Margin="8,3" Text="{Binding Selected.Summary, FallbackValue={x:Null}}" />
+          <database:ResultGrid Name="Grid" Data="{Binding Selected.Grid, FallbackValue={x:Null}}" commands:CommandScope.Context="resultsGrid" />
+        </DockPanel>
+      </DockPanel>
+    </Panel>
+  </DockPanel>
+</UserControl>

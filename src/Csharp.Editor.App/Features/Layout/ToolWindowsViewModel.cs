@@ -18,6 +18,13 @@ internal sealed partial class ToolWindowsViewModel(ILayoutStore store, TimeSpan?
     [ObservableProperty]
     public partial double ExplorerWidth { get; set; } = LayoutState.Default.ExplorerWidth;
 
+    /// <summary>
+    /// O painel da esquerda mostra o Explorer ou o Banco de dados, um de cada vez. Não é salvo: a IDE abre
+    /// no Explorer.
+    /// </summary>
+    [ObservableProperty]
+    public partial bool IsDatabaseView { get; set; }
+
     [ObservableProperty]
     public partial bool IsProblemsVisible { get; set; } = LayoutState.Default.ProblemsVisible;
 
@@ -32,7 +39,11 @@ internal sealed partial class ToolWindowsViewModel(ILayoutStore store, TimeSpan?
     [ObservableProperty]
     public partial bool IsTestsVisible { get; set; }
 
-    public bool IsBottomVisible => IsProblemsVisible || IsTerminalVisible || IsTestsVisible;
+    /// <summary>Resultados do console SQL no painel de baixo. Não é salvo: só faz sentido depois de executar.</summary>
+    [ObservableProperty]
+    public partial bool IsResultsVisible { get; set; }
+
+    public bool IsBottomVisible => IsProblemsVisible || IsTerminalVisible || IsTestsVisible || IsResultsVisible;
     [ObservableProperty]
     public partial bool IsClaudeVisible { get; set; } = LayoutState.Default.ClaudeVisible;
 
@@ -68,9 +79,25 @@ internal sealed partial class ToolWindowsViewModel(ILayoutStore store, TimeSpan?
         }
     }
 
-    public void ToggleExplorer() => IsExplorerVisible = !IsExplorerVisible;
+    /// <summary>Mostra o Explorer; se ele já está à vista, esconde o painel.</summary>
+    public void ToggleExplorer() => ToggleSide(database: false);
 
-    /// <summary>Problemas, Terminal e Testes dividem o painel de baixo: mostrar um esconde os outros.</summary>
+    /// <summary>Mostra o Banco de dados no painel da esquerda; se ele já está à vista, esconde o painel.</summary>
+    public void ToggleDatabase() => ToggleSide(database: true);
+
+    private void ToggleSide(bool database)
+    {
+        if (IsExplorerVisible && IsDatabaseView == database)
+        {
+            IsExplorerVisible = false;
+            return;
+        }
+
+        IsDatabaseView = database;
+        IsExplorerVisible = true;
+    }
+
+    /// <summary>Problemas, Terminal, Testes e Resultados dividem o painel de baixo: mostrar um esconde os outros.</summary>
     public void ToggleProblems()
     {
         if (IsProblemsVisible)
@@ -79,7 +106,7 @@ internal sealed partial class ToolWindowsViewModel(ILayoutStore store, TimeSpan?
             return;
         }
 
-        (IsTerminalVisible, IsTestsVisible) = (false, false);
+        (IsTerminalVisible, IsTestsVisible, IsResultsVisible) = (false, false, false);
         IsProblemsVisible = true;
     }
 
@@ -91,7 +118,7 @@ internal sealed partial class ToolWindowsViewModel(ILayoutStore store, TimeSpan?
             return;
         }
 
-        (IsProblemsVisible, IsTestsVisible) = (false, false);
+        (IsProblemsVisible, IsTestsVisible, IsResultsVisible) = (false, false, false);
         IsTerminalVisible = true;
     }
 
@@ -109,8 +136,26 @@ internal sealed partial class ToolWindowsViewModel(ILayoutStore store, TimeSpan?
     /// <summary>Mostra Testes (executar um teste com o painel fechado abre o painel).</summary>
     public void ShowTests()
     {
-        (IsProblemsVisible, IsTerminalVisible) = (false, false);
+        (IsProblemsVisible, IsTerminalVisible, IsResultsVisible) = (false, false, false);
         IsTestsVisible = true;
+    }
+
+    public void ToggleResults()
+    {
+        if (IsResultsVisible)
+        {
+            IsResultsVisible = false;
+            return;
+        }
+
+        ShowResults();
+    }
+
+    /// <summary>Mostra os resultados sem alternar (ao executar uma instrução).</summary>
+    public void ShowResults()
+    {
+        (IsProblemsVisible, IsTerminalVisible, IsTestsVisible) = (false, false, false);
+        IsResultsVisible = true;
     }
 
     /// <summary>Tamanho vindo do divisor; ignorado se o painel estiver escondido ou o valor for inválido.</summary>
@@ -135,7 +180,7 @@ internal sealed partial class ToolWindowsViewModel(ILayoutStore store, TimeSpan?
     protected override void OnPropertyChanged(System.ComponentModel.PropertyChangedEventArgs e)
     {
         base.OnPropertyChanged(e);
-        if (_loading || e.PropertyName is nameof(Saving) or nameof(State) or nameof(IsTerminalVisible) or nameof(IsTestsVisible))
+        if (_loading || e.PropertyName is nameof(Saving) or nameof(State) or nameof(IsTerminalVisible) or nameof(IsTestsVisible) or nameof(IsResultsVisible) or nameof(IsDatabaseView))
             return;
 
         _pendingSave?.Cancel();

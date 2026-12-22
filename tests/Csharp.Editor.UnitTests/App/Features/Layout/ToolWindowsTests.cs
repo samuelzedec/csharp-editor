@@ -111,4 +111,68 @@ public sealed class ToolWindowsTests : IAsyncDisposable
     }
 
     public ValueTask DisposeAsync() => _shell.DisposeAsync();
+
+    [Fact(DisplayName = "Deve trocar o painel da esquerda para o Banco de dados e esconder quando já estiver à vista")]
+    [Trait("Category", "Success")]
+    public void ToggleDatabase_FromExplorer_ShouldSwitchThenHide()
+    {
+        // Arrange
+        var windows = new ToolWindowsViewModel(NSubstitute.Substitute.For<ILayoutStore>(), TimeSpan.Zero) { IsExplorerVisible = true };
+
+        // Act
+        windows.ToggleDatabase();
+        var switched = (windows.IsExplorerVisible, windows.IsDatabaseView);
+        windows.ToggleDatabase();
+
+        // Assert
+        switched.ShouldBe((true, true));
+        windows.IsExplorerVisible.ShouldBeFalse();
+    }
+
+    [Fact(DisplayName = "Deve voltar para o Explorer sem fechar o painel quando o Banco de dados estiver à vista")]
+    [Trait("Category", "Success")]
+    public void ToggleExplorer_FromDatabase_ShouldSwitchBack()
+    {
+        // Arrange
+        var windows = new ToolWindowsViewModel(NSubstitute.Substitute.For<ILayoutStore>(), TimeSpan.Zero) { IsExplorerVisible = true, IsDatabaseView = true };
+
+        // Act
+        windows.ToggleExplorer();
+
+        // Assert
+        windows.IsExplorerVisible.ShouldBeTrue();
+        windows.IsDatabaseView.ShouldBeFalse();
+    }
+
+    [Fact(DisplayName = "Deve mostrar os resultados no lugar de Problemas e do Terminal")]
+    [Trait("Category", "Success")]
+    public void ShowResults_ProblemsVisible_ShouldReplaceBottomView()
+    {
+        // Arrange
+        var windows = new ToolWindowsViewModel(NSubstitute.Substitute.For<ILayoutStore>(), TimeSpan.Zero) { IsProblemsVisible = true };
+
+        // Act
+        windows.ShowResults();
+
+        // Assert
+        windows.IsResultsVisible.ShouldBeTrue();
+        windows.IsProblemsVisible.ShouldBeFalse();
+        windows.IsBottomVisible.ShouldBeTrue();
+    }
+
+    [Fact(DisplayName = "Deve esconder os resultados ao alternar com eles visíveis")]
+    [Trait("Category", "Success")]
+    public void ToggleResults_Visible_ShouldHide()
+    {
+        // Arrange
+        var windows = new ToolWindowsViewModel(NSubstitute.Substitute.For<ILayoutStore>(), TimeSpan.Zero);
+        windows.ShowResults();
+
+        // Act
+        windows.ToggleResults();
+
+        // Assert
+        windows.IsResultsVisible.ShouldBeFalse();
+        windows.IsBottomVisible.ShouldBeFalse();
+    }
 }

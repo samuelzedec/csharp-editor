@@ -1,9 +1,12 @@
 using System.Text;
 
 using Csharp.Editor.App.Features.Editor;
+using Csharp.Editor.Core.Language;
 using Csharp.Editor.Core.Text;
 using Csharp.Editor.Protocol.Lsp.Documents;
 using Csharp.Editor.UnitTests.Fakers;
+
+using NSubstitute;
 
 namespace Csharp.Editor.UnitTests.App.Features.Editor;
 
@@ -165,9 +168,150 @@ public sealed class EditorWorkspaceViewModelTests : IAsyncDisposable
         snapshot.Keys.ShouldBe([DocumentUri.FromFilePath(first)]);
     }
 
+    [Fact(DisplayName = "Deve manter o arquivo aberto quando o gancho de fechar recusa")]
+    [Trait("Category", "Failed")]
+    public async Task CloseAsync_BeforeCloseRefuses_ShouldKeepTab()
+    {
+        // Arrange
+        var workspace = new EditorWorkspaceViewModel(_sync);
+        var document = await workspace.OpenAsync(Write("console.sql", "select 1"));
+        workspace.BeforeClose = _ => Task.FromResult(false);
+
+        // Act
+        var closed = await workspace.CloseAsync(document);
+
+        // Assert
+        closed.ShouldBeFalse();
+        workspace.Tabs.ShouldHaveSingleItem();
+    }
+
+    [Fact(DisplayName = "Deve pedir o completar de arquivos fora do C# à fonte do documento, com o deslocamento do cursor")]
+    [Trait("Category", "Success")]
+    public async Task CompletionAsync_DocumentCompletion_ShouldUseOffset()
+    {
+        // Arrange
+        var workspace = new EditorWorkspaceViewModel(_sync);
+        var document = (await workspace.OpenAsync(Write("console.sql", "select 1;\nselect c")))!;
+        var source = Substitute.For<IDocumentCompletion>();
+        source.Handles(document).Returns(true);
+        var expected = new CompletionList([new CompletionEntry("cliente", CompletionKind.Class)], false);
+        source.CompleteAsync(document, 18, true, Arg.Any<CancellationToken>()).Returns(expected);
+        workspace.DocumentCompletion = source;
+
+        // Act
+        var result = await workspace.CompletionAsync(document, new TextPosition(1, 8), null, TestContext.Current.CancellationToken);
+
+        // Assert
+        result.Value.ShouldBe(expected);
+        workspace.CanComplete(document).ShouldBeTrue();
+    }
+
     public async ValueTask DisposeAsync()
     {
         await _sync.DisposeAsync();
         Directory.Delete(_root, recursive: true);
+    }
+
+    private sealed class FakeContentTab : ContentTab
+    {
+        public int ClosedCount { get; private set; }
+
+        public override void Closed() => ClosedCount++;
+    }
+
+    [Fact(DisplayName = "Deve abrir a aba sem texto ao lado da ativa e deixar a aba de texto ativa nula")]
+    [Trait("Category", "Success")]
+    public async Task Show_ContentTab_ShouldInsertAfterActiveAndClearTextTab()
+    {
+        // Arrange
+        var workspace = new EditorWorkspaceViewModel(_sync);
+        var first = await workspace.OpenAsync(Write("First.cs", "class First {}"));
+        var second = await workspace.OpenAsync(Write("Second.cs", "class Second {}"));
+        workspace.ActiveTab = first;
+        var tab = new FakeContentTab { Title = "cliente" };
+
+        // Act
+        workspace.Show(tab);
+
+        // Assert
+        workspace.Items.ShouldBe([first!, tab, second!]);
+        workspace.Tabs.ShouldBe([first!, second!]);
+        workspace.ActiveItem.ShouldBe(tab);
+        workspace.ActiveTab.ShouldBeNull();
+        workspace.ActiveOther.ShouldBe(tab);
+        workspace.HasTabs.ShouldBeTrue();
+        workspace.HasTextTab.ShouldBeFalse();
+    }
+
+    [Fact(DisplayName = "Deve ativar a aba existente com a mesma chave em vez de abrir outra")]
+    [Trait("Category", "Success")]
+    public void Show_SameKey_ShouldReuseTab()
+    {
+        // Arrange
+        var workspace = new EditorWorkspaceViewModel(_sync);
+        var tab = workspace.Show(new FakeContentTab { Title = "cliente" });
+        workspace.Show(new FakeContentTab { Title = "pedido" });
+
+        // Act
+        var shown = workspace.Show(new FakeContentTab { Title = "cliente" }, existing => existing.Title == "cliente");
+
+        // Assert
+        shown.ShouldBe(tab);
+        workspace.Items.Count.ShouldBe(2);
+        workspace.ActiveItem.ShouldBe(tab);
+    }
+
+    [Fact(DisplayName = "Deve fechar a aba sem texto, avisar a aba e ativar a vizinha")]
+    [Trait("Category", "Success")]
+    public async Task CloseItemAsync_ContentTab_ShouldCloseAndActivateNeighbor()
+    {
+        // Arrange
+        var workspace = new EditorWorkspaceViewModel(_sync);
+        var document = await workspace.OpenAsync(Write("Order.cs", "class Order {}"));
+        var tab = workspace.Show(new FakeContentTab { Title = "cliente" });
+
+        // Act
+        var closed = await workspace.CloseItemAsync(tab);
+
+        // Assert
+        closed.ShouldBeTrue();
+        tab.ClosedCount.ShouldBe(1);
+        workspace.Items.ShouldBe([document!]);
+        workspace.ActiveTab.ShouldBe(document);
+    }
+
+    [Fact(DisplayName = "Deve manter a aba sem texto no lugar quando um arquivo antes dela fechar")]
+    [Trait("Category", "Success")]
+    public async Task CloseAsync_DocumentBeforeContentTab_ShouldKeepOrder()
+    {
+        // Arrange
+        var workspace = new EditorWorkspaceViewModel(_sync);
+        var first = await workspace.OpenAsync(Write("First.cs", "class First {}"));
+        var tab = workspace.Show(new FakeContentTab { Title = "cliente" });
+        var last = await workspace.OpenAsync(Write("Last.cs", "class Last {}"));
+
+        // Act
+        await workspace.CloseAsync(first);
+
+        // Assert
+        workspace.Items.ShouldBe([tab, last!]);
+    }
+
+    [Fact(DisplayName = "Deve fechar também as abas sem texto ao fechar tudo")]
+    [Trait("Category", "Success")]
+    public async Task ConfirmCloseAllAsync_WithContentTab_ShouldCloseEverything()
+    {
+        // Arrange
+        var workspace = new EditorWorkspaceViewModel(_sync);
+        await workspace.OpenAsync(Write("Order.cs", "class Order {}"));
+        var tab = workspace.Show(new FakeContentTab { Title = "cliente" });
+
+        // Act
+        await workspace.ConfirmCloseAllAsync();
+
+        // Assert
+        workspace.Items.ShouldBeEmpty();
+        workspace.ActiveItem.ShouldBeNull();
+        tab.ClosedCount.ShouldBe(1);
     }
 }

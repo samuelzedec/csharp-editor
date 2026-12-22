@@ -11,7 +11,14 @@ namespace Csharp.Editor.App.Features.Editor;
 /// Menu de ações rápidas pedido para uma versão do documento; vale só enquanto o texto não mudar.
 /// <paramref name="Problem"/> é o problema da linha que dá para mandar ao Claude.
 /// </summary>
-internal sealed record QuickActionsMenu(EditorDocumentViewModel Document, int Version, IReadOnlyList<CodeActionEntry> Actions, EditorDiagnostic? Problem = null);
+internal sealed record QuickActionsMenu(EditorDocumentViewModel Document, int Version, IReadOnlyList<CodeActionEntry> Actions, EditorDiagnostic? Problem = null)
+{
+    /// <summary>Comandos de outras features para o ponto do cursor (abrir a tabela do SQL), depois das ações do servidor.</summary>
+    public IReadOnlyList<QuickCommand> Commands { get; init; } = [];
+}
+
+/// <summary>Um comando registrado oferecido no menu de ações rápidas.</summary>
+internal sealed record QuickCommand(string Title, System.Windows.Input.ICommand Command);
 
 /// <summary>
 /// Ações rápidas (<c>Alt+Enter</c>) e a lâmpada da margem. A lâmpada consulta o servidor com debounce
@@ -66,13 +73,17 @@ internal sealed partial class QuickActionsViewModel : ObservableObject
             return null;
 
         var problem = document.ProblemAtCaret is { } found && _workspace.FixProblem?.CanExecute(found) == true ? found : null;
-        if (actions.Count == 0 && problem is null)
+        var commands = _workspace.QuickCommands is { } source ? await source(document) : [];
+        if (document.Version != version || !ReferenceEquals(document, _workspace.ActiveTab))
+            return null;
+
+        if (actions.Count == 0 && problem is null && commands.Count == 0)
         {
             _workspace.Notice = "Nenhuma ação rápida disponível aqui.";
             return null;
         }
 
-        var menu = new QuickActionsMenu(document, version, actions, problem);
+        var menu = new QuickActionsMenu(document, version, actions, problem) { Commands = commands };
         MenuRequested?.Invoke(menu);
         return menu;
     }

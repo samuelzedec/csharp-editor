@@ -1,0 +1,251 @@
+<Styles xmlns="https://github.com/avaloniaui"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+  <!-- Banco de dados: painel lateral, aba de tabela e diálogos (spec 07, E2). Só tokens de Tokens.axaml. -->
+
+  <Style Selector="Button.DbTool">
+    <Setter Property="Background" Value="Transparent" />
+    <Setter Property="BorderThickness" Value="0" />
+    <Setter Property="Padding" Value="6,4" />
+    <Setter Property="MinHeight" Value="0" />
+    <Setter Property="CornerRadius" Value="4" />
+    <Setter Property="Foreground" Value="{DynamicResource Editor.Foreground.Muted}" />
+    <Setter Property="FontSize" Value="12" />
+  </Style>
+  <Style Selector="Button.DbTool:pointerover /template/ ContentPresenter#PART_ContentPresenter">
+    <Setter Property="Background" Value="{DynamicResource Editor.Background.Hover}" />
+    <Setter Property="Foreground" Value="{DynamicResource Editor.Foreground}" />
+  </Style>
+  <Style Selector="Button.DbTool:disabled /template/ ContentPresenter#PART_ContentPresenter">
+    <Setter Property="Background" Value="Transparent" />
+  </Style>
+  <Style Selector="Button.DbTool:disabled">
+    <Setter Property="Opacity" Value="0.4" />
+  </Style>
+  <Style Selector="Button.DbTool PathIcon">
+    <Setter Property="Width" Value="13" />
+    <Setter Property="Height" Value="13" />
+  </Style>
+
+  <Style Selector="TextBox.DbFilter">
+    <Setter Property="Margin" Value="8,0,8,6" />
+    <Setter Property="FontSize" Value="12" />
+    <Setter Property="MinHeight" Value="26" />
+    <Setter Property="Padding" Value="8,3" />
+  </Style>
+
+  <Style Selector="Border.DbNotice">
+    <Setter Property="Margin" Value="8,0,8,6" />
+    <Setter Property="Padding" Value="8,6" />
+    <Setter Property="CornerRadius" Value="4" />
+    <Setter Property="Background" Value="{DynamicResource Editor.Background.Raised}" />
+  </Style>
+  <Style Selector="Border.DbNotice TextBlock">
+    <Setter Property="FontSize" Value="12" />
+    <Setter Property="TextWrapping" Value="Wrap" />
+  </Style>
+
+  <Style Selector="PathIcon.DbNodeIcon">
+    <Setter Property="Width" Value="13" />
+    <Setter Property="Height" Value="13" />
+    <Setter Property="Foreground" Value="{DynamicResource Editor.Foreground.Muted}" />
+  </Style>
+  <Style Selector="PathIcon.DbNodeIcon.Connection">
+    <Setter Property="Foreground" Value="{DynamicResource Editor.Foreground}" />
+  </Style>
+  <Style Selector="PathIcon.DbNodeIcon.Green">
+    <Setter Property="Foreground" Value="{DynamicResource Editor.Success}" />
+  </Style>
+  <Style Selector="PathIcon.DbNodeIcon.Yellow">
+    <Setter Property="Foreground" Value="{DynamicResource Editor.Warning}" />
+  </Style>
+  <Style Selector="PathIcon.DbNodeIcon.Red">
+    <Setter Property="Foreground" Value="{DynamicResource Editor.Error}" />
+  </Style>
+  <Style Selector="PathIcon.DbNodeIcon.Blue">
+    <Setter Property="Foreground" Value="{DynamicResource Editor.Accent}" />
+  </Style>
+  <Style Selector="TextBlock.DbDetail">
+    <Setter Property="Foreground" Value="{DynamicResource Editor.Foreground.Muted}" />
+    <Setter Property="FontSize" Value="11" />
+    <Setter Property="VerticalAlignment" Value="Center" />
+    <Setter Property="TextTrimming" Value="CharacterEllipsis" />
+  </Style>
+  <Style Selector="TextBlock.DbName.Dimmed">
+    <Setter Property="Foreground" Value="{DynamicResource Editor.Foreground.Muted}" />
+    <Setter Property="FontStyle" Value="Italic" />
+  </Style>
+  <Style Selector="TextBlock.DbName.Invalid">
+    <Setter Property="Foreground" Value="{DynamicResource Editor.Error}" />
+  </Style>
+  <Style Selector="Ellipse.DbConnecting">
+    <Setter Property="Width" Value="6" />
+    <Setter Property="Height" Value="6" />
+    <Setter Property="Fill" Value="{DynamicResource Editor.Warning}" />
+    <Setter Property="VerticalAlignment" Value="Center" />
+  </Style>
+  <Style Selector="Ellipse.DbConnected">
+    <Setter Property="Width" Value="6" />
+    <Setter Property="Height" Value="6" />
+    <Setter Property="Fill" Value="{DynamicResource Editor.Success}" />
+    <Setter Property="VerticalAlignment" Value="Center" />
+  </Style>
+
+  <Style Selector="StackPanel.DbEmpty">
+    <Setter Property="Margin" Value="16,24" />
+    <Setter Property="Spacing" Value="10" />
+  </Style>
+  <Style Selector="StackPanel.DbEmpty TextBlock">
+    <Setter Property="TextWrapping" Value="Wrap" />
+  </Style>
+  <Style Selector="Button.DbLink">
+    <Setter Property="Background" Value="Transparent" />
+    <Setter Property="BorderThickness" Value="0" />
+    <Setter Property="Padding" Value="0,2" />
+    <Setter Property="Foreground" Value="{DynamicResource Editor.Accent}" />
+    <Setter Property="HorizontalAlignment" Value="Left" />
+  </Style>
+  <Style Selector="Button.DbLink:pointerover /template/ ContentPresenter#PART_ContentPresenter">
+    <Setter Property="Background" Value="Transparent" />
+    <Setter Property="Foreground" Value="{DynamicResource Editor.Foreground}" />
+  </Style>
+
+  <!-- aba de tabela -->
+  <Style Selector="Border.DbToolbar">
+    <Setter Property="BorderBrush" Value="{DynamicResource Editor.Border}" />
+    <Setter Property="BorderThickness" Value="0,0,0,1" />
+    <Setter Property="Padding" Value="8,4" />
+    <Setter Property="Background" Value="{DynamicResource Editor.Background.Panel}" />
+  </Style>
+  <Style Selector="ListBox.DbSections">
+    <Setter Property="Background" Value="Transparent" />
+    <Setter Property="BorderThickness" Value="0" />
+    <Setter Property="Padding" Value="0" />
+  </Style>
+  <Style Selector="ListBox.DbSections ListBoxItem">
+    <Setter Property="Padding" Value="10,4" />
+    <Setter Property="MinHeight" Value="0" />
+    <Setter Property="CornerRadius" Value="4" />
+    <Setter Property="Margin" Value="0,0,2,0" />
+    <Setter Property="Foreground" Value="{DynamicResource Editor.Foreground.Muted}" />
+    <Setter Property="FontSize" Value="12" />
+  </Style>
+  <Style Selector="ListBox.DbSections ListBoxItem:selected /template/ ContentPresenter#PART_ContentPresenter">
+    <Setter Property="Background" Value="{DynamicResource Editor.Background.Hover}" />
+  </Style>
+  <Style Selector="ListBox.DbSections ListBoxItem:selected">
+    <Setter Property="Foreground" Value="{DynamicResource Editor.Foreground}" />
+  </Style>
+  <Style Selector="TextBlock.DbStatus">
+    <Setter Property="Foreground" Value="{DynamicResource Editor.Foreground.Muted}" />
+    <Setter Property="FontSize" Value="12" />
+    <Setter Property="VerticalAlignment" Value="Center" />
+  </Style>
+  <Style Selector="Border.FilterChip">
+    <Setter Property="Background" Value="{DynamicResource Editor.Background.Selection}" />
+    <Setter Property="CornerRadius" Value="10" />
+    <Setter Property="Padding" Value="8,1,2,1" />
+    <Setter Property="Margin" Value="0,0,6,0" />
+  </Style>
+  <Style Selector="Border.FilterChip TextBlock">
+    <Setter Property="FontSize" Value="12" />
+    <Setter Property="VerticalAlignment" Value="Center" />
+  </Style>
+  <Style Selector="Border.FilterEditor">
+    <Setter Property="Background" Value="{DynamicResource Editor.Background.Raised}" />
+    <Setter Property="BorderBrush" Value="{DynamicResource Editor.Border}" />
+    <Setter Property="BorderThickness" Value="0,0,0,1" />
+    <Setter Property="Padding" Value="8,6" />
+  </Style>
+  <Style Selector="Border.FilterEditor ComboBox, Border.FilterEditor TextBox">
+    <Setter Property="FontSize" Value="12" />
+    <Setter Property="MinHeight" Value="26" />
+  </Style>
+  <Style Selector="Border.DbError">
+    <Setter Property="Background" Value="{DynamicResource Editor.Background.Raised}" />
+    <Setter Property="BorderBrush" Value="{DynamicResource Editor.Error}" />
+    <Setter Property="BorderThickness" Value="2,0,0,0" />
+    <Setter Property="Padding" Value="10,6" />
+  </Style>
+  <Style Selector="Border.ValuePanel">
+    <Setter Property="Background" Value="{DynamicResource Editor.Background.Panel}" />
+    <Setter Property="BorderBrush" Value="{DynamicResource Editor.Border}" />
+    <Setter Property="BorderThickness" Value="1,0,0,0" />
+  </Style>
+  <Style Selector="SelectableTextBlock.CellValue">
+    <Setter Property="FontFamily" Value="{StaticResource Font.Code}" />
+    <Setter Property="FontSize" Value="12" />
+    <Setter Property="TextWrapping" Value="Wrap" />
+    <Setter Property="Margin" Value="10,8" />
+  </Style>
+
+  <!-- diálogos -->
+  <Style Selector="TextBlock.DbLabel">
+    <Setter Property="Foreground" Value="{DynamicResource Editor.Foreground.Muted}" />
+    <Setter Property="FontSize" Value="12" />
+    <Setter Property="VerticalAlignment" Value="Center" />
+    <Setter Property="Margin" Value="0,0,12,0" />
+  </Style>
+  <Style Selector="TextBlock.DbStatusError">
+    <Setter Property="Foreground" Value="{DynamicResource Editor.Error}" />
+  </Style>
+
+  <!-- console e plano -->
+  <Style Selector="TextBlock.DbPending">
+    <Setter Property="Foreground" Value="{DynamicResource Editor.Warning}" />
+    <Setter Property="FontSize" Value="12" />
+    <Setter Property="VerticalAlignment" Value="Center" />
+    <Setter Property="Margin" Value="4,0" />
+  </Style>
+  <Style Selector="Border.DbAlert">
+    <Setter Property="Background" Value="{DynamicResource Editor.Background.Raised}" />
+    <Setter Property="BorderBrush" Value="{DynamicResource Editor.Warning}" />
+    <Setter Property="BorderThickness" Value="2,0,0,0" />
+    <Setter Property="Padding" Value="10,5" />
+    <Setter Property="Margin" Value="0,0,0,1" />
+  </Style>
+  <Style Selector="Border.DbAlert TextBlock">
+    <Setter Property="FontSize" Value="12" />
+    <Setter Property="TextWrapping" Value="Wrap" />
+  </Style>
+  <Style Selector="ListBox.DbSections ListBoxItem TextBlock.Failed">
+    <Setter Property="Foreground" Value="{DynamicResource Editor.Error}" />
+  </Style>
+  <Style Selector="Border.ResultMessages">
+    <Setter Property="Background" Value="{DynamicResource Editor.Background.Panel}" />
+    <Setter Property="BorderBrush" Value="{DynamicResource Editor.Border}" />
+    <Setter Property="BorderThickness" Value="0,1,0,0" />
+    <Setter Property="MaxHeight" Value="120" />
+  </Style>
+  <Style Selector="TextBlock.ResultSummary">
+    <Setter Property="Foreground" Value="{DynamicResource Editor.Foreground.Muted}" />
+    <Setter Property="FontSize" Value="13" />
+    <Setter Property="Margin" Value="12,10" />
+  </Style>
+  <Style Selector="Border.DbFound">
+    <Setter Property="BorderBrush" Value="{DynamicResource Editor.Border}" />
+    <Setter Property="BorderThickness" Value="0,1,0,0" />
+    <Setter Property="Padding" Value="10,6,8,8" />
+  </Style>
+  <Style Selector="TextBlock.DbFoundHeader">
+    <Setter Property="FontSize" Value="11" />
+    <Setter Property="FontWeight" Value="SemiBold" />
+    <Setter Property="Foreground" Value="{DynamicResource Editor.Foreground.Muted}" />
+    <Setter Property="Margin" Value="0,0,0,4" />
+  </Style>
+  <Style Selector="Grid.DbFoundRow">
+    <Setter Property="Margin" Value="0,3" />
+  </Style>
+  <Style Selector="Grid.DbFoundRow TextBlock">
+    <Setter Property="FontSize" Value="12" />
+  </Style>
+  <Style Selector="TextBlock.DbFoundDetail">
+    <Setter Property="FontSize" Value="11" />
+    <Setter Property="Foreground" Value="{DynamicResource Editor.Foreground.Muted}" />
+  </Style>
+  <Style Selector="Button.DbFoundCreate">
+    <Setter Property="FontSize" Value="11" />
+    <Setter Property="Padding" Value="8,3" />
+    <Setter Property="Margin" Value="8,0,0,0" />
+    <Setter Property="VerticalAlignment" Value="Center" />
+  </Style>
+</Styles>

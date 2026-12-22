@@ -37,6 +37,10 @@ internal sealed partial class StatusBarViewModel : ObservableObject
     /// <summary>Abre o painel de configurações na seção Editor (clique em "Espaços: N").</summary>
     public System.Windows.Input.ICommand? OpenIndentationSettings { get; set; }
 
+    /// <summary>Conexões com escrita sem commit no console SQL; nulo quando não há.</summary>
+    [ObservableProperty]
+    public partial string? TransactionText { get; set; }
+
     public string StatusText => Status switch
     {
         ServerStatus.Starting => "Iniciando",

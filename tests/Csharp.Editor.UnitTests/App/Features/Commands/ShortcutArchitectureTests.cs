@@ -20,8 +20,11 @@ public sealed class ShortcutArchitectureTests
         // nativo também o usa como key equivalent, mas executa o mesmo comando pelo registro.
         // TerminalView usa o KeyDown como entrada de texto para o shell (setas, Enter, Ctrl+C viram
         // bytes do PTY), não como atalho: o roteador roda antes, na fase túnel (ADR-0014).
+        // ResultGrid usa o KeyDown só para mover a célula com setas, Page Up/Down, Home e End sem
+        // modificador, como um ListBox faz; atalhos da grade (copiar, seguir a chave) vêm do keymap.
         var allowed = new Dictionary<string, string>(StringComparer.Ordinal)
         {
+            [Path.Combine("Features", "Database", "ResultGrid.cs")] = "KeyDown",
             [Path.Combine("Features", "Menu", "MenuBuilder.cs")] = "KeyGesture",
             [Path.Combine("Features", "Terminal", "TerminalView.cs")] = "KeyDown",
         };

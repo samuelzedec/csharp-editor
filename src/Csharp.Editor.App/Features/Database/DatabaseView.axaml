@@ -1,0 +1,114 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:database="using:Csharp.Editor.App.Features.Database"
+             xmlns:editor="using:Csharp.Editor.App.Features.Editor"
+             xmlns:commands="using:Csharp.Editor.App.Features.Commands"
+             x:Class="Csharp.Editor.App.Features.Database.DatabaseView"
+             x:DataType="database:DatabaseViewModel"
+             x:CompileBindings="True"
+             commands:CommandScope.Context="databaseFocus">
+  <DockPanel>
+    <Grid DockPanel.Dock="Top" ColumnDefinitions="*,Auto" Classes="ExplorerHeader">
+      <TextBlock Grid.Column="0" Classes="PanelHeader" Text="Banco de dados" />
+      <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="2" VerticalAlignment="Center" Margin="0,0,6,0">
+        <Button Classes="DbTool" Command="{Binding NewConnectionCommand}" ToolTip.Tip="Nova conexão">
+          <PathIcon Data="M7,2h2v5h5v2H9v5H7V9H2V7h5z" />
+        </Button>
+        <Button Classes="DbTool" Command="{Binding RefreshCommand}" ToolTip.Tip="Recarregar">
+          <PathIcon Data="M8,2a6,6 0 1 0 5.7,7.9l-1.9,-0.6A4,4 0 1 1 10.9,5.1L9,7h5V2l-1.7,1.7A6,6 0 0 0 8,2z" />
+        </Button>
+        <Button Classes="DbTool" Command="{Binding DisconnectCommand}" ToolTip.Tip="Desconectar">
+          <PathIcon Data="M3,3h10v10H3z" />
+        </Button>
+      </StackPanel>
+    </Grid>
+    <TextBox DockPanel.Dock="Top" Classes="DbFilter" Text="{Binding Filter}" PlaceholderText="Filtrar objetos carregados" IsVisible="{Binding !IsEmpty}" />
+    <Border DockPanel.Dock="Top" Classes="DbNotice" IsVisible="{Binding HasNotice}">
+      <DockPanel>
+        <Button DockPanel.Dock="Right" Classes="TabClose" Content="×" ToolTip.Tip="Dispensar" Click="OnDismissNotice" VerticalAlignment="Top" />
+        <TextBlock Text="{Binding Notice}" />
+      </DockPanel>
+    </Border>
+    <Border DockPanel.Dock="Bottom" Classes="DbFound" IsVisible="{Binding HasFound}">
+      <StackPanel>
+        <TextBlock Classes="DbFoundHeader" Text="Na solução" />
+        <ItemsControl ItemsSource="{Binding Found}">
+          <ItemsControl.ItemTemplate>
+            <DataTemplate x:DataType="database:FoundConnection">
+              <Grid ColumnDefinitions="*,Auto" Classes="DbFoundRow">
+                <StackPanel Grid.Column="0" VerticalAlignment="Center">
+                  <TextBlock Text="{Binding Title}" TextTrimming="CharacterEllipsis" />
+                  <TextBlock Classes="DbFoundDetail" Text="{Binding Detail}" TextTrimming="CharacterEllipsis" ToolTip.Tip="{Binding File}" />
+                </StackPanel>
+                <Button Grid.Column="1" Classes="DbFoundCreate" Content="Criar conexão"
+                        Command="{Binding $parent[UserControl].((database:DatabaseViewModel)DataContext).CreateFromFoundCommand}"
+                        CommandParameter="{Binding}" />
+              </Grid>
+            </DataTemplate>
+          </ItemsControl.ItemTemplate>
+        </ItemsControl>
+      </StackPanel>
+    </Border>
+    <Panel>
+      <ListBox Name="Tree"
+               Classes="ExplorerTree"
+               ItemsSource="{Binding Nodes}"
+               SelectedItem="{Binding SelectedNode}"
+               ScrollViewer.HorizontalScrollBarVisibility="Disabled">
+        <ListBox.ContextMenu>
+          <ContextMenu>
+            <MenuItem Header="Abrir" Command="{Binding OpenCommand}" />
+            <MenuItem Header="Conectar" Command="{Binding ConnectCommand}" />
+            <MenuItem Header="Desconectar" Command="{Binding DisconnectCommand}" />
+            <MenuItem Header="Recarregar" Command="{Binding RefreshCommand}" />
+            <MenuItem Header="Abrir console SQL" Command="{Binding ConsoleCommand}" />
+            <Separator />
+            <MenuItem Header="Editar conexão…" Command="{Binding EditCommand}" />
+            <MenuItem Header="Esquecer a senha" Command="{Binding ForgetPasswordCommand}" />
+            <MenuItem Header="Apagar conexão…" Command="{Binding DeleteCommand}" />
+          </ContextMenu>
+        </ListBox.ContextMenu>
+        <ListBox.ItemsPanel>
+          <ItemsPanelTemplate>
+            <VirtualizingStackPanel />
+          </ItemsPanelTemplate>
+        </ListBox.ItemsPanel>
+        <ListBox.ItemTemplate>
+          <DataTemplate x:DataType="database:DatabaseNode">
+            <DockPanel Background="Transparent" ToolTip.Tip="{Binding Target.Name, FallbackValue={x:Null}}">
+              <Border DockPanel.Dock="Left" Width="{Binding IndentWidth}" />
+              <TextBlock DockPanel.Dock="Left" Classes="TreeGlyph" Text="{Binding Glyph}" Width="12" />
+              <PathIcon DockPanel.Dock="Left"
+                        Classes="DbNodeIcon"
+                        Classes.Connection="{Binding Profile, Converter={x:Static ObjectConverters.IsNotNull}}"
+                        Classes.Green="{Binding ColorClass, Converter={x:Static database:EqualsText.Green}}"
+                        Classes.Yellow="{Binding ColorClass, Converter={x:Static database:EqualsText.Yellow}}"
+                        Classes.Red="{Binding ColorClass, Converter={x:Static database:EqualsText.Red}}"
+                        Classes.Blue="{Binding ColorClass, Converter={x:Static database:EqualsText.Blue}}"
+                        Margin="0,0,6,0"
+                        IsVisible="{Binding HasIcon}"
+                        Data="{Binding IconData, Converter={x:Static editor:GeometryText.Instance}}" />
+              <Ellipse DockPanel.Dock="Right" Classes="DbConnected" Margin="6,0,4,0" IsVisible="{Binding IsConnected}" />
+              <StackPanel Orientation="Horizontal" Spacing="6">
+                <TextBlock Classes="DbName"
+                           Classes.Bold="{Binding IsBold}"
+                           Classes.Dimmed="{Binding IsDimmed}"
+                           Classes.Invalid="{Binding IsInvalid}"
+                           Text="{Binding Name}"
+                           VerticalAlignment="Center"
+                           TextTrimming="CharacterEllipsis" />
+                <TextBlock Classes="DbDetail" Text="{Binding Detail}" IsVisible="{Binding HasDetail}" />
+              </StackPanel>
+            </DockPanel>
+          </DataTemplate>
+        </ListBox.ItemTemplate>
+      </ListBox>
+      <StackPanel Classes="DbEmpty" IsVisible="{Binding IsEmpty}">
+        <TextBlock Classes="EmptyTitle" Text="Nenhuma conexão" />
+        <TextBlock Classes="Muted" Text="Cole uma connection string ou preencha os campos. A senha fica no cofre do sistema." />
+        <Button Classes="DbLink" Content="Nova conexão…" Command="{Binding NewConnectionCommand}" />
+        <Button Classes="DbLink" Content="Importar do OraView" Command="{Binding ImportCommand}" />
+      </StackPanel>
+    </Panel>
+  </DockPanel>
+</UserControl>

@@ -227,6 +227,9 @@
   <Style Selector="TextBlock.StatusItem.Error">
     <Setter Property="Foreground" Value="{DynamicResource Editor.Error}" />
   </Style>
+  <Style Selector="TextBlock.StatusItem.Pending">
+    <Setter Property="Foreground" Value="{DynamicResource Editor.Warning}" />
+  </Style>
   <Style Selector="TextBlock.StatusItem.Busy">
     <Setter Property="Foreground" Value="{DynamicResource Editor.Accent}" />
   </Style>

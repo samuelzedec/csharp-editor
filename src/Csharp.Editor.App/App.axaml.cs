@@ -30,6 +30,7 @@ internal sealed partial class App : Application
             _services.GetRequiredService<AvaloniaFocusedText>().Owner = window;
             _services.GetRequiredService<AvaloniaClipboardText>().Owner = window;
             _services.GetRequiredService<AvaloniaUrlLauncher>().Owner = window;
+            _services.GetRequiredService<Features.Database.DatabaseDialogs>().Owner = window;
             _services.GetRequiredService<Csharp.Editor.Protocol.Lsp.Editing.WorkspaceEditFeature>().Handler =
                 _services.GetRequiredService<Features.Editor.WorkspaceEditApplier>().ApplyAsync;
             var claude = _services.GetRequiredService<Features.Claude.ClaudePanelViewModel>();

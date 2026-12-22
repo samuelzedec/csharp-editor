@@ -36,6 +36,7 @@ Nunca adicionar `Co-Authored-By` ou qualquer trailer à mensagem.
 | `protocol` | `src/Csharp.Editor.Protocol/` |
 | `terminal` | `src/Csharp.Editor.Terminal/` |
 | `testing` | `src/Csharp.Editor.Testing/` |
+| `data` | `src/Csharp.Editor.Data/`, `src/Csharp.Editor.Data.Server/` |
 | `app` | `src/Csharp.Editor.App/` |
 | `tests` | `tests/` |
 | `samples` | `samples/` |
@@ -60,7 +61,7 @@ tarefa vai num commit separado `chore: aplica dotnet format`.
 
 1. `git status` e `git diff HEAD --stat`.
 2. Agrupar por **intenção + escopo**, não por pasta.
-3. Ordem: `core` → `protocol` → `terminal` → `testing` → `app` → `tests` → `samples` → `docs` → `chore`.
+3. Ordem: `core` → `protocol` → `terminal` → `testing` → `data` → `app` → `tests` → `samples` → `docs` → `chore`.
 4. Nunca misturar escopos no mesmo commit. Nunca `git add .`.
 5. Testes que acompanham uma feature podem ir num commit `test(tests)` logo após o da feature.
 

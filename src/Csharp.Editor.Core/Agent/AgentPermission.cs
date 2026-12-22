@@ -20,6 +20,10 @@ public sealed record AgentQuestionRequest(string ToolUseId, string ToolName, IRe
 public sealed record AgentPlanRequest(string ToolUseId, string ToolName, string Plan)
     : AgentPermissionRequest(ToolUseId, ToolName);
 
+/// <summary>Consulta do Claude a um banco (<c>db_query</c>): o cartão mostra a conexão e o SQL exato (ADR-0024).</summary>
+public sealed record AgentQueryRequest(string ToolUseId, string ToolName, string Connection, string Sql)
+    : AgentPermissionRequest(ToolUseId, ToolName);
+
 /// <summary>Qualquer outra ferramenta, com a entrada em texto para o usuário conferir.</summary>
 public sealed record AgentToolRequest(string ToolUseId, string ToolName, string Input)
     : AgentPermissionRequest(ToolUseId, ToolName);

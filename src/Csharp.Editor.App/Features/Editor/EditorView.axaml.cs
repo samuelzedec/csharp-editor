@@ -276,7 +276,7 @@ internal sealed partial class EditorView : UserControl
     /// </summary>
     private async Task ShowCompletionAsync(char? trigger)
     {
-        if (_viewModel is null || _shownDocument is not { LanguageId: not null, Review: null } document)
+        if (_viewModel is null || _shownDocument is not { } document || !_viewModel.CanComplete(document))
             return;
 
         _completionRequest?.Cancel();
@@ -614,6 +614,16 @@ internal sealed partial class EditorView : UserControl
             var fix = new MenuItem { Header = "Corrigir com Claude" };
             fix.Click += (_, _) => quickActions.FixProblem(menu);
             items.Add(fix);
+        }
+
+        foreach (var command in menu.Commands)
+        {
+            if (items.Count > 0 && ReferenceEquals(command, menu.Commands[0]))
+                items.Add(new Separator());
+
+            var item = new MenuItem { Header = command.Title };
+            item.Click += (_, _) => command.Command.Execute(null);
+            items.Add(item);
         }
 
         var textView = Editor.TextArea.TextView;

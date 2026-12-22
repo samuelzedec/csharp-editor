@@ -55,6 +55,7 @@ internal sealed partial class EditorWorkspaceViewModel : ObservableObject
         _logger = logger ?? NullLogger<EditorWorkspaceViewModel>.Instance;
         _settingsService = settings;
         Settings = settings?.Current ?? UserSettings.Default;
+        Tabs.CollectionChanged += OnTabsChanged;
         if (settings is not null)
             settings.Changed += updated => _ = ApplySettingsAsync(updated);
     }
@@ -83,10 +84,27 @@ internal sealed partial class EditorWorkspaceViewModel : ObservableObject
 
     public void RequestCompletion() => CompletionRequested?.Invoke();
 
-    public Task<Result<CompletionList>> CompletionAsync(EditorDocumentViewModel document, TextPosition position, char? trigger, CancellationToken cancellationToken) =>
-        _language is null || document.LanguageId is null
-            ? Task.FromResult(Result<CompletionList>.Success(CompletionList.Empty))
-            : _language.CompletionAsync(document.Uri, position, trigger, cancellationToken);
+    /// <summary>Completar de arquivos fora do servidor de linguagem (o console SQL).</summary>
+    public IDocumentCompletion? DocumentCompletion { get; set; }
+
+    /// <summary>Antes de fechar um arquivo (o console resolve a transação aberta); falso cancela o fechamento.</summary>
+    public Func<EditorDocumentViewModel, Task<bool>>? BeforeClose { get; set; }
+
+    public bool CanComplete(EditorDocumentViewModel document) =>
+        document.Review is null && (document.LanguageId is not null || DocumentCompletion?.Handles(document) == true);
+
+    public async Task<Result<CompletionList>> CompletionAsync(EditorDocumentViewModel document, TextPosition position, char? trigger, CancellationToken cancellationToken)
+    {
+        if (document.LanguageId is null && DocumentCompletion is { } other && other.Handles(document))
+        {
+            var line = document.Document.GetLineByNumber(Math.Clamp(position.Line + 1, 1, document.Document.LineCount));
+            return await other.CompleteAsync(document, line.Offset + Math.Clamp(position.Character, 0, line.Length), trigger is null, cancellationToken);
+        }
+
+        return _language is null || document.LanguageId is null
+            ? CompletionList.Empty
+            : await _language.CompletionAsync(document.Uri, position, trigger, cancellationToken);
+    }
 
     public Task<Result<CompletionEntry>> ResolveAsync(CompletionEntry entry, CancellationToken cancellationToken) =>
         _language is null ? Task.FromResult(Result<CompletionEntry>.Success(entry)) : _language.ResolveAsync(entry, cancellationToken);
@@ -148,7 +166,11 @@ internal sealed partial class EditorWorkspaceViewModel : ObservableObject
             tab.Indentation = await Indentation.ResolveAsync(tab.FilePath, settings, CancellationToken.None);
     }
 
+    /// <summary>Abas de arquivo. A faixa de abas mostra <see cref="Items"/>, que tem também as abas sem texto.</summary>
     public ObservableCollection<EditorDocumentViewModel> Tabs { get; } = [];
+
+    /// <summary>Todas as abas, na ordem da faixa: os arquivos de <see cref="Tabs"/> e as abas sem texto (ADR-0022).</summary>
+    public ObservableCollection<WorkspaceTab> Items { get; } = [];
 
     /// <summary>Botão de fechar da aba (comando <c>editor.closeTab</c>), ligado pelo shell.</summary>
     public System.Windows.Input.ICommand? CloseTab { get; set; }
@@ -161,15 +183,124 @@ internal sealed partial class EditorWorkspaceViewModel : ObservableObject
     /// <summary>"Corrigir com Claude", com o diagnostic como parâmetro.</summary>
     public System.Windows.Input.ICommand? FixProblem { get; set; }
 
+    /// <summary>Comandos de outras features para o cursor, somados ao menu de ações rápidas (ADR-0022).</summary>
+    public Func<EditorDocumentViewModel, Task<IReadOnlyList<QuickCommand>>>? QuickCommands { get; set; }
+
     /// <summary>Conflito com o disco: fica com o texto de lá, ou com o do editor.</summary>
     [CommunityToolkit.Mvvm.Input.RelayCommand]
     private void ResolveConflict(bool useDisk) => ActiveTab?.ResolveDiskConflict(useDisk);
 
+    /// <summary>A aba de arquivo ativa; nula quando a ativa é uma aba sem texto. Comandos de texto olham só para ela.</summary>
     [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(HasTabs))]
+    [NotifyPropertyChangedFor(nameof(HasTextTab))]
     public partial EditorDocumentViewModel? ActiveTab { get; set; }
 
-    public bool HasTabs => ActiveTab is not null;
+    /// <summary>A aba selecionada na faixa, de qualquer tipo.</summary>
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(HasTabs), nameof(ActiveOther))]
+    public partial WorkspaceTab? ActiveItem { get; set; }
+
+    public bool HasTabs => ActiveItem is not null;
+
+    public bool HasTextTab => ActiveTab is not null;
+
+    /// <summary>A aba ativa quando não é de arquivo: o conteúdo dela vem do <c>DataTemplate</c> do tipo.</summary>
+    public WorkspaceTab? ActiveOther => ActiveItem is EditorDocumentViewModel ? null : ActiveItem;
+
+    partial void OnActiveTabChanged(EditorDocumentViewModel? value)
+    {
+        if (value is not null)
+            ActiveItem = value;
+        else if (ActiveItem is EditorDocumentViewModel)
+            ActiveItem = Items.LastOrDefault(item => item is not EditorDocumentViewModel);
+    }
+
+    partial void OnActiveItemChanged(WorkspaceTab? value)
+    {
+        if (value is EditorDocumentViewModel document)
+            ActiveTab = document;
+        else if (value is not null)
+            ActiveTab = null;
+        else if (ActiveTab is not null && Tabs.Count == 0)
+            ActiveTab = null;
+    }
+
+    /// <summary>Abre uma aba sem texto, ou ativa a que já existe com a mesma chave.</summary>
+    public T Show<T>(T tab, Func<T, bool>? same = null)
+        where T : WorkspaceTab
+    {
+        if (same is not null && Items.OfType<T>().FirstOrDefault(same) is { } existing)
+        {
+            ActiveItem = existing;
+            return existing;
+        }
+
+        var index = ActiveItem is null ? -1 : Items.IndexOf(ActiveItem);
+        Items.Insert(index < 0 ? Items.Count : index + 1, tab);
+        ActiveItem = tab;
+        return tab;
+    }
+
+    /// <summary>Fecha qualquer aba: as de arquivo passam pelo <see cref="CloseAsync"/>, que pergunta se salva.</summary>
+    public async Task<bool> CloseItemAsync(WorkspaceTab? tab = null)
+    {
+        tab ??= ActiveItem;
+        if (tab is null)
+            return false;
+
+        if (tab is EditorDocumentViewModel document)
+            return await CloseAsync(document);
+
+        var index = Items.IndexOf(tab);
+        if (index < 0)
+            return false;
+
+        Items.RemoveAt(index);
+        tab.Closed();
+        if (ActiveItem == tab)
+            ActiveItem = Items.Count == 0 ? null : Items[Math.Min(index, Items.Count - 1)];
+
+        return true;
+    }
+
+    /// <summary>Mantém <see cref="Items"/> com os arquivos de <see cref="Tabs"/> na mesma ordem relativa.</summary>
+    private void OnTabsChanged(object? sender, System.Collections.Specialized.NotifyCollectionChangedEventArgs e)
+    {
+        switch (e.Action)
+        {
+            case System.Collections.Specialized.NotifyCollectionChangedAction.Add:
+                foreach (EditorDocumentViewModel added in e.NewItems!)
+                {
+                    var position = Tabs.IndexOf(added);
+                    var next = position + 1 < Tabs.Count ? Items.IndexOf(Tabs[position + 1]) : -1;
+                    if (next >= 0)
+                        Items.Insert(next, added);
+                    else
+                        Items.Add(added);
+                }
+
+                break;
+            case System.Collections.Specialized.NotifyCollectionChangedAction.Remove:
+                foreach (EditorDocumentViewModel removed in e.OldItems!)
+                    Items.Remove(removed);
+                break;
+            case System.Collections.Specialized.NotifyCollectionChangedAction.Replace:
+                for (var index = 0; index < e.OldItems!.Count; index++)
+                {
+                    var at = Items.IndexOf((WorkspaceTab)e.OldItems[index]!);
+                    if (at >= 0)
+                        Items[at] = (WorkspaceTab)e.NewItems![index]!;
+                }
+
+                break;
+            default:
+                foreach (var stale in Items.OfType<EditorDocumentViewModel>().Where(item => !Tabs.Contains(item)).ToList())
+                    Items.Remove(stale);
+                foreach (var missing in Tabs.Where(tab => !Items.Contains(tab)))
+                    Items.Add(missing);
+                break;
+        }
+    }
 
     [ObservableProperty]
     public partial string? Notice { get; set; }
@@ -393,6 +524,9 @@ internal sealed partial class EditorWorkspaceViewModel : ObservableObject
         if (document is null)
             return false;
 
+        if (BeforeClose is { } beforeClose && !await beforeClose(document))
+            return false;
+
         if (document.IsDirty && dialogs is not null)
         {
             var choice = await dialogs.AskSaveChangesAsync($"Salvar as alterações em {document.Title}?");
@@ -444,7 +578,14 @@ internal sealed partial class EditorWorkspaceViewModel : ObservableObject
         }
 
         Tabs.Clear();
+        foreach (var other in Items.ToList())
+        {
+            Items.Remove(other);
+            other.Closed();
+        }
+
         ActiveTab = null;
+        ActiveItem = null;
         return true;
     }
 

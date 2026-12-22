@@ -491,6 +491,75 @@ public sealed class ClaudePanelTests : IAsyncDisposable
         });
     }
 
+    [Fact(DisplayName = "Deve recusar sem cartão a consulta a uma conexão que não mostra dados ao Claude")]
+    [Trait("Category", "Failed")]
+    public async Task DecideAsync_QueryRefusedByConnection_ShouldDenyWithoutCard()
+    {
+        await _ui.RunAsync(async () =>
+        {
+            // Arrange
+            await OpenAsync();
+            _panel.DatabaseQueries = name => new DatabaseQueryCheck(name, "só estrutura");
+
+            // Act
+            var decision = await _panel.Active!.DecideAsync(new AgentQueryRequest("t1", "mcp__csharp-editor__db_query", "Loja", "select 1"), Token);
+
+            // Assert
+            decision.ShouldBe(new AgentPermissionDecision.Deny("só estrutura"));
+            _panel.Active!.Items.ShouldBeEmpty();
+        });
+    }
+
+    [Fact(DisplayName = "Deve mostrar o SQL no cartão e liberar as próximas consultas da mesma conexão na conversa")]
+    [Trait("Category", "Success")]
+    public async Task DecideAsync_QueryAllowedForSession_ShouldNotAskSameConnectionAgain()
+    {
+        await _ui.RunAsync(async () =>
+        {
+            // Arrange
+            await OpenAsync();
+            _panel.DatabaseQueries = name => new DatabaseQueryCheck(name, null);
+            var query = new AgentQueryRequest("t1", "mcp__csharp-editor__db_query", "Loja", "select * from cliente");
+            var first = _panel.Active!.DecideAsync(query, Token);
+            await UntilAsync(() => _panel.Active!.Items.Count == 1);
+            var card = (ActionApprovalItem)_panel.Active!.Items[0];
+            card.AllowForSessionCommand.Execute(null);
+
+            // Act
+            var decisions = (await first, await _panel.Active!.DecideAsync(query with { Sql = "select * from pedido" }, Token));
+            var other = _panel.Active!.DecideAsync(query with { Connection = "Produção" }, Token);
+            await UntilAsync(() => _panel.Active!.Items.Count == 2);
+
+            // Assert
+            card.Title.ShouldBe("Consultar Loja?");
+            card.Content.ShouldBe("select * from cliente");
+            decisions.ShouldBe((AgentPermissionDecision.Allowed, AgentPermissionDecision.Allowed));
+            other.IsCompleted.ShouldBeFalse();
+        });
+    }
+
+    [Fact(DisplayName = "Deve mandar a conexão ativa como contexto, e não mandar quando a etiqueta é removida")]
+    [Trait("Category", "Success")]
+    public async Task SendAsync_DatabaseContext_ShouldFollowChip()
+    {
+        await _ui.RunAsync(async () =>
+        {
+            // Arrange
+            await OpenAsync();
+            _panel.ShowDatabase("Loja", "Conexão de banco ativa na IDE: \"Loja\".");
+
+            // Act
+            await SendAsync("com");
+            await RaiseAsync(new AgentTurnFinished(AgentTurnOutcome.Completed, null));
+            _panel.RemoveDatabaseContextCommand.Execute(null);
+            await SendAsync("sem");
+
+            // Assert
+            await _session.Received(1).SendAsync(Arg.Is<string>(message => message.StartsWith("com") && message.Contains("Conexão de banco ativa na IDE: \"Loja\".")), Arg.Any<CancellationToken>());
+            await _session.Received(1).SendAsync("sem", Arg.Any<CancellationToken>());
+        });
+    }
+
     [Fact(DisplayName = "Deve responder às perguntas do Claude com opções e com texto livre")]
     [Trait("Category", "Success")]
     public async Task DecideAsync_Questions_ShouldReturnAnswers()
