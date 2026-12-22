@@ -108,14 +108,14 @@ public sealed class ClaudeCommandsTests
         var file = harness.CreateFile("Greeter.cs");
         var tab = (await shell.Editor.OpenAsync(file))!;
         tab.Diagnostics = [Problem(file, DiagnosticSeverity.Warning, "CS0168", 0), Problem(file, DiagnosticSeverity.Error, "CS0103", 14), Problem(file, DiagnosticSeverity.Hint, "IDE0001", 0)];
-        shell.Claude.Input = "rascunho";
+        shell.Claude.Active!.Input = "rascunho";
 
         // Act
         await harness.Commands.ExecuteAsync(CommandIds.ClaudeFixProblem);
 
         // Assert
         shell.ToolWindows.IsClaudeVisible.ShouldBeTrue();
-        shell.Claude.Input.ShouldBe("rascunho");
+        shell.Claude.Active!.Input.ShouldBe("rascunho");
         await harness.Agent.Received(1).SendAsync("Corrija o erro CS0103 em Greeter.cs:1: mensagem", Arg.Any<CancellationToken>());
     }
 
@@ -134,7 +134,7 @@ public sealed class ClaudeCommandsTests
 
         // Assert
         shell.Claude.NeedsTrust.ShouldBeTrue();
-        shell.Claude.Input.ShouldBe($"Corrija o aviso em {Path.Combine("src", "A.cs")}:1: mensagem");
+        shell.Claude.Active!.Input.ShouldBe($"Corrija o aviso em {Path.Combine("src", "A.cs")}:1: mensagem");
         await harness.Agent.DidNotReceive().StartAsync(Arg.Any<string>(), Arg.Any<string?>(), Arg.Any<CancellationToken>());
     }
 
@@ -170,7 +170,7 @@ public sealed class ClaudeCommandsTests
         harness.Agent.SendAsync(Arg.Any<string>(), Arg.Any<CancellationToken>()).Returns(Result.Success());
         var shell = harness.CreateViewModel();
         await shell.OpenAsync(harness.Solution);
-        shell.Claude.Input = "oi";
+        shell.Claude.Active!.Input = "oi";
         await shell.Claude.SendAsync();
 
         // Act

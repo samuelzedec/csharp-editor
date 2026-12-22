@@ -52,7 +52,7 @@ public sealed class ClaudePanelTests : IAsyncDisposable
 
     private Task SendAsync(string text)
     {
-        _panel.Input = text;
+        _panel.Active!.Input = text;
         return _panel.SendAsync();
     }
 
@@ -95,7 +95,7 @@ public sealed class ClaudePanelTests : IAsyncDisposable
             await _session.Received(1).StartAsync(_root, null, Arg.Any<CancellationToken>());
             await _session.Received(1).SendAsync(Arg.Is<string>(message => message.StartsWith("primeira") && message.Contains("Arquivo aberto no editor: Order.cs")), Arg.Any<CancellationToken>());
             await _session.Received(1).SendAsync(Arg.Is<string>(message => message.StartsWith("segunda")), Arg.Any<CancellationToken>());
-            _panel.Input.ShouldBeEmpty();
+            _panel.Active!.Input.ShouldBeEmpty();
         });
     }
 
@@ -161,8 +161,8 @@ public sealed class ClaudePanelTests : IAsyncDisposable
             await SendAsync("oi");
 
             // Assert
-            (_panel.Input, _panel.Problem, _panel.IsRunning).ShouldBe(("oi", "Claude Code não encontrado.", false));
-            _panel.Items.ShouldBeEmpty();
+            (_panel.Active!.Input, _panel.Active!.Problem, _panel.Active!.IsRunning).ShouldBe(("oi", "Claude Code não encontrado.", false));
+            _panel.Active!.Items.ShouldBeEmpty();
         });
     }
 
@@ -180,13 +180,13 @@ public sealed class ClaudePanelTests : IAsyncDisposable
 
             // Act
             await SendAsync("oi");
-            var needsLogin = _panel.NeedsLogin;
+            var needsLogin = _panel.Active!.NeedsLogin;
             _session.StartAsync(Arg.Any<string>(), Arg.Any<string?>(), Arg.Any<CancellationToken>()).Returns(Result.Success());
             await SendAsync("de novo");
 
             // Assert
             needsLogin.ShouldBe(expected);
-            _panel.NeedsLogin.ShouldBeFalse();
+            _panel.Active!.NeedsLogin.ShouldBeFalse();
         });
     }
 
@@ -204,7 +204,7 @@ public sealed class ClaudePanelTests : IAsyncDisposable
             // Act
             await SendAsync("segunda");
             await RaiseAsync(new AgentTextDelta("á"), new AgentTextDelta("!"));
-            var queued = _panel.Items.ToList();
+            var queued = _panel.Active!.Items.ToList();
             var wasQueued = ((UserMessageItem)queued[^1]).IsQueued;
             await RaiseAsync(new AgentTurnFinished(AgentTurnOutcome.Completed, null));
 
@@ -233,16 +233,16 @@ public sealed class ClaudePanelTests : IAsyncDisposable
             await RaiseAsync(new AgentProcessExited(1, "faltou memória"));
 
             // Assert
-            _panel.Input.ShouldBe("segunda\n\nterceira");
-            _panel.Problem.ShouldBe("O Claude Code parou: faltou memória");
-            _panel.IsRunning.ShouldBeFalse();
-            _panel.Items.OfType<UserMessageItem>().ShouldHaveSingleItem();
+            _panel.Active!.Input.ShouldBe("segunda\n\nterceira");
+            _panel.Active!.Problem.ShouldBe("O Claude Code parou: faltou memória");
+            _panel.Active!.IsRunning.ShouldBeFalse();
+            _panel.Active!.Items.OfType<UserMessageItem>().ShouldHaveSingleItem();
         });
     }
 
-    [Fact(DisplayName = "Não deve enviar a mensagem se a conversa foi trocada enquanto o Claude iniciava")]
+    [Fact(DisplayName = "Não deve enviar a mensagem se a aba foi fechada enquanto o Claude iniciava")]
     [Trait("Category", "Failed")]
-    public async Task NewSessionAsync_WhileStarting_ShouldDropOldMessage()
+    public async Task CloseActiveTabAsync_WhileStarting_ShouldDropOldMessage()
     {
         await _ui.RunAsync(async () =>
         {
@@ -253,14 +253,14 @@ public sealed class ClaudePanelTests : IAsyncDisposable
             var sending = SendAsync("antiga");
 
             // Act
-            await _panel.NewSessionAsync();
+            await _panel.CloseActiveTabAsync();
             starting.SetResult(Result.Success());
             await sending;
 
             // Assert
             await _session.DidNotReceive().SendAsync(Arg.Any<string>(), Arg.Any<CancellationToken>());
-            _panel.Items.ShouldBeEmpty();
-            _panel.IsRunning.ShouldBeFalse();
+            _panel.Active!.Items.ShouldBeEmpty();
+            _panel.Active!.IsRunning.ShouldBeFalse();
         });
     }
 
@@ -273,7 +273,7 @@ public sealed class ClaudePanelTests : IAsyncDisposable
             // Arrange
             await OpenAsync();
             await SendAsync("renomeie");
-            var deciding = _panel.DecideAsync(Edit(), Token);
+            var deciding = _panel.Active!.DecideAsync(Edit(), Token);
             await UntilAsync(() => _panel.Reviews.Current is not null);
             var tab = _editor.ActiveTab!;
             var (review, buffer) = (tab.Review!, tab.Document.Text);
@@ -306,7 +306,7 @@ public sealed class ClaudePanelTests : IAsyncDisposable
             await OpenAsync();
             await SendAsync("renomeie");
             await RaiseAsync(new AgentToolStarted(new AgentToolCall("t1", "Edit", null, _file, null)));
-            var deciding = _panel.DecideAsync(Edit(), Token);
+            var deciding = _panel.Active!.DecideAsync(Edit(), Token);
             await UntilAsync(() => _panel.Reviews.Current is not null);
 
             // Act
@@ -318,7 +318,7 @@ public sealed class ClaudePanelTests : IAsyncDisposable
 
             // Assert
             decision.ShouldBeOfType<AgentPermissionDecision.Deny>().Reason.ShouldEndWith("use Confirm");
-            _panel.Items.OfType<ToolItem>().ShouldHaveSingleItem().State.ShouldBe(ToolState.Refused);
+            _panel.Active!.Items.OfType<ToolItem>().ShouldHaveSingleItem().State.ShouldBe(ToolState.Refused);
             _editor.ActiveTab!.Review.ShouldBeNull();
             _editor.ActiveTab.Document.Text.ShouldBe(Original);
         });
@@ -332,7 +332,7 @@ public sealed class ClaudePanelTests : IAsyncDisposable
         {
             // Arrange
             await OpenAsync();
-            var deciding = _panel.DecideAsync(Edit(), Token);
+            var deciding = _panel.Active!.DecideAsync(Edit(), Token);
             await UntilAsync(() => _panel.Reviews.Current is not null);
 
             // Act
@@ -352,9 +352,9 @@ public sealed class ClaudePanelTests : IAsyncDisposable
         {
             // Arrange
             await OpenAsync();
-            var first = _panel.DecideAsync(Edit(), Token);
+            var first = _panel.Active!.DecideAsync(Edit(), Token);
             await UntilAsync(() => _panel.Reviews.Current is not null);
-            var second = _panel.DecideAsync(Edit(newText: "Confirm") with { ToolUseId = "t2" }, Token);
+            var second = _panel.Active!.DecideAsync(Edit(newText: "Confirm") with { ToolUseId = "t2" }, Token);
             await UntilAsync(() => _panel.Reviews.Current!.Waiting == 1);
 
             // Act
@@ -380,7 +380,7 @@ public sealed class ClaudePanelTests : IAsyncDisposable
             // Arrange
             await OpenAsync();
             var previous = await _editor.OpenAsync(_file);
-            var deciding = _panel.DecideAsync(new AgentWriteRequest("t1", "Write", Path.Combine(_root, "Novo.cs"), "class Novo;\n"), Token);
+            var deciding = _panel.Active!.DecideAsync(new AgentWriteRequest("t1", "Write", Path.Combine(_root, "Novo.cs"), "class Novo;\n"), Token);
             await UntilAsync(() => _panel.Reviews.Current is not null);
             var shown = _editor.ActiveTab!;
 
@@ -404,7 +404,7 @@ public sealed class ClaudePanelTests : IAsyncDisposable
             // Arrange
             await OpenAsync();
             var path = Path.Combine(_root, "Novo.cs");
-            var deciding = _panel.DecideAsync(new AgentWriteRequest("t1", "Write", path, "class Novo;\n"), Token);
+            var deciding = _panel.Active!.DecideAsync(new AgentWriteRequest("t1", "Write", path, "class Novo;\n"), Token);
             await UntilAsync(() => _panel.Reviews.Current is not null);
 
             // Act
@@ -427,10 +427,10 @@ public sealed class ClaudePanelTests : IAsyncDisposable
         {
             // Arrange
             await OpenAsync();
-            _panel.AutoApproveEdits = true;
+            _panel.Active!.AutoApproveEdits = true;
 
             // Act
-            var decision = await _panel.DecideAsync(Edit(), Token);
+            var decision = await _panel.Active!.DecideAsync(Edit(), Token);
 
             // Assert
             decision.ShouldBe(AgentPermissionDecision.Allowed);
@@ -450,10 +450,10 @@ public sealed class ClaudePanelTests : IAsyncDisposable
         {
             // Arrange
             await OpenAsync();
-            _panel.AutoApproveEdits = true;
+            _panel.Active!.AutoApproveEdits = true;
 
             // Act
-            var deciding = _panel.DecideAsync(new AgentWriteRequest("t1", "Write", Path.Combine(_root, path), "x"), Token);
+            var deciding = _panel.Active!.DecideAsync(new AgentWriteRequest("t1", "Write", Path.Combine(_root, path), "x"), Token);
             await UntilAsync(() => _panel.Reviews.Current is not null);
             _panel.Reviews.Reject();
 
@@ -471,18 +471,18 @@ public sealed class ClaudePanelTests : IAsyncDisposable
             // Arrange
             await OpenAsync();
             var build = new AgentCommandRequest("t1", "Bash", "dotnet build", null);
-            var first = _panel.DecideAsync(build, Token);
-            await UntilAsync(() => _panel.Items.Count == 1);
-            ((ActionApprovalItem)_panel.Items[0]).AllowForSessionCommand.Execute(null);
+            var first = _panel.Active!.DecideAsync(build, Token);
+            await UntilAsync(() => _panel.Active!.Items.Count == 1);
+            ((ActionApprovalItem)_panel.Active!.Items[0]).AllowForSessionCommand.Execute(null);
 
             // Act
-            var decisions = (await first, await _panel.DecideAsync(build, Token));
-            var other = _panel.DecideAsync(build with { Command = "dotnet build && rm x" }, Token);
-            await UntilAsync(() => _panel.Items.Count == 2);
+            var decisions = (await first, await _panel.Active!.DecideAsync(build, Token));
+            var other = _panel.Active!.DecideAsync(build with { Command = "dotnet build && rm x" }, Token);
+            await UntilAsync(() => _panel.Active!.Items.Count == 2);
             var askedOther = !other.IsCompleted;
             await _panel.NewSessionAsync();
-            var again = _panel.DecideAsync(build, Token);
-            await UntilAsync(() => _panel.Items.Count == 1);
+            var again = _panel.Active!.DecideAsync(build, Token);
+            await UntilAsync(() => _panel.Active!.Items.Count == 1);
 
             // Assert
             decisions.ShouldBe((AgentPermissionDecision.Allowed, AgentPermissionDecision.Allowed));
@@ -500,9 +500,9 @@ public sealed class ClaudePanelTests : IAsyncDisposable
             // Arrange
             await OpenAsync();
             AgentQuestionOption[] options = [new("A", null), new("B", null)];
-            var deciding = _panel.DecideAsync(new AgentQuestionRequest("t1", "AskUserQuestion", [new("Quais?", null, options, true), new("Nome?", null, options, false)]), Token);
-            await UntilAsync(() => _panel.Items.Count == 1);
-            var item = (QuestionsItem)_panel.Items[0];
+            var deciding = _panel.Active!.DecideAsync(new AgentQuestionRequest("t1", "AskUserQuestion", [new("Quais?", null, options, true), new("Nome?", null, options, false)]), Token);
+            await UntilAsync(() => _panel.Active!.Items.Count == 1);
+            var item = (QuestionsItem)_panel.Active!.Items[0];
 
             // Act
             var canSubmitEmpty = item.SubmitCommand.CanExecute(null);
@@ -526,15 +526,15 @@ public sealed class ClaudePanelTests : IAsyncDisposable
             // Arrange
             await OpenAsync();
             using var waiting = new CancellationTokenSource();
-            var deciding = _panel.DecideAsync(new AgentCommandRequest("t1", "Bash", "ls", null), waiting.Token);
-            await UntilAsync(() => _panel.Items.Count == 1);
+            var deciding = _panel.Active!.DecideAsync(new AgentCommandRequest("t1", "Bash", "ls", null), waiting.Token);
+            await UntilAsync(() => _panel.Active!.Items.Count == 1);
 
             // Act
             await waiting.CancelAsync();
 
             // Assert
             await Should.ThrowAsync<OperationCanceledException>(() => deciding);
-            ((DecisionItem)_panel.Items[0]).Outcome.ShouldBe("Cancelado");
+            ((DecisionItem)_panel.Active!.Items[0]).Outcome.ShouldBe("Cancelado");
         });
     }
 
@@ -549,11 +549,11 @@ public sealed class ClaudePanelTests : IAsyncDisposable
             await SendAsync("pergunta");
             await RaiseAsync(new AgentSessionStarted("s1", "claude-opus-5-5", false, "2.1"), new AgentTextCompleted("resposta"), new AgentTurnFinished(AgentTurnOutcome.Completed, null));
             await _panel.CloseSolutionAsync();
-            var closed = _panel.Items.Count;
+            var closed = _panel.Tabs.Count;
 
             // Act
             await _panel.OpenSolutionAsync(_root, "Amostra");
-            var texts = (((UserMessageItem)_panel.Items[0]).Text, ((AssistantMessageItem)_panel.Items[1]).Text);
+            var texts = (((UserMessageItem)_panel.Active!.Items[0]).Text, ((AssistantMessageItem)_panel.Active!.Items[1]).Text);
             await SendAsync("continua");
 
             // Assert
@@ -578,7 +578,7 @@ public sealed class ClaudePanelTests : IAsyncDisposable
             await RaiseAsync(started, started);
 
             // Assert
-            _panel.Items.OfType<NoticeItem>().ShouldHaveSingleItem().Text.ShouldContain("ANTHROPIC_API_KEY");
+            _panel.Active!.Items.OfType<NoticeItem>().ShouldHaveSingleItem().Text.ShouldContain("ANTHROPIC_API_KEY");
         });
     }
 
@@ -590,7 +590,7 @@ public sealed class ClaudePanelTests : IAsyncDisposable
     [InlineData("outro", "outro")]
     public void ModelName_Id_ShouldBeReadable(string id, string expected) =>
         // Act & Assert
-        ClaudePanelViewModel.ModelName(id).ShouldBe(expected);
+        ClaudeConversationViewModel.ModelName(id).ShouldBe(expected);
 
     public async ValueTask DisposeAsync()
     {
@@ -598,6 +598,7 @@ public sealed class ClaudePanelTests : IAsyncDisposable
         await _sync.DisposeAsync();
         Directory.Delete(_root, recursive: true);
     }
+
     [Fact(DisplayName = "Deve abrir a conversa na conta guardada da solução")]
     [Trait("Category", "Success")]
     public async Task OpenSolutionAsync_StoredAccount_ShouldStartWithIt()
@@ -637,9 +638,9 @@ public sealed class ClaudePanelTests : IAsyncDisposable
         });
     }
 
-    [Fact(DisplayName = "Deve guardar a conversa e começar outra ao trocar de conta no meio dela")]
+    [Fact(DisplayName = "Deve abrir outra aba ao trocar de conta numa conversa já começada")]
     [Trait("Category", "Success")]
-    public async Task Account_ChangedWithConversation_ShouldStartOver()
+    public async Task SelectAccount_ConversationStarted_ShouldOpenNewTab()
     {
         await _ui.RunAsync(async () =>
         {
@@ -649,17 +650,18 @@ public sealed class ClaudePanelTests : IAsyncDisposable
             await RaiseAsync(new AgentSessionStarted("s1", "claude-opus-5-5", false, "2.1"), new AgentTurnFinished(AgentTurnOutcome.Completed, null));
 
             // Act
-            _panel.SelectAccountCommand.Execute(_panel.Accounts[1]);
-            await UntilAsync(() => _store.Saved.Account == FakeAgentAccounts.Work.Command);
+            await _panel.SelectAccountCommand.ExecuteAsync(_panel.Accounts[1]);
             await SendAsync("segunda");
 
             // Assert
-            var saved = _store.Saved.Conversations.ShouldHaveSingleItem();
-            saved.Account.ShouldBe(FakeAgentAccounts.Personal.Command);
-            _panel.Items.OfType<UserMessageItem>().ShouldHaveSingleItem().Text.ShouldBe("segunda");
-            await _session.Received(1).DisposeAsync();
+            _panel.Tabs.Count.ShouldBe(2);
+            _panel.Tabs[0].Items.OfType<UserMessageItem>().ShouldHaveSingleItem().Text.ShouldBe("primeira");
+            _panel.Active!.Items.OfType<UserMessageItem>().ShouldHaveSingleItem().Text.ShouldBe("segunda");
+            _panel.Account!.Command.ShouldBe(FakeAgentAccounts.Work.Command);
+            _store.Saved.Account.ShouldBe(FakeAgentAccounts.Work.Command);
+            _store.Saved.Conversations.ShouldHaveSingleItem().Account.ShouldBe(FakeAgentAccounts.Personal.Command);
+            await _session.DidNotReceive().DisposeAsync();
             _sessions.Created.Select(created => created.Command).ShouldBe([FakeAgentAccounts.Personal.Command, FakeAgentAccounts.Work.Command]);
-            await _session.Received(2).StartAsync(_root, null, Arg.Any<CancellationToken>());
         });
     }
 

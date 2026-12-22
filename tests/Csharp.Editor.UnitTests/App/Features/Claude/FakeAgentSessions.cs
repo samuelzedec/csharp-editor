@@ -4,17 +4,35 @@ using NSubstitute;
 
 namespace Csharp.Editor.UnitTests.App.Features.Claude;
 
-/// <summary>Fábrica de conversas que devolve sempre o mesmo agente falso e guarda como cada uma foi pedida.</summary>
-internal sealed class FakeAgentSessions(IAgentSession session) : IAgentSessionFactory
+/// <summary>
+/// Fábrica de conversas falsa: devolve o agente dado (o mesmo para todas, ou um novo por conversa) e guarda
+/// como cada uma foi pedida.
+/// </summary>
+internal sealed class FakeAgentSessions(Func<IAgentSession> next) : IAgentSessionFactory
 {
+    public FakeAgentSessions(IAgentSession session)
+        : this(() => session)
+    {
+    }
+
     public List<AgentSessionOptions> Created { get; } = [];
 
-    public AgentPermissionHandler? Handler { get; private set; }
+    public List<IAgentSession> Sessions { get; } = [];
 
     public IAgentSession Create(AgentSessionOptions options, AgentPermissionHandler handler)
     {
         Created.Add(options);
-        Handler = handler;
+        var session = next();
+        Sessions.Add(session);
+        return session;
+    }
+
+    /// <summary>Agente falso que inicia e envia sem erro.</summary>
+    public static IAgentSession Working()
+    {
+        var session = Substitute.For<IAgentSession>();
+        session.StartAsync(Arg.Any<string>(), Arg.Any<string?>(), Arg.Any<CancellationToken>()).Returns(Csharp.Editor.Core.Common.Result.Success());
+        session.SendAsync(Arg.Any<string>(), Arg.Any<CancellationToken>()).Returns(Csharp.Editor.Core.Common.Result.Success());
         return session;
     }
 }
