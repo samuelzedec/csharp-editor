@@ -104,8 +104,12 @@ O terminal é o da Fase 1C; esta etapa só o liga ao Claude.
   Haiku. A troca vale a partir da próxima mensagem, sem reiniciar a conversa, e a escolha vira o padrão das
   abas novas da solução. O esforço some quando o modelo não tem níveis.
 - **Uso:** a borda de cima da caixa de mensagem mede a janela de contexto (roxa, âmbar a partir de 70%,
-  vermelha a partir de 90%). Clicar nela mostra os tokens por categoria, as janelas de 5 horas e semanal
-  com o horário de renovação e o consumo da última resposta.
+  vermelha a partir de 90%), com o percentual num selo à direita. A ocupação vem do `get_context_usage`,
+  pedido ao abrir o processo e depois de cada resposta. Clicar nela mostra os tokens por categoria (só o que
+  está na janela: espaço livre, reserva da compactação e ferramentas adiadas ficam de fora), onde o Claude
+  compacta sozinho, as janelas de 5 horas e semanal com o horário de renovação e os tokens lidos e
+  escritos na última resposta. Os limites são da conta: aparecem em todas as abas dela, e abaixo da caixa
+  fica a janela mais usada.
 
 ## Regras
 
