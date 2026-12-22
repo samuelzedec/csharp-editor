@@ -82,6 +82,9 @@ internal sealed partial class ClaudePanelViewModel : ObservableObject
     public ICommand? StopCommand { get; set; }
     public ICommand? NewSessionCommand { get; set; }
 
+    /// <summary>Abre o Claude Code no terminal integrado (botão do aviso de conta não conectada).</summary>
+    public ICommand? OpenInTerminalCommand { get; set; }
+
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(NeedsTrust), nameof(Heading), nameof(IsReady))]
     public partial string? SolutionName { get; private set; }
@@ -116,6 +119,12 @@ internal sealed partial class ClaudePanelViewModel : ObservableObject
     public partial string? Problem { get; private set; }
 
     public bool HasProblem => Problem is not null;
+
+    /// <summary>O Claude Code não está conectado a uma conta: o aviso oferece abri-lo no terminal para entrar.</summary>
+    [ObservableProperty]
+    public partial bool NeedsLogin { get; private set; }
+
+    partial void OnProblemChanged(string? value) => NeedsLogin = false;
 
     [ObservableProperty]
     public partial string? Model { get; private set; }
@@ -304,6 +313,7 @@ internal sealed partial class ClaudePanelViewModel : ObservableObject
             if (started.IsFailure)
             {
                 Fail(started.Error.Message, item);
+                NeedsLogin = started.Error.Code == Csharp.Editor.Protocol.Agent.ClaudeCodes.NotLoggedIn;
                 return;
             }
 

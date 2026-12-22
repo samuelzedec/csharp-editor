@@ -30,6 +30,57 @@ public sealed class ClaudeCommandsTests
         shell.Claude.SolutionName.ShouldNotBeNull();
     }
 
+    [Fact(DisplayName = "Deve abrir o Claude numa aba nova do terminal, digitando o comando uma vez só")]
+    [Trait("Category", "Success")]
+    public async Task OpenInTerminal_SolutionOpen_ShouldTypeClaudeOnce()
+    {
+        // Arrange
+        await using var harness = new ShellHarness();
+        var shell = harness.CreateViewModel();
+        await shell.OpenAsync(harness.Solution);
+        await harness.Commands.ExecuteAsync(CommandIds.ViewToggleTerminal);
+        var first = shell.Terminal.Active!;
+
+        // Act
+        await harness.Commands.ExecuteAsync(CommandIds.ClaudeOpenInTerminal);
+        var claude = shell.Terminal.Active!;
+        first.ViewportChanged(80, 24);
+        claude.ViewportChanged(80, 24);
+        await Task.WhenAll(first.Starting, claude.Starting);
+        await claude.RestartAsync();
+
+        // Assert
+        shell.ToolWindows.IsTerminalVisible.ShouldBeTrue();
+        shell.Terminal.Tabs.Count.ShouldBe(2);
+        claude.DisplayTitle.ShouldBe(ClaudeTerminalCommand.TabTitle);
+        var (shellSession, claudeSession, restarted) = (harness.Terminals.Started[0], harness.Terminals.Started[1], harness.Terminals.Started[2]);
+        shellSession.Written.ShouldBeEmpty();
+        claudeSession.Written.ShouldContain("claude");
+        claudeSession.Written.ShouldEndWith("\r");
+        claudeSession.Options.WorkingDirectory.ShouldBe(harness.Root);
+        restarted.Written.ShouldBeEmpty();
+    }
+
+    [Fact(DisplayName = "Deve abrir o terminal com a aba do Claude quando o painel estava fechado")]
+    [Trait("Category", "Success")]
+    public async Task OpenInTerminal_PanelClosed_ShouldShowOnlyClaudeTab()
+    {
+        // Arrange
+        await using var harness = new ShellHarness();
+        var shell = harness.CreateViewModel();
+        var available = harness.Commands.Command(CommandIds.ClaudeOpenInTerminal).CanExecute(null);
+        await shell.OpenAsync(harness.Solution);
+
+        // Act
+        await harness.Commands.ExecuteAsync(CommandIds.ClaudeOpenInTerminal);
+
+        // Assert
+        available.ShouldBeFalse();
+        shell.ToolWindows.IsTerminalVisible.ShouldBeTrue();
+        shell.ToolWindows.IsProblemsVisible.ShouldBeFalse();
+        shell.Terminal.Tabs.ShouldHaveSingleItem().Panes.ShouldHaveSingleItem().DisplayTitle.ShouldBe(ClaudeTerminalCommand.TabTitle);
+    }
+
     [Fact(DisplayName = "Não deve aceitar nem rejeitar edição quando não há revisão aberta")]
     [Trait("Category", "Failed")]
     public async Task ReviewCommands_NoReview_ShouldBeUnavailable()

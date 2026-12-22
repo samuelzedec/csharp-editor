@@ -99,6 +99,7 @@ internal sealed partial class MainWindowViewModel : ObservableObject
         claude.SendCommand = _commands.Command(CommandIds.ClaudeSend);
         claude.StopCommand = _commands.Command(CommandIds.ClaudeStop);
         claude.NewSessionCommand = _commands.Command(CommandIds.ClaudeNewSession);
+        claude.OpenInTerminalCommand = _commands.Command(CommandIds.ClaudeOpenInTerminal);
         Editor.AcceptReview = _commands.Command(CommandIds.ClaudeAcceptEdit);
         Editor.RejectReview = _commands.Command(CommandIds.ClaudeRejectEdit);
         Editor.CommentReview = _commands.Command(CommandIds.ClaudeRequestChange);
@@ -487,6 +488,7 @@ internal sealed partial class MainWindowViewModel : ObservableObject
         Register(CommandIds.ClaudeSend, "Enviar mensagem ao Claude", Claude.SendAsync, () => Claude.IsReady);
         Register(CommandIds.ClaudeStop, "Parar o Claude", Claude.StopAsync, () => Claude.IsRunning);
         Register(CommandIds.ClaudeNewSession, "Nova conversa com o Claude", Claude.NewSessionAsync, () => Claude.IsReady);
+        _commands.Register(CommandIds.ClaudeOpenInTerminal, "Abrir Claude no terminal", _ => OpenClaudeInTerminalAsync(), _ => IsSolutionOpen);
         RegisterReview(CommandIds.ClaudeAcceptEdit, "Aceitar edição do Claude", Claude.Reviews.Accept);
         RegisterReview(CommandIds.ClaudeRejectEdit, "Rejeitar edição do Claude", Claude.Reviews.Reject);
         RegisterReview(CommandIds.ClaudeRequestChange, "Pedir ajuste na edição do Claude", Claude.Reviews.ToggleComment);
@@ -707,6 +709,19 @@ internal sealed partial class MainWindowViewModel : ObservableObject
             "Remover dos recentes",
             parameter => parameter is RecentItemViewModel item ? Welcome.RemoveAsync(item, CancellationToken.None) : Task.CompletedTask,
             _ => !IsSolutionOpen);
+    }
+
+    /// <summary>
+    /// Claude Code interativo numa aba do terminal integrado, na raiz da solução: entrar na conta e usar o que
+    /// o painel não cobre. O executável é o mesmo que o painel acharia; sem ele, fica o <c>claude</c> do PATH.
+    /// </summary>
+    public async Task OpenClaudeInTerminalAsync()
+    {
+        var found = await Task.Run(() => Csharp.Editor.Protocol.Agent.ClaudeLocator.Find(null));
+        var executable = found.IsSuccess ? found.Value : null;
+        Terminal.NewTab(Features.Claude.ClaudeTerminalCommand.TabTitle, shell => Features.Claude.ClaudeTerminalCommand.For(shell, executable));
+        if (!ToolWindows.IsTerminalVisible)
+            ToolWindows.ToggleTerminal();
     }
 
     /// <summary>

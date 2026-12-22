@@ -5,6 +5,7 @@ using Csharp.Editor.App.Features.Editor;
 using Csharp.Editor.Core.Agent;
 using Csharp.Editor.Core.Common;
 using Csharp.Editor.Core.Text;
+using Csharp.Editor.Protocol.Agent;
 using Csharp.Editor.Protocol.Lsp.Documents;
 using Csharp.Editor.UnitTests.App.Features.Shell;
 using Csharp.Editor.UnitTests.Fakers;
@@ -159,6 +160,30 @@ public sealed class ClaudePanelTests : IAsyncDisposable
             // Assert
             (_panel.Input, _panel.Problem, _panel.IsRunning).ShouldBe(("oi", "Claude Code não encontrado.", false));
             _panel.Items.ShouldBeEmpty();
+        });
+    }
+
+    [Theory(DisplayName = "Deve oferecer abrir no terminal só quando o Claude Code não está conectado a uma conta")]
+    [Trait("Category", "Failed")]
+    [InlineData(ClaudeCodes.NotLoggedIn, true)]
+    [InlineData(ClaudeCodes.NotFound, false)]
+    public async Task SendAsync_StartFails_ShouldOfferTerminalOnlyForLogin(string code, bool expected)
+    {
+        await _ui.RunAsync(async () =>
+        {
+            // Arrange
+            await OpenAsync();
+            _session.StartAsync(Arg.Any<string>(), Arg.Any<string?>(), Arg.Any<CancellationToken>()).Returns(Error.Unavailable("Falhou.", code));
+
+            // Act
+            await SendAsync("oi");
+            var needsLogin = _panel.NeedsLogin;
+            _session.StartAsync(Arg.Any<string>(), Arg.Any<string?>(), Arg.Any<CancellationToken>()).Returns(Result.Success());
+            await SendAsync("de novo");
+
+            // Assert
+            needsLogin.ShouldBe(expected);
+            _panel.NeedsLogin.ShouldBeFalse();
         });
     }
 

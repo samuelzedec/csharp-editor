@@ -1,10 +1,10 @@
 # 06 — Claude integrado
 
 Conversar com o Claude Code dentro da IDE, com a assinatura de quem a usa. Antecipa a parte de IA da
-Fase 4. Corre em paralelo à Fase 1C, na branch `feat/claude-integrado`.
+Fase 4. Corre em paralelo às fases 1C e 1B, na branch `feat/claude-integrado`.
 
-Decisões: [ADR-0015](../adr/0015-claude-code-como-processo.md) (processo, permissões e MCP) e
-[ADR-0014](../adr/0014-terminal-porta-pty-xtermsharp.md) (terminal). Protocolo observado: [`docs/reports/claude-spike.md`](../reports/claude-spike.md).
+Decisões: [ADR-0015](../adr/0015-claude-code-como-processo.md) (processo, permissões e MCP). O terminal é
+o da Fase 1C ([ADR-0014](../adr/0014-terminal-porta-pty-xtermsharp.md)). Protocolo observado: [`docs/reports/claude-spike.md`](../reports/claude-spike.md).
 
 ## Desenho
 
@@ -28,7 +28,7 @@ App (Avalonia) ── stdin/stdout, 1 JSON por linha ──► claude -p
    edição do Claude aparece como diff na aba antes de ser gravada.
 3. **Roslyn como contexto:** `diagnostics`, `definition`, `hover`, `references`, `implementations` e
    `symbols` como ferramentas somente leitura; "Corrigir com Claude" nos erros.
-4. **Terminal integrado** no painel inferior.
+4. **Claude no terminal:** o Claude Code interativo numa aba do terminal integrado da Fase 1C.
 
 ## Painel e revisão (etapa 2)
 
@@ -72,11 +72,26 @@ App (Avalonia) ── stdin/stdout, 1 JSON por linha ──► claude -p
 - **Corrigir com Claude** (`claude.fixProblem`): em cada linha do painel Problemas, no `Alt+Enter` e no menu
   Claude, para o erro ou aviso na linha do cursor.
 
+## Claude no terminal (etapa 4)
+
+O terminal é o da Fase 1C; esta etapa só o liga ao Claude.
+
+- **Abrir Claude no terminal** (`claude.openInTerminal`, menu Claude): abre uma aba "Claude" com o shell de
+  login na raiz da solução e digita nela o comando do Claude Code, com o mesmo executável que o painel usa
+  (entre as aspas do shell) ou, sem ele, o `claude` do PATH. O shell continua aberto quando o Claude sai, e
+  reiniciar a aba não repete o comando.
+- **Para entrar na conta:** quando o painel avisa que o Claude Code não está conectado, o aviso traz o botão
+  "Abrir no terminal".
+- Serve também para o que o painel não cobre (comandos `/`, configuração do Claude Code). Lá a revisão no
+  editor não vale: o Claude do terminal grava direto no disco, e a IDE traz a mudança como qualquer outra
+  alteração externa.
+
 ## Regras
 
 - A IDE não toca em login, token ou configuração do Claude Code. Sem conta conectada, ela instrui a rodar
   `claude` no terminal.
-- Nada é gravado pelas ferramentas de arquivo sem passar pela IDE. Aprovação automática é escolha do
+- Nada que o Claude do painel grava pelas ferramentas de arquivo deixa de passar pela IDE (o do terminal
+  grava direto). Aprovação automática é escolha do
   usuário, desligada por padrão e válida só para a sessão.
 - Antes da primeira conversa em cada solução, a IDE pergunta se a pasta é confiável.
 - Se a sessão estiver usando chave de API em vez da assinatura, a IDE avisa.
@@ -89,5 +104,5 @@ App (Avalonia) ── stdin/stdout, 1 JSON por linha ──► claude -p
 
 ## Fora de escopo
 
-SSH e divisões do terminal, outros agentes e ACP, aceitar só parte de uma edição, várias conversas
+SSH no terminal, outros agentes e ACP, aceitar só parte de uma edição, várias conversas
 simultâneas, imagens no chat, inspeções da Fase 3 e distribuição a terceiros.

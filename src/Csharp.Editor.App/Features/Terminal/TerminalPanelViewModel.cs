@@ -77,6 +77,29 @@ internal sealed partial class TerminalPanelViewModel(ITerminalLauncher launcher,
         return instance;
     }
 
+    /// <summary>
+    /// Aba nova com nome próprio que, assim que o shell abre, recebe uma linha como se fosse digitada
+    /// (<paramref name="input"/> recebe o nome do shell, para usar as aspas dele). O shell continua
+    /// aberto quando o programa termina.
+    /// </summary>
+    /// <remarks>O shell só abre depois que a view mede o tamanho, então ele nunca começa antes da assinatura.</remarks>
+    public TerminalInstanceViewModel NewTab(string title, Func<string, string> input)
+    {
+        var instance = NewTab();
+        instance.CustomTitle = title;
+        instance.PropertyChanged += OnStarted;
+        return instance;
+
+        void OnStarted(object? sender, System.ComponentModel.PropertyChangedEventArgs e)
+        {
+            if (e.PropertyName != nameof(TerminalInstanceViewModel.Session) || instance.Session is not { } session)
+                return;
+
+            instance.PropertyChanged -= OnStarted;
+            instance.Send(System.Text.Encoding.UTF8.GetBytes(input(session.ShellName)));
+        }
+    }
+
     /// <summary>Divide a aba ativa: um shell novo ao lado do atual.</summary>
     public TerminalInstanceViewModel? Split()
     {

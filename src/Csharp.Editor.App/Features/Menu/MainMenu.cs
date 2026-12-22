@@ -113,6 +113,7 @@ internal static class MainMenu
                 Item(CommandIds.ClaudeFixProblem),
                 separator,
                 Item(CommandIds.ClaudeNewSession),
+                Item(CommandIds.ClaudeOpenInTerminal),
                 Item(CommandIds.ClaudeStop),
                 separator,
                 Item(CommandIds.ClaudeAcceptEdit),

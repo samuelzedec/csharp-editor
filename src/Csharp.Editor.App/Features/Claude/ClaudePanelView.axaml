@@ -193,7 +193,14 @@
 
     <StackPanel Grid.Row="2" IsVisible="{Binding IsReady}">
       <Border Classes="ConflictBar" Margin="12,0,12,6" IsVisible="{Binding HasProblem}">
-        <SelectableTextBlock TextWrapping="Wrap" Text="{Binding Problem}" />
+        <StackPanel Spacing="8">
+          <SelectableTextBlock TextWrapping="Wrap" Text="{Binding Problem}" />
+          <Button Classes="Agent"
+                  HorizontalAlignment="Left"
+                  Content="Abrir no terminal"
+                  Command="{Binding OpenInTerminalCommand}"
+                  IsVisible="{Binding NeedsLogin}" />
+        </StackPanel>
       </Border>
       <TextBlock Classes="ClaudeFootnote" Margin="18,0,0,2" Text="{Binding Activity}" IsVisible="{Binding IsRunning}" />
       <Border Classes="Composer">
