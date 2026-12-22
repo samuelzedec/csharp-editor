@@ -9,6 +9,8 @@ using Csharp.Editor.App.Infrastructure.Persistence;
 
 using Microsoft.Extensions.Logging.Abstractions;
 
+using KeyBinding = Csharp.Editor.App.Features.Commands.KeyBinding;
+
 namespace Csharp.Editor.UnitTests.App.Features.Commands;
 
 public sealed class KeymapPresetsTests : IDisposable
@@ -64,6 +66,73 @@ public sealed class KeymapPresetsTests : IDisposable
             .Where(group => group.Select(binding => binding.CommandId).Distinct().Count() > 1)
             .Select(group => group.Key)
             .ShouldBeEmpty();
+    }
+
+    [Theory(DisplayName = "Não deve ter conflito (mesma tecla no contexto ou começo de acorde) em nenhum preset")]
+    [Trait("Category", "Success")]
+    [MemberData(nameof(PresetsPerPlatform))]
+    public void Presets_ShouldHaveNoConflicts(string name, bool isMacOS)
+    {
+        // Act
+        var conflicts = Keymap.Conflicts(KeymapProvider.LoadPreset(name, isMacOS, []).Value!);
+
+        // Assert
+        conflicts.Select(pair => $"{pair.First.CommandId} × {pair.Second.CommandId}").ShouldBeEmpty();
+    }
+
+    [Fact(DisplayName = "Deve achar conflito de começo de acorde e ignorar global contra contexto específico")]
+    [Trait("Category", "Failed")]
+    public void ConflictFor_ShouldDetectChordPrefix()
+    {
+        // Arrange
+        KeyBinding chord = new([new KeyStroke(Key.K, KeyModifiers.Control), new KeyStroke(Key.S, KeyModifiers.Control)], "a", null);
+        KeyBinding prefix = new([new KeyStroke(Key.K, KeyModifiers.Control)], "b", CommandContexts.Editor);
+        KeyBinding copy = new([new KeyStroke(Key.C, KeyModifiers.Control)], "c", null);
+        KeyBinding terminalCopy = new([new KeyStroke(Key.C, KeyModifiers.Control)], "d", CommandContexts.Terminal);
+
+        // Act
+        var conflict = Keymap.ConflictFor(prefix, [chord, copy]);
+        var conflicts = Keymap.Conflicts([chord, prefix, copy, terminalCopy]);
+
+        // Assert
+        conflict.ShouldBe(chord);
+        conflicts.ShouldHaveSingleItem().ShouldBe((First: chord, Second: prefix), "o conflito é o acorde e o começo dele");
+    }
+
+    [Theory(DisplayName = "Deve escrever a tecla no formato do keymap.json e ler de volta a mesma tecla")]
+    [Trait("Category", "Success")]
+    [InlineData("Mod+Shift+O", true)]
+    [InlineData("Mod+Shift+O", false)]
+    [InlineData("Ctrl+Alt+\\", true)]
+    [InlineData("Mod+K Mod+/", false)]
+    [InlineData("Shift+F10", true)]
+    [InlineData("Esc", false)]
+    public void ToKeymapText_ShouldRoundTrip(string text, bool isMacOS)
+    {
+        // Arrange
+        var strokes = KeyStroke.ParseSequence(text, isMacOS).Value!;
+
+        // Act
+        var written = KeyStroke.ToKeymapText(strokes, isMacOS);
+
+        // Assert
+        written.ShouldBe(text);
+        KeyStroke.ParseSequence(written, isMacOS).Value.ShouldBe(strokes);
+    }
+
+    [Theory(DisplayName = "Deve escrever strings legíveis no keymap.json, escapando só o necessário")]
+    [Trait("Category", "Success")]
+    [InlineData("Mod+K Mod+D", "\"Mod+K Mod+D\"")]
+    [InlineData("Ctrl+\\", "\"Ctrl+\\\\\"")]
+    [InlineData("a\"b\n", "\"a\\\"b\\u000a\"")]
+    public void Quote_ShouldEscapeOnlyWhatJsonNeeds(string value, string expected)
+    {
+        // Act
+        var quoted = KeymapProvider.Quote(value);
+
+        // Assert
+        quoted.ShouldBe(expected);
+        System.Text.Json.JsonDocument.Parse(quoted).RootElement.GetString().ShouldBe(value);
     }
 
     [Fact(DisplayName = "Deve usar as teclas do VS Code e do Visual Studio, inclusive acordes e a variante de macOS")]

@@ -20,10 +20,13 @@ public sealed class ShortcutArchitectureTests
         // nativo também o usa como key equivalent, mas executa o mesmo comando pelo registro.
         // TerminalView usa o KeyDown como entrada de texto para o shell (setas, Enter, Ctrl+C viram
         // bytes do PTY), não como atalho: o roteador roda antes, na fase túnel (ADR-0014).
+        // ShortcutRecorder grava a tecla pressionada no editor de atalhos (E4 da Fase 1D): só registra
+        // a tecla no view model, nenhuma ação roda dali.
         var allowed = new Dictionary<string, string>(StringComparer.Ordinal)
         {
             [Path.Combine("Features", "Menu", "MenuBuilder.cs")] = "KeyGesture",
             [Path.Combine("Features", "Terminal", "TerminalView.cs")] = "KeyDown",
+            [Path.Combine("Features", "Settings", "ShortcutRecorder.cs")] = "KeyDown",
         };
 
         // Act
