@@ -59,10 +59,11 @@ public interface IDataClient
 /// Cliente do servidor de dados (ADR-0019). Sobe o processo no primeiro pedido e de novo se ele cair; as
 /// conexões abertas no processo anterior deixam de existir e voltam como <see cref="DataCodes.UnknownConnection"/>.
 /// </summary>
-public sealed partial class DataServerClient(DataServerOptions options, ILoggerFactory loggerFactory) : IDataClient, IAsyncDisposable
+public sealed partial class DataServerClient(DataServerOptions options, ILoggerFactory loggerFactory) : IDataClient, IAsyncDisposable, IDisposable
 {
     private readonly ILogger _logger = loggerFactory.CreateLogger<DataServerClient>();
     private readonly SemaphoreSlim _gate = new(1, 1);
+    private int _disposed;
     private Process? _process;
     private JsonRpcConnection? _connection;
 
@@ -242,6 +243,9 @@ public sealed partial class DataServerClient(DataServerOptions options, ILoggerF
 
     public async ValueTask DisposeAsync()
     {
+        if (Interlocked.Exchange(ref _disposed, 1) == 1)
+            return;
+
         await _gate.WaitAsync().ConfigureAwait(false);
         try
         {
@@ -252,6 +256,27 @@ public sealed partial class DataServerClient(DataServerOptions options, ILoggerF
             _gate.Release();
             _gate.Dispose();
         }
+    }
+
+    /// <summary>
+    /// Para quem só sabe descartar sem esperar (o contêiner de DI ao sair): mata o processo, se ainda
+    /// estiver vivo. O caminho normal é <see cref="DisposeAsync"/>, que fecha a conexão antes.
+    /// </summary>
+    public void Dispose()
+    {
+        if (Interlocked.Exchange(ref _disposed, 1) == 1)
+            return;
+
+        try
+        {
+            if (_process is { HasExited: false } process)
+                process.Kill(entireProcessTree: true);
+        }
+        catch (InvalidOperationException)
+        {
+        }
+
+        _process?.Dispose();
     }
 
     [LoggerMessage(Level = LogLevel.Information, Message = "Servidor de dados {Version} iniciado (pid {ProcessId})")]
