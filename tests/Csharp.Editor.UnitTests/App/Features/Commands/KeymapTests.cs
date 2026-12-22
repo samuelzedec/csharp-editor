@@ -143,6 +143,59 @@ public sealed class KeymapTests
         keymap.Resolve(new KeyStroke(Key.D8, KeyModifiers.Meta), CommandContexts.Terminal, _ => true).CommandId.ShouldBe(CommandIds.ViewToggleTests);
     }
 
+    private static IReadOnlyList<Csharp.Editor.App.Features.Commands.KeyBinding> Preset() =>
+        Load("""
+        { "bindings": [
+          { "key": "Mod+8", "command": "view.toggleTests" },
+          { "key": "Shift+F10", "command": "tests.rerunLast" },
+          { "key": "Ctrl+Shift+R", "command": "tests.runAtCursor", "when": "editorFocus" },
+          { "key": "Ctrl+Shift+R", "command": "tests.runSelected", "when": "testsFocus" }
+        ] }
+        """).Bindings;
+
+    [Fact(DisplayName = "Deve acrescentar o atalho do usuário à frente do preset e remover por comando, por tecla e por contexto")]
+    [Trait("Category", "Success")]
+    public void Compose_UserOverrides_ShouldApplyOverPreset()
+    {
+        // Arrange
+        var user = new UserKeymapFile(
+            "rider",
+            [new KeymapFileBinding("Ctrl+Alt+T", "view.toggleTests", null)],
+            [new UserKeymapRemoval("tests.rerunLast", null, null), new UserKeymapRemoval("tests.runSelected", "Ctrl+Shift+R", "testsFocus")]);
+        var problems = new List<string>();
+
+        // Act
+        var keymap = Keymap.Compose((IReadOnlyList<Csharp.Editor.App.Features.Commands.KeyBinding>)Preset(), user, isMacOS: false, _ => true, problems);
+
+        // Assert
+        problems.ShouldBeEmpty();
+        keymap.Bindings.Select(binding => binding.CommandId).ShouldBe(["view.toggleTests", "view.toggleTests", "tests.runAtCursor"]);
+        keymap.GestureFor("view.toggleTests").ShouldBe([new KeyStroke(Key.T, KeyModifiers.Control | KeyModifiers.Alt)]);
+        keymap.Resolve(new KeyStroke(Key.R, KeyModifiers.Control | KeyModifiers.Shift), "testsFocus", _ => true).CommandId.ShouldBeNull();
+    }
+
+    [Fact(DisplayName = "Deve ignorar tecla inválida, comando desconhecido e remoção sem alvo, mantendo o resto do keymap")]
+    [Trait("Category", "Failed")]
+    public void Compose_InvalidOverrides_ShouldReportAndKeepTheRest()
+    {
+        // Arrange
+        var user = new UserKeymapFile(
+            null,
+            [new KeymapFileBinding("Mod+Nada", "view.toggleTests", null), new KeymapFileBinding("Mod+9", "nao.existe", null), new KeymapFileBinding("Mod+9", "tests.rerunLast", null)],
+            [new UserKeymapRemoval("view.toggleTests", "Mod+7", null)]);
+        var problems = new List<string>();
+
+        // Act
+        var keymap = Keymap.Compose((IReadOnlyList<Csharp.Editor.App.Features.Commands.KeyBinding>)Preset(), user, isMacOS: false, id => id != "nao.existe", problems);
+
+        // Assert
+        problems.Count.ShouldBe(3);
+        problems.ShouldContain(problem => problem.Contains("nao.existe"));
+        problems.ShouldContain(problem => problem.Contains("Mod+7"));
+        keymap.Bindings.Count.ShouldBe(5);
+        keymap.GestureFor("tests.rerunLast").ShouldBe([new KeyStroke(Key.D9, KeyModifiers.Control)]);
+    }
+
     private sealed class ManualTimeProvider : TimeProvider
     {
         private long _timestamp = 1;

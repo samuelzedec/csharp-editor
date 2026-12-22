@@ -55,7 +55,7 @@ public sealed class MainMenuTests : IAsyncDisposable
 
         // Assert
         mac[0].Title.ShouldBe("App");
-        MainMenu.CommandIdsIn(mac[0].Items).ShouldBe(["app.about", "settings.open", "app.quit"]);
+        MainMenu.CommandIdsIn(mac[0].Items).ShouldBe(["app.about", "settings.open", "keymap.openUserFile", "app.quit"]);
         others.ShouldNotContain(group => group.Title == "App");
         MainMenu.CommandIdsIn(others.Single(group => group.Title == "Arquivo").Items).ShouldContain("app.quit");
         MainMenu.CommandIdsIn(others.Single(group => group.Title == "Ajuda").Items).ShouldBe(["app.about"]);
