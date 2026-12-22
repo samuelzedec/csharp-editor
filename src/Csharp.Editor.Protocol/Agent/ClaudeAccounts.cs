@@ -9,7 +9,7 @@ using Microsoft.Extensions.Logging;
 namespace Csharp.Editor.Protocol.Agent;
 
 /// <summary>
-/// Contas do Claude Code na máquina (ADR-0017): o <c>claude</c> instalado e os scripts <c>claude-*</c> ao lado
+/// Contas do Claude Code na máquina (ADR-0018): o <c>claude</c> instalado e os scripts <c>claude-*</c> ao lado
 /// dele ou no <c>PATH</c> (como o <c>claude-4tech</c>, que troca a pasta da conta), mais os comandos que o
 /// usuário escolheu. Cada um vale como conta se responder ao <c>auth status</c>.
 /// </summary>

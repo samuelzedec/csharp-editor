@@ -6,7 +6,7 @@ using Csharp.Editor.Core.Agent;
 namespace Csharp.Editor.Protocol.Agent;
 
 /// <summary>
-/// Mensagens de controle do <c>stream-json</c> (ADR-0017): pedidos da IDE ao processo já aberto e as respostas
+/// Mensagens de controle do <c>stream-json</c> (ADR-0018): pedidos da IDE ao processo já aberto e as respostas
 /// dele, ligadas pelo <c>request_id</c>. O formato não é documentado; o que não for reconhecido vira "sem
 /// resposta", e a conversa segue.
 /// </summary>

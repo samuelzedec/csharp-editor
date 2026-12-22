@@ -6,7 +6,7 @@ namespace Csharp.Editor.Protocol.Agent;
 
 /// <summary>
 /// Cada conversa ganha um servidor MCP próprio, com o seu pipe e a sua ferramenta de aprovação; as
-/// ferramentas de leitura do código são as mesmas para todas (ADR-0017).
+/// ferramentas de leitura do código são as mesmas para todas (ADR-0018).
 /// </summary>
 public sealed class ClaudeSessionFactory(ClaudeOptions options, IEnumerable<Mcp.IMcpTool> sharedTools, ILoggerFactory loggerFactory) : IAgentSessionFactory
 {
