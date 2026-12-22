@@ -85,4 +85,58 @@ Via `Microsoft.TestPlatform.TranslationLayer` 18.13.0 e o `vstest.console.dll` d
 
 MTP e VSTest atendem os critérios por protocolo próprio, os dois em JSON sobre TCP de loopback e
 fora do processo da UI, porque o processo de teste é sempre separado. A escolha e onde o código
-fica estão na [ADR-0017](../adr/0017-runner-de-testes.md), que aguarda decisão.
+fica estão na [ADR-0017](../adr/0017-runner-de-testes.md) (aceita).
+
+## E2 — Descoberta e execução (sem UI)
+
+Projeto novo `Csharp.Editor.Testing` (sem UI, `IsAotCompatible`), com os contratos em
+`Core/Testing` (`ITestRunner`, `DiscoveredTest`, `TestCaseResult`, `TestTree`).
+
+- **Projetos de teste:** a lista vem do `dotnet sln list` e cada projeto é classificado pelo
+  `dotnet msbuild -getProperty`: `IsTestingPlatformApplication` dá MTP e `IsTestProject` dá VSTest.
+  O build é `dotnet build` da solução, com progresso por projeto.
+- **MTP:** cliente do modo servidor sobre o nosso `JsonRpcConnection`, um processo por pedido. O
+  cancelamento sai como `$/cancelRequest`. Como a resposta pode chegar antes das últimas
+  notificações (cada uma tem a sua fila), o cliente espera o aviso de fim (`changes: null`).
+- **VSTest:** cliente próprio do modo de design, sem o `TranslationLayer`:
+  - o caminho do console vem do MSBuild (`VSTestConsolePath`), porque cada `global.json` pode fixar
+    outro SDK;
+  - o enquadramento é o do `BinaryWriter.Write(string)`: tamanho em inteiro de 7 bits e depois o
+    UTF-8;
+  - a versão é negociada (7);
+  - o cancelamento usa `TestExecution.Abort`, que derruba o test host. O `Cancel` esperaria o teste
+    em andamento, e o teste de 10 s mostrou isso.
+- **Nomes:** xUnit v2 e v3 põem o tipo na frente do nome exibido, e o cliente tira. Tipo e método
+  vêm de `location.type`/`location.method` (MTP), de `TestCase.ManagedType`/`ManagedMethod` (xUnit e
+  MSTest) ou de `NUnit.ClassName`/`MethodName`. Um teste é caso de `Theory` quando o método tem
+  parâmetros ou o nome exibido traz argumentos (`Casos(1,1,2)`, `Casos (1,1,2)`).
+- **Sessão (`TestSession`):**
+  - executa tudo, uma seleção, os que falharam ou um teste;
+  - faz uma operação por vez e tem `Cancel()`;
+  - cada execução compila e descobre de novo os projetos que vão rodar, para os ids e os `TestCase`
+    do VSTest não ficarem velhos;
+  - os resultados saem em lote a cada 100 ms, só o último de cada teste;
+  - o que não recebeu resultado fica como não executado, e o que estava rodando quando a execução
+    foi cancelada fica como cancelado.
+
+Testes de integração contra `samples/TestSolution`, nos quatro projetos:
+
+- 7 testes descobertos, com os 2 casos separados;
+- totais do `EXPECTED.md` (20 passam, 4 falham e 4 são ignorados no total);
+- executar um teste e executar os que falharam;
+- cancelamento em menos de 5 s com o teste de 10 s rodando.
+
+Contra `samples/SampleSolution`: 2 testes descobertos e passando.
+
+Divergências e achados:
+
+- **Links simbólicos:** com `/var` × `/private/var` no macOS, o MSBuild compilava o mesmo projeto
+  duas vezes e tirava a referência de projeto do `deps.json`, e os testes não achavam a `Calc.dll`.
+  Agora os caminhos são resolvidos antes de chamar o MSBuild.
+- **Carga na suíte:** quatro classes compilando a `TestSolution` ao mesmo tempo deixavam instáveis
+  os testes sensíveis a tempo (o de 1,5 MB do terminal). Elas agora rodam numa coleção só, com um
+  build compartilhado.
+- **Corrida no terminal (Fase 1C, não corrigida):** o teste do PTY "avisar a saída do shell" falhou
+  1 vez em 3 rodadas da suíte. Ele assina `Exited` depois do `StartAsync`, e um `exit 7` rápido
+  dispara antes da assinatura. A App assina do mesmo jeito (`TerminalInstanceViewModel`).
+
