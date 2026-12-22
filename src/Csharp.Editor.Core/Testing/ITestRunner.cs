@@ -19,6 +19,6 @@ public interface ITestRunner
     Task<Result> RunAsync(
         TestProject project,
         IReadOnlyList<DiscoveredTest>? tests,
-        Action<TestResult> onResult,
+        Action<TestCaseResult> onResult,
         CancellationToken cancellationToken);
 }

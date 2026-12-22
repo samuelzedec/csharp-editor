@@ -51,7 +51,7 @@ public sealed record DiscoveredTest(
     IReadOnlyList<TestTrait> Traits);
 
 /// <summary>Resultado (ou mudança de estado) de um teste durante uma execução.</summary>
-public sealed record TestResult(
+public sealed record TestCaseResult(
     string TestId,
     TestOutcome Outcome,
     TimeSpan? Duration = null,
