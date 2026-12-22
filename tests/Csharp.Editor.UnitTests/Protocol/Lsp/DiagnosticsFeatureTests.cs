@@ -204,12 +204,7 @@ public sealed class DiagnosticsFeatureTests
         var cancellationToken = TestContext.Current.CancellationToken;
         await using var server = new InMemoryServer();
         await using var sync = new DocumentSyncFeature();
-        await using var diagnostics = new DiagnosticsFeature(sync, debounce: TimeSpan.Zero);
-        diagnostics.Configure(server.Client);
-        server.Client.Start();
-        diagnostics.OnRegistrations(Registrations($$$"""
-            {"id":"1","method":"textDocument/diagnostic","registerOptions":{"identifier":"{{{DiagnosticsFeature.WorkspaceIdentifier}}}","workspaceDiagnostics":true}}
-            """));
+        await using var diagnostics = CreateWorkspaceFeature(server, sync);
         await diagnostics.OnSessionReadyAsync(server.Client, cancellationToken);
         var first = await server.ReceiveAsync(cancellationToken);
 
@@ -227,5 +222,46 @@ public sealed class DiagnosticsFeatureTests
         received.Single(message => message.Method == "$/cancelRequest").CancelledId.ShouldBe(firstId);
         received.Single(message => message.IsResponse).Id.ShouldBe("\"refresh-1\"");
         received.Single(message => message.Method == "workspace/diagnostic").Id.ShouldNotBe(firstId);
+    }
+
+    [Fact(DisplayName = "Deve refazer o pull de workspace na hora quando o refresh chegar durante a espera entre pulls")]
+    [Trait("Category", "Success")]
+    public async Task Refresh_WhileWaitingBetweenPulls_ShouldPullAgainImmediately()
+    {
+        // Arrange
+        var cancellationToken = TestContext.Current.CancellationToken;
+        await using var server = new InMemoryServer();
+        await using var sync = new DocumentSyncFeature();
+        await using var diagnostics = CreateWorkspaceFeature(server, sync);
+        await diagnostics.OnSessionReadyAsync(server.Client, cancellationToken);
+        var first = await server.ReceiveAsync(cancellationToken);
+        await server.SendAsync($$$"""{"jsonrpc":"2.0","id":{{{first.GetProperty("id").GetRawText()}}},"result":{"items":[]}}""", cancellationToken);
+        await Task.Delay(100, cancellationToken);
+
+        // Act
+        await server.SendAsync("""{"jsonrpc":"2.0","id":"refresh-1","method":"workspace/diagnostic/refresh"}""", cancellationToken);
+        List<(string? Method, string? Id, string? CancelledId, bool IsResponse)> received = [];
+        var next = Task.Run(async () =>
+        {
+            while (!received.Any(message => message.Method == "workspace/diagnostic"))
+                received.Add(Describe(await server.ReceiveAsync(cancellationToken)));
+        }, cancellationToken);
+        var completed = await Task.WhenAny(next, Task.Delay(TimeSpan.FromSeconds(1), cancellationToken));
+
+        // Assert
+        completed.ShouldBe(next);
+        received.ShouldNotContain(message => message.Method == "$/cancelRequest");
+        received.Single(message => message.Method == "workspace/diagnostic").Id.ShouldNotBe(first.GetProperty("id").GetRawText());
+    }
+
+    private static DiagnosticsFeature CreateWorkspaceFeature(InMemoryServer server, DocumentSyncFeature sync)
+    {
+        var diagnostics = new DiagnosticsFeature(sync, debounce: TimeSpan.Zero);
+        diagnostics.Configure(server.Client);
+        server.Client.Start();
+        diagnostics.OnRegistrations(Registrations($$$"""
+            {"id":"1","method":"textDocument/diagnostic","registerOptions":{"identifier":"{{{DiagnosticsFeature.WorkspaceIdentifier}}}","workspaceDiagnostics":true}}
+            """));
+        return diagnostics;
     }
 }
