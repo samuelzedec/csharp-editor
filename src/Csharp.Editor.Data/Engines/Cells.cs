@@ -31,10 +31,12 @@ internal static class Cells
         _ => Cut(value.ToString() ?? string.Empty, maxChars),
     };
 
+    /// <summary>
+    /// Data com hora, sempre: meia-noite também mostra a hora, para a coluna não misturar formatos. Colunas
+    /// só de data chegam como <see cref="DateOnly"/>.
+    /// </summary>
     public static string Date(DateTime date) =>
-        date.TimeOfDay == TimeSpan.Zero
-            ? date.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture)
-            : date.ToString(date.Millisecond == 0 && date.Microsecond == 0 ? "yyyy-MM-dd HH:mm:ss" : "yyyy-MM-dd HH:mm:ss.FFFFFFF", CultureInfo.InvariantCulture);
+        date.ToString(date.Millisecond == 0 && date.Microsecond == 0 ? "yyyy-MM-dd HH:mm:ss" : "yyyy-MM-dd HH:mm:ss.FFFFFFF", CultureInfo.InvariantCulture);
 
     public static CellValue Cut(string text, int maxChars) =>
         text.Length <= maxChars

@@ -81,7 +81,9 @@ internal sealed partial class PostgreSqlEngine : IDatabaseEngine
 
         try
         {
-            return Cells.Format(reader.GetValue(ordinal), maxChars);
+            return column.DataType == "date"
+                ? Cells.Format(reader.GetFieldValue<DateOnly>(ordinal), maxChars)
+                : Cells.Format(reader.GetValue(ordinal), maxChars);
         }
         catch (Exception exception) when (exception is InvalidCastException or NotSupportedException or OverflowException)
         {
