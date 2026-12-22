@@ -33,4 +33,7 @@ internal static partial class AgentLog
 
     [LoggerMessage(Level = LogLevel.Error, Message = "Falha na ferramenta {Tool} pedida pelo Claude Code")]
     public static partial void ToolFailed(ILogger logger, Exception exception, string tool);
+
+    [LoggerMessage(Level = LogLevel.Information, Message = "Pedido de controle ao Claude Code sem resposta: {Reason}")]
+    public static partial void ControlFailed(ILogger logger, string reason);
 }

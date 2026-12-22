@@ -27,7 +27,9 @@ internal interface IClaudeLauncher
     /// <summary>Confere se há uma conta conectada, antes da primeira conversa.</summary>
     Task<Result> CheckAccountAsync(CancellationToken cancellationToken);
 
-    Result<IClaudeProcess> Start(string workingDirectory, string? resumeSessionId);
+    /// <param name="model">Modelo escolhido na conversa; nulo fica no da criação da sessão.</param>
+    /// <param name="effort">Esforço escolhido na conversa; nulo fica no da criação da sessão.</param>
+    Result<IClaudeProcess> Start(string workingDirectory, string? resumeSessionId, string? model, string? effort);
 }
 
 internal sealed class ClaudeLauncher(ClaudeOptions options, AgentSessionOptions session, Mcp.McpServer tools, ILogger logger) : IClaudeLauncher
@@ -78,15 +80,16 @@ internal sealed class ClaudeLauncher(ClaudeOptions options, AgentSessionOptions 
         }
     }
 
-    public Result<IClaudeProcess> Start(string workingDirectory, string? resumeSessionId)
+    public Result<IClaudeProcess> Start(string workingDirectory, string? resumeSessionId, string? model, string? effort)
     {
+        var chosen = session with { Model = model ?? session.Model, Effort = effort ?? session.Effort };
         var executable = ClaudeLocator.Find(session.Command);
         if (executable.IsFailure)
             return executable.Error;
 
         tools.Start();
         var allowed = tools.Tools.Where(tool => tool.IsReadOnly).Select(tool => tool.Name).ToList();
-        var startInfo = ClaudeCommand.CreateConversation(executable.Value, options, session, workingDirectory, tools.PipeName, allowed, resumeSessionId);
+        var startInfo = ClaudeCommand.CreateConversation(executable.Value, options, chosen, workingDirectory, tools.PipeName, allowed, resumeSessionId);
         AgentLog.Starting(logger, executable.Value, workingDirectory, resumeSessionId);
         try
         {

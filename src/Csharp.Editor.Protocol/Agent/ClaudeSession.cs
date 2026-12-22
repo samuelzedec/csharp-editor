@@ -1,4 +1,5 @@
 using System.Buffers;
+using System.Collections.Concurrent;
 using System.IO.Pipelines;
 using System.Text.Json;
 
@@ -19,6 +20,8 @@ public sealed class ClaudeSession : IAgentSession
 {
     public const string TraceFileName = "claude-trace.log";
 
+    private static readonly TimeSpan ControlTimeout = TimeSpan.FromSeconds(15);
+
     private readonly IClaudeLauncher _launcher;
     private readonly ILogger _logger;
     private readonly IProtocolTrace _trace;
@@ -26,6 +29,9 @@ public sealed class ClaudeSession : IAgentSession
     private readonly IAsyncDisposable? _owned;
     private Run? _run;
     private string? _workingDirectory;
+    private string? _model;
+    private string? _effort;
+    private int _nextRequest;
     private int _disposed;
 
     /// <param name="tools">Servidor MCP da conversa; quem cria a sessão continua dono dele.</param>
@@ -41,6 +47,7 @@ public sealed class ClaudeSession : IAgentSession
             FileProtocolTrace.FromEnvironment(options.LogsDirectory, TraceFileName),
             owned)
     {
+        (_model, _effort) = (session.Model, session.Effort);
     }
 
     internal ClaudeSession(IClaudeLauncher launcher, ILogger logger, IProtocolTrace trace, IAsyncDisposable? owned = null) =>
@@ -132,6 +139,75 @@ public sealed class ClaudeSession : IAgentSession
         }
     }
 
+    public Task<Result> SetModelAsync(string model, CancellationToken cancellationToken) =>
+        ChangeAsync(() => _model = model, id => ClaudeControl.SetModelRequest(id, model), cancellationToken);
+
+    public Task<Result> SetEffortAsync(string effort, CancellationToken cancellationToken) =>
+        ChangeAsync(() => _effort = effort, id => ClaudeControl.SetEffortRequest(id, effort), cancellationToken);
+
+    /// <summary>
+    /// Guarda a escolha para os próximos processos e, com um aberto, aplica nele sem reiniciar. Sem resposta
+    /// do processo, a escolha vale a partir do próximo que abrir.
+    /// </summary>
+    private async Task<Result> ChangeAsync(Action remember, Func<string, byte[]> request, CancellationToken cancellationToken)
+    {
+        Run? run;
+        await _gate.WaitAsync(cancellationToken).ConfigureAwait(false);
+        try
+        {
+            remember();
+            run = _run is { Completion.IsCompleted: false, IsInterrupting: false } open ? open : null;
+        }
+        finally
+        {
+            _gate.Release();
+        }
+
+        if (run is null)
+            return Result.Success();
+
+        var response = await ControlAsync(run, request, cancellationToken).ConfigureAwait(false);
+        return response switch
+        {
+            null => Error.Unavailable("O Claude Code não respondeu à troca; ela vale quando a conversa recomeçar.", ClaudeCodes.NotRunning),
+            { Error: { } error } => Error.Validation($"O Claude Code recusou a troca: {error}", ClaudeCodes.Refused),
+            _ => Result.Success(),
+        };
+    }
+
+    /// <summary>Manda um pedido de controle e espera a resposta com o mesmo id. Nulo se não vier a tempo.</summary>
+    private async Task<ControlResponse?> ControlAsync(Run run, Func<string, byte[]> request, CancellationToken cancellationToken)
+    {
+        var id = $"ide-{Interlocked.Increment(ref _nextRequest)}";
+        var answer = new TaskCompletionSource<ControlResponse?>(TaskCreationOptions.RunContinuationsAsynchronously);
+        run.Pending[id] = answer;
+        try
+        {
+            var payload = request(id);
+            _trace.Sent(payload);
+            await run.Writer.WriteAsync(payload, cancellationToken).ConfigureAwait(false);
+            return await answer.Task.WaitAsync(ControlTimeout, cancellationToken).ConfigureAwait(false);
+        }
+        catch (Exception exception) when (exception is TimeoutException or IOException or ObjectDisposedException or InvalidOperationException)
+        {
+            AgentLog.ControlFailed(_logger, exception.Message);
+            return null;
+        }
+        finally
+        {
+            run.Pending.TryRemove(id, out _);
+        }
+    }
+
+    /// <summary>Logo que o processo abre: os modelos da conta e o que está valendo, para os seletores.</summary>
+    private async Task AnnounceCapabilitiesAsync(Run run)
+    {
+        var initialize = await ControlAsync(run, id => ClaudeControl.Request(id, ClaudeControl.Initialize), CancellationToken.None).ConfigureAwait(false);
+        var settings = await ControlAsync(run, id => ClaudeControl.Request(id, ClaudeControl.GetSettings), CancellationToken.None).ConfigureAwait(false);
+        if (ClaudeControl.Capabilities(initialize?.Body, settings?.Body) is { } capabilities)
+            Raise(run, capabilities);
+    }
+
     public async Task StopAsync(CancellationToken cancellationToken)
     {
         await _gate.WaitAsync(cancellationToken).ConfigureAwait(false);
@@ -150,13 +226,14 @@ public sealed class ClaudeSession : IAgentSession
     private async Task<Result> StartRunAsync(string workingDirectory)
     {
         await StopRunAsync().ConfigureAwait(false);
-        var process = _launcher.Start(workingDirectory, SessionId);
+        var process = _launcher.Start(workingDirectory, SessionId, _model, _effort);
         if (process.IsFailure)
             return process.Error;
 
         var run = new Run(process.Value);
         _run = run;
         run.Completion = Task.Run(() => ReadAsync(run));
+        _ = AnnounceCapabilitiesAsync(run);
         return Result.Success();
     }
 
@@ -168,7 +245,7 @@ public sealed class ClaudeSession : IAgentSession
             while (await reader.ReadAsync(CancellationToken.None).ConfigureAwait(false) is { } line)
             {
                 _trace.Received(line);
-                foreach (var received in Parse(line))
+                foreach (var received in Parse(run, line))
                 {
                     if (received is AgentSessionStarted started && !run.IsStopping)
                     {
@@ -189,6 +266,9 @@ public sealed class ClaudeSession : IAgentSession
                 AgentLog.ReadFailed(_logger, exception);
         }
 
+        foreach (var pending in run.Pending.Values)
+            pending.TrySetResult(null);
+
         if (run.IsStopping)
             return;
 
@@ -205,11 +285,19 @@ public sealed class ClaudeSession : IAgentSession
         Raise(run, new AgentProcessExited(exitCode, detail));
     }
 
-    private IReadOnlyList<AgentEvent> Parse(byte[] line)
+    private IReadOnlyList<AgentEvent> Parse(Run run, byte[] line)
     {
         try
         {
             using var document = JsonDocument.Parse(line);
+            if (ClaudeControl.Response(document.RootElement) is { } response)
+            {
+                if (run.Pending.TryGetValue(response.RequestId, out var waiting))
+                    waiting.TrySetResult(response);
+
+                return [];
+            }
+
             return ClaudeEventMapper.Map(document.RootElement);
         }
         catch (JsonException exception)
@@ -291,6 +379,7 @@ public sealed class ClaudeSession : IAgentSession
         public IClaudeProcess Process { get; } = process;
         public MessageWriter Writer { get; } = new(PipeWriter.Create(process.Input), MessageFraming.Lines);
         public Task Completion { get; set; } = Task.CompletedTask;
+        public ConcurrentDictionary<string, TaskCompletionSource<ControlResponse?>> Pending { get; } = new(StringComparer.Ordinal);
         public volatile bool IsStopping;
         public volatile bool IsInterrupting;
         public volatile bool IsTurnActive;

@@ -25,4 +25,5 @@ public static class ClaudeCodes
     public const string NotLoggedIn = "claude_not_logged_in";
     public const string StartFailed = "claude_start_failed";
     public const string NotRunning = "claude_not_running";
+    public const string Refused = "claude_refused";
 }
