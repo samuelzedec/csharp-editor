@@ -39,6 +39,7 @@ dotnet build
 dotnet test
 dotnet run --project src/Csharp.Editor.App                                              # abre na tela inicial
 dotnet run --project src/Csharp.Editor.App -- samples/SampleSolution/SampleSolution.slnx  # abre a solução direto
+dotnet publish src/Csharp.Editor.App -c Release -r osx-arm64 -o publish/osx-arm64        # AOT; no macOS gera "Csharp Editor.app" (ADR-0019)
 ```
 
 - SDK fixado em `global.json` (.NET 11); runner de testes: Microsoft.Testing.Platform

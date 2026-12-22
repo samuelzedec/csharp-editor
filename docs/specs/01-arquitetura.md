@@ -64,7 +64,8 @@ Status do servidor sempre visível na status bar: `Iniciando → Carregando proj
 
 ## Distribuição
 
-- **UI:** NativeAOT, executável nativo por plataforma (osx-arm64, osx-x64, win-x64, linux-x64).
+- **UI:** NativeAOT, executável nativo por plataforma (osx-arm64, osx-x64, win-x64, linux-x64). No
+  macOS, dentro do pacote `Csharp Editor.app` ([ADR-0019](../adr/0019-pacote-app-no-macos.md)).
 - **Servidor:** Fase 0 usa o `roslyn-language-server` instalado como ferramenta. Fase 2+ o backend
   próprio será self-contained em .NET 11 ([ADR-0003](../adr/0003-dotnet-11-runtime-async.md)).
 - **Usuário precisa do SDK .NET** para compilar os projetos dele. A IDE detecta SDKs
