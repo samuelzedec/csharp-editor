@@ -121,6 +121,28 @@ public sealed class KeymapTests
         keymap.Value.Resolve(new KeyStroke(Key.F12, KeyModifiers.None), CommandContexts.Editor, _ => true).CommandId.ShouldBe(CommandIds.EditorGoToDefinition);
     }
 
+    [Fact(DisplayName = "Deve ter atalho para cada comando de testes, com Ctrl+Shift+R conforme o foco, sem repetir tecla no mesmo contexto")]
+    [Trait("Category", "Success")]
+    public void DefaultKeymap_TestCommands_ShouldHaveShortcuts()
+    {
+        // Arrange
+        using var stream = typeof(KeymapProvider).Assembly.GetManifestResourceStream(KeymapProvider.DefaultResourceName)!;
+        var keymap = Keymap.Load(stream, isMacOS: true, []).Value!;
+        var ctrlShiftR = new KeyStroke(Key.R, KeyModifiers.Control | KeyModifiers.Shift);
+        string[] commands = [CommandIds.TestsRunAll, CommandIds.TestsRunSelected, CommandIds.TestsRunFailed, CommandIds.TestsRunAtCursor, CommandIds.TestsRerunLast, CommandIds.TestsCancel, CommandIds.ViewToggleTests];
+
+        // Act
+        var strokes = commands.Select(id => keymap.GestureFor(id)).ToList();
+
+        // Assert
+        strokes.ShouldAllBe(stroke => stroke != null && stroke.Count == 1);
+        strokes.Select(stroke => stroke![0]).Where(stroke => stroke != ctrlShiftR).Distinct().Count().ShouldBe(5);
+        keymap.Resolve(ctrlShiftR, CommandContexts.Editor, _ => true).CommandId.ShouldBe(CommandIds.TestsRunAtCursor);
+        keymap.Resolve(ctrlShiftR, CommandContexts.Tests, _ => true).CommandId.ShouldBe(CommandIds.TestsRunSelected);
+        keymap.Resolve(ctrlShiftR, CommandContexts.Terminal, _ => true).CommandId.ShouldBeNull();
+        keymap.Resolve(new KeyStroke(Key.D8, KeyModifiers.Meta), CommandContexts.Terminal, _ => true).CommandId.ShouldBe(CommandIds.ViewToggleTests);
+    }
+
     private sealed class ManualTimeProvider : TimeProvider
     {
         private long _timestamp = 1;

@@ -51,6 +51,9 @@ public sealed class ToolWindowsTests : IAsyncDisposable
         viewModel.TitleBarSettings.ShouldNotBeNull().CommandId.ShouldBe(CommandIds.SettingsOpen);
         viewModel.SideBarTop[0].ToolTip.ShouldStartWith("Explorer (");
         viewModel.SideBarBottom[0].ToolTip.ShouldEndWith("6)");
+        viewModel.SideBarBottom[2].ToolTip.ShouldEndWith("8)");
+        viewModel.Tests.RunAllTip.ShouldEndWith("R)");
+        viewModel.Tests.CancelTip.ShouldEndWith("F2)");
     }
 
     [Fact(DisplayName = "Deve restaurar o layout salvo ao iniciar, sem regravar")]
