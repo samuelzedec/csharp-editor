@@ -201,8 +201,8 @@ stack trace, a contagem e os comandos no shell.
 
 Smoke com a `SampleSolution` (build de Debug): o painel compilou, descobriu e executou os 2 testes,
 com ícones, contagem 2/2, durações e o resumo "2 testes · 2 passaram". O AOT continua sem warnings
-de IL, agora com o `Testing` dentro do binário. O binário AOT em si não foi aberto, pelo bloqueio por
-nome ainda pendente.
+de IL, agora com o `Testing` dentro do binário. O binário AOT em si não foi aberto nesta etapa (ver
+[o binário AOT](#binário-aot-morto-ao-abrir)).
 
 Limitação do smoke: a ferramenta de clique não alcança o executável de Debug (não é um bundle).
 Por isso o painel foi aberto por uma chamada temporária ao comando `tests.runAll`, fora do commit.
@@ -280,6 +280,21 @@ pôs os atalhos no keymap padrão, no estilo Rider (`Mod` = `Cmd` no macOS e `Ct
 Testes: cada comando de testes tem atalho, sem tecla repetida no mesmo contexto; `Ctrl+Shift+R`
 resolve conforme o foco e não age no terminal; as dicas trazem o atalho.
 
+## Binário AOT morto ao abrir
+
+Pendência da 1C, resolvida no fim da fase. O binário morria com SIGKILL antes de rodar código. A
+suposição anterior, "bloqueio pelo nome por algum agente", estava errada: no shell do autor `log` é
+uma função, e `log show` não mostrava nada. Com `/usr/bin/log` a causa aparece:
+
+- o `syspolicyd` do macOS 27 trata um executável solto com nome terminado em `.App` como pacote,
+  não consegue registrá-lo para proteção (erro 45) e o encerra por "Gatekeeper rejection";
+- um programa C de uma linha roda como `probe` e morre como `Probe.App`; assinar de novo não muda;
+- o executável de Debug só escapava no caminho original, provavelmente por uma avaliação antiga.
+
+Correção ([ADR-0019](../adr/0019-pacote-app-no-macos.md)): no macOS o publish monta
+`Csharp Editor.app`. O binário AOT abriu a `SampleSolution` dentro do pacote: janela em 438 ms,
+projetos em 406 ms e 178 MB com a solução aberta.
+
 ## Critérios de aceite
 
 Legenda: **auto** = coberto por teste automatizado; **smoke** = visto na tela pelo Claude num build de
@@ -288,7 +303,7 @@ Debug; **pendente** = falta conferir na tela.
 | Critério | Situação |
 | --- | --- |
 | format, build e test verdes, zero warnings; os dois testes instáveis da 1C corrigidos | auto (913 testes no fechamento; E0 corrigiu os dois) |
-| Publish NativeAOT sem warnings de trim/AOT | auto (sem `IL*`) + **pendente** (abrir o binário AOT, bloqueado por nome) |
+| Publish NativeAOT sem warnings de trim/AOT | auto (sem `IL*`) + smoke (o binário AOT abre a `SampleSolution` dentro do pacote `.app`, ADR-0019) |
 | Árvore da `SampleSolution` com casos de `Theory` como filhos e nomes pelo `DisplayName` | auto (integração contra `TestSolution`, unitários da árvore) + smoke |
 | Executar tudo mostra passou/falhou/ignorado com duração; UI não trava | auto + smoke (2 testes, durações, resumo) |
 | Falha mostra mensagem e stack trace; clicar na linha abre o arquivo na posição | auto + **pendente** (na tela) |
@@ -307,6 +322,7 @@ Debug; **pendente** = falta conferir na tela.
 
 - **ADR-0016** (Aceita): diagnostics do workspace com resultados parciais.
 - **ADR-0017** (Aceita): runner de testes com clientes próprios de MTP e VSTest.
+- **ADR-0019** (Aceita): publicar a IDE como pacote `.app` no macOS.
 
 ## Pacotes adicionados
 
@@ -314,8 +330,7 @@ Nenhum na IDE. As amostras em `samples/TestSolution` usam os pacotes dos própri
 
 ## Pendências
 
-1. **Binário AOT morto pelo sistema ao abrir** (nome `Csharp.Editor.App`) e **queda do app em
-   Debug** de 2026-12-21 18:34. Deixadas para o fim por decisão do autor.
+1. **Queda do app em Debug** de 2026-12-21 18:34. Deixada para o fim por decisão do autor.
 2. **Conferência na tela:** links do stack trace e menu do ícone da margem (a ferramenta de clique
    não alcança o executável de Debug).
 3. **Windows e Linux:** nada rodado fora do macOS arm64.
