@@ -406,12 +406,7 @@ internal sealed partial class MainWindowViewModel : ObservableObject
     /// <summary>Monta a barra lateral depois do keymap, para o tooltip mostrar o atalho efetivo.</summary>
     private void BuildSideBar()
     {
-        Layout.SideBarItem Item(string id, string icon)
-        {
-            var title = _commands.TitleOf(id) ?? id;
-            var gesture = _keymaps.Current?.GestureFor(id) is [var stroke] ? $" ({stroke.ToDisplayString(OperatingSystem.IsMacOS())})" : string.Empty;
-            return new Layout.SideBarItem(id, icon, _commands.Command(id), title + gesture);
-        }
+        Layout.SideBarItem Item(string id, string icon) => new(id, icon, _commands.Command(id), TipOf(id, _commands.TitleOf(id) ?? id));
 
         SideBarTop.Clear();
         SideBarTop.Add(Item(CommandIds.ViewToggleExplorer, "folder"));
@@ -422,7 +417,15 @@ internal sealed partial class MainWindowViewModel : ObservableObject
         SideBarBottom.Add(Item(CommandIds.ClaudeToggle, "tool-claude"));
         TitleBarSettings = Item(CommandIds.SettingsOpen, "gear");
         SyncSideBar();
+        Tests.RunAllTip = TipOf(CommandIds.TestsRunAll, _commands.TitleOf(CommandIds.TestsRunAll) ?? Tests.RunAllTip);
+        Tests.RunSelectedTip = TipOf(CommandIds.TestsRunSelected, _commands.TitleOf(CommandIds.TestsRunSelected) ?? Tests.RunSelectedTip);
+        Tests.RunFailedTip = TipOf(CommandIds.TestsRunFailed, _commands.TitleOf(CommandIds.TestsRunFailed) ?? Tests.RunFailedTip);
+        Tests.RerunLastTip = TipOf(CommandIds.TestsRerunLast, _commands.TitleOf(CommandIds.TestsRerunLast) ?? Tests.RerunLastTip);
+        Tests.CancelTip = TipOf(CommandIds.TestsCancel, _commands.TitleOf(CommandIds.TestsCancel) ?? Tests.CancelTip);
     }
+
+    /// <summary>Texto com o atalho efetivo entre parênteses, quando o comando tem um.</summary>
+    private string TipOf(string commandId, string text) => _keymaps.Current?.GestureFor(commandId) is [var stroke] ? $"{text} ({stroke.ToDisplayString(OperatingSystem.IsMacOS())})" : text;
 
     /// <summary>Engrenagem no canto superior direito da barra de título.</summary>
     [ObservableProperty]

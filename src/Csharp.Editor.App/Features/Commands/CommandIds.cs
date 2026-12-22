@@ -98,4 +98,5 @@ internal static class CommandContexts
     public const string TerminalRename = "terminalRenameFocus";
     public const string ClaudeInput = "claudeInput";
     public const string ReviewComment = "reviewComment";
+    public const string Tests = "testsFocus";
 }

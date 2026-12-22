@@ -1,5 +1,5 @@
 {
-  "$comment": "Keymap padrão estilo Rider. Mod = Cmd no macOS e Ctrl nos demais. 'when' restringe ao contexto de foco (editorFocus, explorerFocus, explorerEditFocus, welcome, renameFocus, terminalFocus, terminalRenameFocus, claudeInput, reviewComment); sem 'when' vale em qualquer lugar.",
+  "$comment": "Keymap padrão estilo Rider. Mod = Cmd no macOS e Ctrl nos demais. 'when' restringe ao contexto de foco (editorFocus, explorerFocus, explorerEditFocus, welcome, renameFocus, terminalFocus, terminalRenameFocus, claudeInput, reviewComment, testsFocus); sem 'when' vale em qualquer lugar.",
   "bindings": [
     { "key": "Mod+O", "command": "solution.open" },
     { "key": "Mod+Shift+O", "command": "solution.openFolder" },
@@ -45,7 +45,13 @@
     { "key": "Mod+Shift+V", "command": "markdown.togglePreview" },
     { "key": "Mod+1", "command": "view.toggleExplorer" },
     { "key": "Mod+6", "command": "view.toggleProblems" },
+    { "key": "Mod+8", "command": "view.toggleTests" },
     { "key": "Ctrl+Shift+R", "command": "tests.runAtCursor", "when": "editorFocus" },
+    { "key": "Ctrl+Shift+R", "command": "tests.runSelected", "when": "testsFocus" },
+    { "key": "Mod+Alt+R", "command": "tests.runAll" },
+    { "key": "Mod+Alt+Shift+R", "command": "tests.runFailed" },
+    { "key": "Shift+F10", "command": "tests.rerunLast" },
+    { "key": "Mod+F2", "command": "tests.cancel" },
     { "key": "Alt+F12", "command": "view.toggleTerminal" },
     { "key": "Mod+Shift+L", "command": "claude.toggle" },
     { "key": "Mod+I", "command": "claude.askSelection" },

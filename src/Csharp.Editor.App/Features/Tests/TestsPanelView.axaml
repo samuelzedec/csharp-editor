@@ -1,6 +1,7 @@
 <UserControl xmlns="https://github.com/avaloniaui"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              xmlns:tests="using:Csharp.Editor.App.Features.Tests"
+             xmlns:commands="using:Csharp.Editor.App.Features.Commands"
              x:Class="Csharp.Editor.App.Features.Tests.TestsPanelView"
              x:DataType="tests:TestsPanelViewModel"
              x:CompileBindings="True">
@@ -8,19 +9,19 @@
     <Border DockPanel.Dock="Top" Classes="TestsBar">
       <DockPanel>
         <StackPanel DockPanel.Dock="Left" Orientation="Horizontal" Spacing="1">
-          <Button Classes="TestsBarButton" Command="{Binding RunAllCommand}" ToolTip.Tip="Executar todos">
+          <Button Classes="TestsBarButton" Command="{Binding RunAllCommand}" ToolTip.Tip="{Binding RunAllTip}">
             <Path Classes="Run" Data="M1,2 L6.5,7 L1,12 Z M7,2 L12.5,7 L7,12 Z" />
           </Button>
-          <Button Classes="TestsBarButton" Command="{Binding RunSelectedCommand}" ToolTip.Tip="Executar selecionados">
+          <Button Classes="TestsBarButton" Command="{Binding RunSelectedCommand}" ToolTip.Tip="{Binding RunSelectedTip}">
             <Path Classes="Run" Data="M3,1.5 L12,7 L3,12.5 Z" />
           </Button>
-          <Button Classes="TestsBarButton" Command="{Binding RunFailedCommand}" ToolTip.Tip="Executar os que falharam">
+          <Button Classes="TestsBarButton" Command="{Binding RunFailedCommand}" ToolTip.Tip="{Binding RunFailedTip}">
             <Path Classes="RunFailed" Data="M3,1.5 L12,7 L3,12.5 Z" />
           </Button>
-          <Button Classes="TestsBarButton" Command="{Binding RerunLastCommand}" ToolTip.Tip="Repetir última execução">
+          <Button Classes="TestsBarButton" Command="{Binding RerunLastCommand}" ToolTip.Tip="{Binding RerunLastTip}">
             <Path Classes="Line" Data="M11.6,8.4 A4.8,4.8 0 1 1 10.4,3.2 M10.8,0.8 V3.6 H8" />
           </Button>
-          <Button Classes="TestsBarButton" Command="{Binding CancelCommand}" ToolTip.Tip="Cancelar">
+          <Button Classes="TestsBarButton" Command="{Binding CancelCommand}" ToolTip.Tip="{Binding CancelTip}">
             <Path Classes="Stop" Data="M2.5,2.5 H11.5 V11.5 H2.5 Z" />
           </Button>
           <Border Classes="TestsBarSeparator" />
@@ -40,6 +41,7 @@
                IsVisible="{Binding Notice, Converter={x:Static ObjectConverters.IsNotNull}}" />
     <Grid ColumnDefinitions="*,4,420">
       <ListBox Name="Tree"
+               commands:CommandScope.Context="testsFocus"
                Grid.Column="0"
                Classes="TestsTree"
                SelectionMode="Multiple"

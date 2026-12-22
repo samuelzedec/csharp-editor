@@ -79,6 +79,22 @@ internal sealed partial class TestsPanelViewModel : ObservableObject
     [ObservableProperty]
     public partial string? SelectedTrait { get; set; } = AllTraits;
 
+    /// <summary>Dicas dos botões da barra, com o atalho efetivo do keymap (preenchidas pelo shell).</summary>
+    [ObservableProperty]
+    public partial string RunAllTip { get; set; } = "Executar todos";
+
+    [ObservableProperty]
+    public partial string RunSelectedTip { get; set; } = "Executar selecionados";
+
+    [ObservableProperty]
+    public partial string RunFailedTip { get; set; } = "Executar os que falharam";
+
+    [ObservableProperty]
+    public partial string RerunLastTip { get; set; } = "Repetir última execução";
+
+    [ObservableProperty]
+    public partial string CancelTip { get; set; } = "Cancelar";
+
     /// <summary>O que a sessão está fazendo, ou o resumo dos testes quando ela está parada.</summary>
     [ObservableProperty]
     public partial string StatusText { get; private set; } = string.Empty;
