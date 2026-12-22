@@ -154,6 +154,53 @@ internal sealed partial class KeymapProvider : IDisposable
         await ReloadAsync(cancellationToken);
     }
 
+    /// <summary>
+    /// Aplica uma importação: o <c>keymap.json</c> atual vai para <c>keymap.json.bak</c> e é
+    /// substituído pelo preset e pelas sobrescritas importadas.
+    /// </summary>
+    public async Task ImportAsync(Import.KeymapImportReport report, CancellationToken cancellationToken)
+    {
+        if (UserFilePath is not { } path)
+            return;
+
+        await Task.Run(() =>
+        {
+            Directory.CreateDirectory(Path.GetDirectoryName(path)!);
+            if (File.Exists(path))
+                File.Copy(path, $"{path}.bak", overwrite: true);
+
+            var temporary = $"{path}.{Guid.NewGuid():N}.tmp";
+            File.WriteAllText(temporary, ImportText(report));
+            File.Move(temporary, path, overwrite: true);
+        }, cancellationToken);
+        await ReloadAsync(cancellationToken);
+    }
+
+    /// <summary>Texto do <c>keymap.json</c> importado: um atalho por linha, com o cabeçalho de sempre.</summary>
+    internal static string ImportText(Import.KeymapImportReport report)
+    {
+        static string Quote(string value) => JsonSerializer.Serialize(value, KeymapJsonContext.Default.String);
+        static string Optional(string name, string? value) => value is null ? string.Empty : $", \"{name}\": {Quote(value)}";
+
+        var text = new System.Text.StringBuilder();
+        text.AppendLine($"// Importado de {report.Source}{(report.ConvertedCtrlToCmd ? ", com Ctrl convertido em Cmd" : string.Empty)}. O arquivo anterior ficou em keymap.json.bak.");
+        foreach (var line in Template.Split('\n').TakeWhile(line => line.StartsWith("//", StringComparison.Ordinal)))
+            text.AppendLine(line);
+
+        text.AppendLine("{");
+        text.AppendLine($"  \"preset\": {Quote(report.Preset)},");
+        text.AppendLine("  \"add\": [");
+        text.AppendJoin(",\n", report.File.Add?.Select(binding => $"    {{ \"key\": {Quote(binding.Key ?? string.Empty)}, \"command\": {Quote(binding.Command)}{Optional("when", binding.When)} }}") ?? []);
+        text.AppendLine();
+        text.AppendLine("  ],");
+        text.AppendLine("  \"remove\": [");
+        text.AppendJoin(",\n", report.File.Remove?.Select(removal => $"    {{ \"command\": {Quote(removal.Command)}{Optional("key", removal.Key)}{Optional("when", removal.When)} }}") ?? []);
+        text.AppendLine();
+        text.AppendLine("  ]");
+        text.AppendLine("}");
+        return text.ToString();
+    }
+
     /// <summary>Troca o valor de <c>"preset"</c>, ou o acrescenta logo depois do primeiro <c>{</c> fora de comentário.</summary>
     internal static string WithPreset(string json, string name)
     {

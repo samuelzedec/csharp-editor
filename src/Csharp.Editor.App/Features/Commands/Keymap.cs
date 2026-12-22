@@ -26,6 +26,7 @@ internal sealed record UserKeymapRemoval(string Command, string? Key, string? Wh
 [JsonSourceGenerationOptions(PropertyNamingPolicy = JsonKnownNamingPolicy.CamelCase, ReadCommentHandling = JsonCommentHandling.Skip, AllowTrailingCommas = true)]
 [JsonSerializable(typeof(KeymapFile))]
 [JsonSerializable(typeof(UserKeymapFile))]
+[JsonSerializable(typeof(string))]
 internal sealed partial class KeymapJsonContext : JsonSerializerContext;
 
 internal sealed record KeyBinding(IReadOnlyList<KeyStroke> Strokes, string CommandId, string? Context);

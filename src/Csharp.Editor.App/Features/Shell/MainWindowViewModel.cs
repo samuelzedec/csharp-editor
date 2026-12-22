@@ -461,6 +461,36 @@ internal sealed partial class MainWindowViewModel : ObservableObject
             await Editor.OpenAsync(path);
     }
 
+    /// <summary>Importa o keymap de outra IDE: escolhe a origem, mostra o relatório e só grava se confirmado.</summary>
+    private async Task ImportKeymapAsync()
+    {
+        var found = await Task.Run(() => Commands.Import.KeymapSources.Detect(Commands.Import.KeymapSources.ConfigRoot()));
+        if (await _dialogs.PickKeymapSourceAsync(found) is not { } path)
+            return;
+
+        var isMacOS = OperatingSystem.IsMacOS();
+        var read = await Task.Run(() => Commands.Import.KeymapSources.Read(path));
+        if (read.IsFailure)
+        {
+            ShowKeymapNotice($"Importar keymap: {read.Error.Message}");
+            return;
+        }
+
+        var preview = await Task.Run(() => Commands.Import.KeymapImporter.Preview(read.Value, isMacOS));
+        if (await _dialogs.ConfirmKeymapImportAsync(preview) is not { } report)
+            return;
+
+        await _keymaps.ImportAsync(report, CancellationToken.None);
+        ShowKeymapNotice($"Keymap importado de {report.Source}: {report.File.Add?.Count ?? 0} atalho(s) somado(s) e {report.File.Remove?.Count ?? 0} removido(s) do preset.");
+    }
+
+    private void ShowKeymapNotice(string notice)
+    {
+        Editor.Notice = notice;
+        if (!IsSolutionOpen)
+            Welcome.Notification = notice;
+    }
+
     /// <summary>Texto com o atalho efetivo entre parênteses, quando o comando tem um.</summary>
     private string TipOf(string commandId, string text) => _keymaps.Current?.GestureFor(commandId) is [var stroke] ? $"{text} ({stroke.ToDisplayString(OperatingSystem.IsMacOS())})" : text;
 
@@ -734,6 +764,7 @@ internal sealed partial class MainWindowViewModel : ObservableObject
             _dialogs.ShowSettings(_settingsPanel);
             return Task.CompletedTask;
         });
+        _commands.Register(CommandIds.KeymapImport, "Importar keymap…", _ => ImportKeymapAsync(), _ => _keymaps.UserFilePath is not null);
         _commands.Register(CommandIds.KeymapOpenUserFile, "Abrir keymap do usuário", _ => OpenUserKeymapAsync(), _ => IsSolutionOpen && _keymaps.UserFilePath is not null);
         _commands.Register(CommandIds.ViewToggleWhitespace, "Alternar espaços em branco (nunca, sempre, seleção)", _ => ToggleWhitespaceAsync());
         _commands.Register(CommandIds.SolutionOpen, "Abrir solução…", _ => OpenSolutionDialogAsync());

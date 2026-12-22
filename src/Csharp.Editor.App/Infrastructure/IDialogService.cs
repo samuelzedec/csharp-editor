@@ -28,6 +28,12 @@ internal interface IDialogService
 
     /// <summary>Janela "Sobre": nome e versão.</summary>
     Task ShowAboutAsync();
+
+    /// <summary>Escolhe de onde importar um keymap: uma IDE encontrada ou um arquivo. Nulo se cancelado.</summary>
+    Task<string?> PickKeymapSourceAsync(IReadOnlyList<Features.Commands.Import.KeymapSource> found);
+
+    /// <summary>Mostra o relatório da importação; devolve o que aplicar (com ou sem Ctrl → Cmd) ou nulo se cancelado.</summary>
+    Task<Features.Commands.Import.KeymapImportReport?> ConfirmKeymapImportAsync(Features.Commands.Import.KeymapImportPreview preview);
 }
 
 /// <summary>Diálogos nativos de abrir, a partir da janela principal.</summary>
@@ -157,6 +163,169 @@ internal sealed class StorageDialogService : IDialogService
         };
 
         return await dialog.ShowDialog<bool?>(owner) ?? false;
+    }
+
+    private static readonly FilePickerFileType Keymaps = new("Keymaps") { Patterns = ["*.json", "*.xml", "*.zip", "*.vssettings"] };
+
+    public async Task<string?> PickKeymapSourceAsync(IReadOnlyList<Features.Commands.Import.KeymapSource> found)
+    {
+        if (Owner is not Window owner)
+            return null;
+
+        var dialog = new Window
+        {
+            Title = "Importar keymap",
+            Width = 520,
+            SizeToContent = SizeToContent.Height,
+            CanResize = false,
+            WindowStartupLocation = WindowStartupLocation.CenterOwner,
+            ShowInTaskbar = false,
+        };
+
+        var list = new ListBox { ItemsSource = found, MaxHeight = 220, IsVisible = found.Count > 0 };
+        var import = new Button { Content = "Importar", IsDefault = true, MinWidth = 96, IsEnabled = false };
+        import.Classes.Add("Primary");
+        list.SelectionChanged += (_, _) => import.IsEnabled = list.SelectedItem is not null;
+        import.Click += (_, _) => dialog.Close((list.SelectedItem as Features.Commands.Import.KeymapSource)?.Path);
+        var cancel = new Button { Content = "Cancelar", IsCancel = true, MinWidth = 96 };
+        cancel.Click += (_, _) => dialog.Close(null);
+        var file = new Button { Content = "Escolher arquivo…", MinWidth = 96 };
+        file.Click += async (_, _) =>
+        {
+            var files = await dialog.StorageProvider.OpenFilePickerAsync(new FilePickerOpenOptions
+            {
+                Title = "Keymap de outra IDE",
+                AllowMultiple = false,
+                FileTypeFilter = [Keymaps],
+            });
+            if (files is [var picked, ..] && picked.TryGetLocalPath() is { } path)
+                dialog.Close(path);
+        };
+
+        dialog.Content = new StackPanel
+        {
+            Margin = new Avalonia.Thickness(20),
+            Spacing = 12,
+            Children =
+            {
+                new TextBlock
+                {
+                    Text = found.Count > 0 ? "IDEs encontradas nesta máquina:" : "Nenhum keymap do VS Code ou do Rider foi encontrado nesta máquina.",
+                    TextWrapping = Avalonia.Media.TextWrapping.Wrap,
+                },
+                list,
+                new TextBlock
+                {
+                    Text = "Aceita keybindings.json do VS Code, keymap .xml ou .zip do Export Settings do Rider/IntelliJ e .vssettings do Visual Studio. Nada é alterado na outra IDE.",
+                    TextWrapping = Avalonia.Media.TextWrapping.Wrap,
+                    Classes = { "Muted" },
+                },
+                new DockPanel
+                {
+                    LastChildFill = false,
+                    Children =
+                    {
+                        file,
+                        new StackPanel
+                        {
+                            Orientation = Orientation.Horizontal,
+                            Spacing = 8,
+                            [DockPanel.DockProperty] = Dock.Right,
+                            Children = { cancel, import },
+                        },
+                    },
+                },
+            },
+        };
+
+        return await dialog.ShowDialog<string?>(owner);
+    }
+
+    public async Task<Features.Commands.Import.KeymapImportReport?> ConfirmKeymapImportAsync(Features.Commands.Import.KeymapImportPreview preview)
+    {
+        if (Owner is not Window owner)
+            return null;
+
+        var dialog = new Window
+        {
+            Title = "Importar keymap",
+            Width = 600,
+            Height = 560,
+            WindowStartupLocation = WindowStartupLocation.CenterOwner,
+            ShowInTaskbar = false,
+        };
+
+        var sections = new StackPanel { Spacing = 4 };
+        var convert = new CheckBox
+        {
+            Content = "Converter Ctrl em Cmd (o keymap é de Windows/Linux)",
+            IsChecked = preview.Converted is not null,
+            IsVisible = preview.Converted is not null,
+        };
+        var title = new TextBlock { FontWeight = Avalonia.Media.FontWeight.SemiBold, TextWrapping = Avalonia.Media.TextWrapping.Wrap };
+        Features.Commands.Import.KeymapImportReport Current() => convert.IsChecked == true && preview.Converted is { } converted ? converted : preview.Original;
+
+        void Render()
+        {
+            var report = Current();
+            title.Text = $"{report.Source} → preset {report.Preset}";
+            sections.Children.Clear();
+            void Section(string name, IReadOnlyList<string> items)
+            {
+                if (items.Count == 0)
+                    return;
+
+                sections.Children.Add(new TextBlock { Text = $"{name} ({items.Count})", FontWeight = Avalonia.Media.FontWeight.SemiBold, Margin = new Avalonia.Thickness(0, 8, 0, 0) });
+                foreach (var item in items)
+                    sections.Children.Add(new SelectableTextBlock { Text = item, TextWrapping = Avalonia.Media.TextWrapping.Wrap });
+            }
+
+            Section("Conflitos", report.Conflicts);
+            Section("Mapeados", report.Mapped);
+            Section("Não mapeados", report.Unmapped);
+            Section("Ignorados", report.Ignored);
+            Section("Reservados pelo sistema", report.Reserved);
+        }
+
+        convert.IsCheckedChanged += (_, _) => Render();
+        Render();
+
+        var cancel = new Button { Content = "Cancelar", IsCancel = true, MinWidth = 96 };
+        cancel.Click += (_, _) => dialog.Close(null);
+        var apply = new Button { Content = "Aplicar", IsDefault = true, MinWidth = 96 };
+        apply.Classes.Add("Primary");
+        apply.Click += (_, _) => dialog.Close(Current());
+
+        var footer = new StackPanel
+        {
+            Spacing = 12,
+            Children =
+            {
+                new TextBlock
+                {
+                    Text = "Aplicar substitui o seu keymap.json; a versão atual fica em keymap.json.bak. Cancelar não muda nada.",
+                    TextWrapping = Avalonia.Media.TextWrapping.Wrap,
+                    Classes = { "Muted" },
+                },
+                new StackPanel
+                {
+                    Orientation = Orientation.Horizontal,
+                    HorizontalAlignment = HorizontalAlignment.Right,
+                    Spacing = 8,
+                    Children = { cancel, apply },
+                },
+            },
+        };
+        var header = new StackPanel { Spacing = 8, Children = { title, convert } };
+        DockPanel.SetDock(header, Dock.Top);
+        DockPanel.SetDock(footer, Dock.Bottom);
+        dialog.Content = new DockPanel
+        {
+            Margin = new Avalonia.Thickness(20),
+            Children = { header, footer, new ScrollViewer { Content = sections, Margin = new Avalonia.Thickness(0, 8) } },
+        };
+
+        return await dialog.ShowDialog<Features.Commands.Import.KeymapImportReport?>(owner);
     }
 
     public async Task<SaveChoice> AskSaveChangesAsync(string message)
