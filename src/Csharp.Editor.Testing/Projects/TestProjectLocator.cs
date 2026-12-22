@@ -1,3 +1,4 @@
+using Csharp.Editor.Core.Common;
 using Csharp.Editor.Core.Testing;
 using Csharp.Editor.Testing.Cli;
 
@@ -43,6 +44,29 @@ public sealed partial class TestProjectLocator
             async (index, token) => found[index] = await EvaluateAsync(projectPaths[index], token).ConfigureAwait(false)).ConfigureAwait(false);
 
         return [.. found.OfType<TestProject>()];
+    }
+
+    /// <summary>
+    /// Os projetos de teste de uma solução (<c>.sln</c> ou <c>.slnx</c>), na ordem da solução. A lista
+    /// vem do <c>dotnet sln list</c>, não da leitura do arquivo.
+    /// </summary>
+    public async Task<Result<IReadOnlyList<TestProject>>> FindInSolutionAsync(string solutionPath, CancellationToken cancellationToken)
+    {
+        var fullPath = RealPath.Of(solutionPath);
+        var directory = Path.GetDirectoryName(fullPath)!;
+        var result = await _cli.RunAsync(["sln", fullPath, "list"], directory, onLine: null, cancellationToken).ConfigureAwait(false);
+        if (result.ExitCode != 0)
+            return Error.Failure($"Não foi possível listar os projetos de {Path.GetFileName(fullPath)}: {string.Join('\n', result.Output)}", MsBuildProperties.EvaluationFailedCode);
+
+        var projects = result.Output
+            .SkipWhile(line => !line.StartsWith("---", StringComparison.Ordinal))
+            .Skip(1)
+            .Select(line => line.Trim())
+            .Where(line => line.EndsWith("proj", StringComparison.OrdinalIgnoreCase))
+            .Select(line => Path.GetFullPath(Path.Combine(directory, line.Replace('\\', Path.DirectorySeparatorChar))))
+            .ToList();
+
+        return Result<IReadOnlyList<TestProject>>.Success(await FindAsync(projects, cancellationToken).ConfigureAwait(false));
     }
 
     private async Task<TestProject?> EvaluateAsync(string projectPath, CancellationToken cancellationToken)
