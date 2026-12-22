@@ -44,7 +44,7 @@ A resposta é um **texto** com um destes JSON:
   inicia logo após a interrupção, sem esperar o próximo envio.
 - **Não verificado:** Windows e Linux.
 
-## Contas, modelo, effort e uso (ADR-0017)
+## Contas, modelo, effort e uso (ADR-0018)
 
 Claude Code 2.1.355, mesma máquina. Mensagens de controle enviadas pelo stdin do processo já aberto, no
 formato `{"type":"control_request","request_id":…,"request":{"subtype":…}}`. A resposta chega como

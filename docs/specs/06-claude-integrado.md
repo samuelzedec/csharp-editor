@@ -86,7 +86,7 @@ O terminal é o da Fase 1C; esta etapa só o liga ao Claude.
   editor não vale: o Claude do terminal grava direto no disco, e a IDE traz a mudança como qualquer outra
   alteração externa.
 
-## Contas, abas, modelo e uso (ADR-0017)
+## Contas, abas, modelo e uso (ADR-0018)
 
 - **Contas:** o painel lista o `claude` e os scripts `claude-*` ao lado dele ou no PATH, mais os comandos
   em Configurações → Claude → Outras contas. Cada um vale como conta se responder ao `auth status`. O

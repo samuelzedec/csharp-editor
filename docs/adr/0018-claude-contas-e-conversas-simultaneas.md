@@ -1,4 +1,4 @@
-# ADR-0017 — Várias contas e conversas simultâneas do Claude
+# ADR-0018 — Várias contas e conversas simultâneas do Claude
 
 - **Status:** Aceita
 - **Data:** 2026-12-22
