@@ -7,9 +7,9 @@ transação, plano de execução e o Claude enxergando o schema. O modelo é o O
 autor, em Tauri/Rust), mas aqui para mais de um banco e para Windows, macOS e Linux.
 
 Trilha paralela, a pedido do autor, como o [Claude integrado](06-claude-integrado.md). ADRs que valem:
-0001, 0005, 0008, 0009, 0015, [0019](../adr/0019-servidor-de-dados-dotnet.md),
-[0020](../adr/0020-abas-nao-textuais-no-workspace.md), [0021](../adr/0021-cofre-de-senhas-por-sistema.md)
-e [0022](../adr/0022-o-que-o-claude-ve-do-banco.md).
+0001, 0005, 0008, 0009, 0015, [0019](../adr/0021-servidor-de-dados-dotnet.md),
+[0020](../adr/0022-abas-nao-textuais-no-workspace.md), [0021](../adr/0023-cofre-de-senhas-por-sistema.md)
+e [0022](../adr/0024-o-que-o-claude-ve-do-banco.md).
 
 ## Desenho
 
@@ -47,14 +47,14 @@ ambiente da empresa, a fase para e volta para discussão.
 - Limites: página de 100 a 5.000 linhas, teto de cerca de 8 MB por página, LOB e XML com só o começo
   (1.000 caracteres ou 64 bytes) e o valor inteiro por pedido.
 - Política de acesso por conexão: somente leitura (recusa escrita), confirmar escrita e livre.
-- Senhas no cofre do sistema (ADR-0021). Os perfis em JSON, sem segredo, são guardados pela App e
+- Senhas no cofre do sistema (ADR-0023). Os perfis em JSON, sem segredo, são guardados pela App e
   entram na E2, junto do painel que os edita.
 
 ### E2 — Painel só leitura
 - Visão **Banco de dados** na barra lateral, alternando com o Explorer: conexões com cor e banco,
   nova conexão (colar connection string preenche os campos), importar perfis do OraView e árvore
   schema → tipo → objeto, com os tipos que o banco tem.
-- Aba de tabela no workspace (ADR-0020): grade paginada, filtros por tipo de coluna, ordenação,
+- Aba de tabela no workspace (ADR-0022): grade paginada, filtros por tipo de coluna, ordenação,
   contar linhas, chave estrangeira como link, painel de valor e as abas Colunas, Índices, Relações e
   DDL. Fonte de PL/SQL e de funções do PostgreSQL só para leitura.
 
@@ -120,7 +120,7 @@ Como ficou na entrega:
 
 ### E4 — O Claude conhece o banco
 Ferramentas MCP `db_connections`, `db_find_objects`, `db_describe_table`, `db_query` e `db_explain`,
-limitadas pelo que cada conexão permite (ADR-0022). Consultas rodam em transação somente leitura,
+limitadas pelo que cada conexão permite (ADR-0024). Consultas rodam em transação somente leitura,
 com teto de linhas e valores cortados.
 
 Como ficou na entrega:

@@ -46,7 +46,7 @@ editor, contexto do Roslyn e o Claude Code numa aba do terminal da 1C. Antecipa 
 
 **Trilha paralela — Banco de dados** ([spec](07-banco-de-dados.md)): conexões, objetos, dados, console SQL e
 plano em Oracle e PostgreSQL, no Windows, macOS e Linux, com o Claude enxergando o schema. Servidor de
-dados próprio fora do processo da UI (ADR-0019).
+dados próprio fora do processo da UI (ADR-0021).
 
 ## Fora do produto (por enquanto)
 

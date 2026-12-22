@@ -1,4 +1,4 @@
-# ADR-0022 — O que o Claude pode ver do banco
+# ADR-0024 — O que o Claude pode ver do banco
 
 - **Status:** Aceita
 - **Data:** 2026-12-22

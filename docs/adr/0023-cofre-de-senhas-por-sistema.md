@@ -1,4 +1,4 @@
-# ADR-0021 — Senhas de banco no cofre do sistema operacional
+# ADR-0023 — Senhas de banco no cofre do sistema operacional
 
 - **Status:** Aceita
 - **Data:** 2026-12-22

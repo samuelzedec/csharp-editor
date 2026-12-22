@@ -1,4 +1,4 @@
-# ADR-0020 — Abas não textuais no workspace do editor
+# ADR-0022 — Abas não textuais no workspace do editor
 
 - **Status:** Aceita
 - **Data:** 2026-12-22

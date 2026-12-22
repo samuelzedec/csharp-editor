@@ -1,4 +1,4 @@
-# ADR-0019 — Servidor de dados em .NET, fora do processo, com drivers gerenciados
+# ADR-0021 — Servidor de dados em .NET, fora do processo, com drivers gerenciados
 
 - **Status:** Aceita. O driver da Oracle ainda depende do gate da E0 contra o banco da empresa
   ([spike](../reports/banco-spike.md#oracle-ambiente-da-empresa)).
