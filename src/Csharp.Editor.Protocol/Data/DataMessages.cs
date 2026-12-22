@@ -5,7 +5,7 @@ using Csharp.Editor.Core.Data;
 
 namespace Csharp.Editor.Protocol.Data;
 
-/// <summary>Métodos do protocolo entre a IDE e o servidor de dados (ADR-0019).</summary>
+/// <summary>Métodos do protocolo entre a IDE e o servidor de dados (ADR-0021).</summary>
 public static class DataMethods
 {
     public const string Initialize = "initialize";

@@ -59,7 +59,7 @@ public interface IDataClient
 }
 
 /// <summary>
-/// Cliente do servidor de dados (ADR-0019). Sobe o processo no primeiro pedido e de novo se ele cair; as
+/// Cliente do servidor de dados (ADR-0021). Sobe o processo no primeiro pedido e de novo se ele cair; as
 /// conexões abertas no processo anterior deixam de existir e voltam como <see cref="DataCodes.UnknownConnection"/>.
 /// </summary>
 public sealed partial class DataServerClient(DataServerOptions options, ILoggerFactory loggerFactory) : IDataClient, IAsyncDisposable, IDisposable
