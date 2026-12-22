@@ -11,7 +11,7 @@ public sealed record AgentSessionOptions(string? Command, string? Model = null, 
 
 /// <summary>
 /// Cria conversas independentes, cada uma com o seu processo e o seu canal de aprovação: várias podem
-/// correr ao mesmo tempo (ADR-0017).
+/// correr ao mesmo tempo (ADR-0018).
 /// </summary>
 public interface IAgentSessionFactory
 {

@@ -2,7 +2,7 @@ namespace Csharp.Editor.Core.Agent;
 
 /// <summary>
 /// Conta do agente na máquina: o comando que abre o Claude Code com ela (<c>claude</c>, ou um script como
-/// <c>claude-4tech</c>) e o que o próprio comando informa sobre o login (ADR-0017).
+/// <c>claude-4tech</c>) e o que o próprio comando informa sobre o login (ADR-0018).
 /// </summary>
 /// <param name="Organization">Organização da conta; nula numa conta pessoal.</param>
 /// <param name="Plan">Plano da assinatura (<c>pro</c>, <c>max</c>, <c>team</c>…), como o comando informa.</param>
