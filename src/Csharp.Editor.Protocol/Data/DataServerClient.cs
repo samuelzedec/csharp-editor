@@ -51,6 +51,9 @@ public interface IDataClient
 
     Task<Result<ExecutionPlan>> ExplainAsync(string connectionId, string sql, CancellationToken cancellationToken);
 
+    /// <summary>Lê com a garantia de só leitura do servidor: recusa escrita, desfaz a transação e corta em <paramref name="maxRows"/> (no máximo 50).</summary>
+    Task<Result<TablePage>> InspectAsync(string connectionId, string sql, int maxRows, CancellationToken cancellationToken);
+
     /// <summary>O valor inteiro de uma célula que veio cortada, enquanto a página ainda está guardada no servidor.</summary>
     Task<Result<string>> ReadValueAsync(string connectionId, string valuesId, int row, int column, CancellationToken cancellationToken);
 }
@@ -130,6 +133,9 @@ public sealed partial class DataServerClient(DataServerOptions options, ILoggerF
 
     public Task<Result<ExecutionPlan>> ExplainAsync(string connectionId, string sql, CancellationToken cancellationToken) =>
         CallAsync(DataMethods.Explain, new ExplainParams(connectionId, sql), Json.ExplainParams, Json.DataReplyExecutionPlan, cancellationToken);
+
+    public Task<Result<TablePage>> InspectAsync(string connectionId, string sql, int maxRows, CancellationToken cancellationToken) =>
+        CallAsync(DataMethods.Inspect, new InspectParams(connectionId, sql, maxRows), Json.InspectParams, Json.DataReplyTablePage, cancellationToken);
 
     public Task<Result<string>> ReadValueAsync(string connectionId, string valuesId, int row, int column, CancellationToken cancellationToken) =>
         CallAsync(DataMethods.ReadValue, new ReadValueParams(connectionId, valuesId, row, column), Json.ReadValueParams, Json.DataReplyString, cancellationToken);

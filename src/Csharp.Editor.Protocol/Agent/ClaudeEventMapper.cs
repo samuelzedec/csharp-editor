@@ -12,7 +12,7 @@ internal static class ClaudeEventMapper
 {
     private const int MaxDetailLength = 400;
 
-    private static readonly string[] DetailProperties = ["file_path", "notebook_path", "command", "pattern", "path", "url", "query", "skill", "description", "symbol", "file"];
+    private static readonly string[] DetailProperties = ["file_path", "notebook_path", "command", "pattern", "path", "url", "query", "skill", "description", "symbol", "file", "sql", "table", "text"];
 
     public static IReadOnlyList<AgentEvent> Map(JsonElement message) => message.String("type") switch
     {

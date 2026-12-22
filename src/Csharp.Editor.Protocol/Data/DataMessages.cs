@@ -28,6 +28,7 @@ public static class DataMethods
     public const string Rollback = "transaction/rollback";
     public const string TransactionStatus = "transaction/status";
     public const string Explain = "plan/explain";
+    public const string Inspect = "query/inspect";
     public const string ReadValue = "value/read";
 }
 
@@ -92,6 +93,9 @@ public sealed record FetchParams(string ConnectionId, string ResultId, int PageS
 
 public sealed record ExplainParams(string ConnectionId, string Sql);
 
+/// <summary>Consulta do Claude: só leitura, em transação <c>READ ONLY</c> desfeita em seguida, com teto de linhas.</summary>
+public sealed record InspectParams(string ConnectionId, string Sql, int MaxRows);
+
 /// <param name="ValuesId">O <see cref="ResultPage.ValuesId"/> da página.</param>
 /// <param name="Row">Linha dentro da página.</param>
 public sealed record ReadValueParams(string ConnectionId, string ValuesId, int Row, int Column);
@@ -114,6 +118,7 @@ public sealed record ReadValueParams(string ConnectionId, string ValuesId, int R
 [JsonSerializable(typeof(ExecuteParams))]
 [JsonSerializable(typeof(FetchParams))]
 [JsonSerializable(typeof(ExplainParams))]
+[JsonSerializable(typeof(InspectParams))]
 [JsonSerializable(typeof(ReadValueParams))]
 [JsonSerializable(typeof(DataReply<InitializeResult>))]
 [JsonSerializable(typeof(DataReply<ServerInfo>))]

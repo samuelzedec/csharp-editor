@@ -13,6 +13,9 @@ public sealed class ApprovalTool : IMcpTool
 {
     public const string ToolName = "approve";
 
+    /// <summary>A consulta a banco do Claude, que ganha um cartão próprio com o SQL.</summary>
+    public const string QueryTool = $"mcp__{McpServer.Name}__db_query";
+
     public AgentPermissionHandler? Handler { get; set; }
 
     public string Name => ToolName;
@@ -50,6 +53,7 @@ public sealed class ApprovalTool : IMcpTool
             new AgentCommandRequest(id, toolName, command, input.String("description")),
         "AskUserQuestion" when Questions(input) is { Count: > 0 } questions => new AgentQuestionRequest(id, toolName, questions),
         "ExitPlanMode" when input.String("plan") is { } plan => new AgentPlanRequest(id, toolName, plan),
+        QueryTool when (input.String("connection"), input.String("sql")) is ({ } connection, { } sql) => new AgentQueryRequest(id, toolName, connection, sql),
         _ => new AgentToolRequest(id, toolName, input.GetRawText()),
     };
 
