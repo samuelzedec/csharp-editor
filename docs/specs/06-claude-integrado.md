@@ -91,10 +91,14 @@ O terminal é o da Fase 1C; esta etapa só o liga ao Claude.
 - **Contas:** o painel lista o `claude` e os scripts `claude-*` ao lado dele ou no PATH, mais os comandos
   em Configurações → Claude → Outras contas. Cada um vale como conta se responder ao `auth status`. O
   seletor no cabeçalho mostra a organização ("Pessoal" na conta pessoal) e o plano, com comando e e-mail na
-  lista. Só aparece com mais de uma conta. Trocar de conta numa conversa com mensagens guarda a conversa
-  no histórico e começa outra; retomar uma conversa do histórico volta para a conta dela.
-- **Abas:** cada conversa é uma aba com processo, servidor MCP e aprovação próprios. As edições propostas
-  entram numa fila só no editor, marcadas com a aba de origem. As abas abertas ficam guardadas por solução.
+  lista. Só aparece com mais de uma conta. Numa aba vazia, a troca vale para ela; numa conversa já
+  começada, a conta escolhida abre numa aba nova. Uma conversa do histórico volta na conta dela.
+- **Abas:** cada conversa é uma aba com processo, servidor MCP e aprovação próprios; o processo só nasce na
+  primeira mensagem. As edições propostas entram numa fila só no editor, marcadas com a conversa de origem
+  quando há mais de uma aba. As abas abertas e a aba à vista ficam guardadas por solução. Fechar a aba
+  guarda a conversa no histórico e encerra o processo. Comandos `claude.newSession` (`Mod+T`),
+  `claude.closeConversation` (`Mod+W`), `claude.nextConversation` (`Ctrl+Tab`) e
+  `claude.previousConversation` (`Ctrl+Shift+Tab`), com os atalhos valendo na caixa de mensagem.
 - **Modelo e effort:** dois seletores no rodapé da caixa de mensagem, com a lista que o próprio Claude Code
   informa. A troca vale a partir da próxima mensagem, sem reiniciar a conversa.
 - **Uso:** a borda de cima da caixa de mensagem mede a janela de contexto (roxa, âmbar a partir de 70%,
