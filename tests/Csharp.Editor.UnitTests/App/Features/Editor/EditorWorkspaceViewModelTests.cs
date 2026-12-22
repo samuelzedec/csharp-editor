@@ -1,9 +1,12 @@
 using System.Text;
 
 using Csharp.Editor.App.Features.Editor;
+using Csharp.Editor.Core.Language;
 using Csharp.Editor.Core.Text;
 using Csharp.Editor.Protocol.Lsp.Documents;
 using Csharp.Editor.UnitTests.Fakers;
+
+using NSubstitute;
 
 namespace Csharp.Editor.UnitTests.App.Features.Editor;
 
@@ -163,6 +166,44 @@ public sealed class EditorWorkspaceViewModelTests : IAsyncDisposable
         closed.ShouldBeTrue();
         workspace.ActiveTab!.Title.ShouldBe("A.cs");
         snapshot.Keys.ShouldBe([DocumentUri.FromFilePath(first)]);
+    }
+
+    [Fact(DisplayName = "Deve manter o arquivo aberto quando o gancho de fechar recusa")]
+    [Trait("Category", "Failed")]
+    public async Task CloseAsync_BeforeCloseRefuses_ShouldKeepTab()
+    {
+        // Arrange
+        var workspace = new EditorWorkspaceViewModel(_sync);
+        var document = await workspace.OpenAsync(Write("console.sql", "select 1"));
+        workspace.BeforeClose = _ => Task.FromResult(false);
+
+        // Act
+        var closed = await workspace.CloseAsync(document);
+
+        // Assert
+        closed.ShouldBeFalse();
+        workspace.Tabs.ShouldHaveSingleItem();
+    }
+
+    [Fact(DisplayName = "Deve pedir o completar de arquivos fora do C# à fonte do documento, com o deslocamento do cursor")]
+    [Trait("Category", "Success")]
+    public async Task CompletionAsync_DocumentCompletion_ShouldUseOffset()
+    {
+        // Arrange
+        var workspace = new EditorWorkspaceViewModel(_sync);
+        var document = (await workspace.OpenAsync(Write("console.sql", "select 1;\nselect c")))!;
+        var source = Substitute.For<IDocumentCompletion>();
+        source.Handles(document).Returns(true);
+        var expected = new CompletionList([new CompletionEntry("cliente", CompletionKind.Class)], false);
+        source.CompleteAsync(document, 18, true, Arg.Any<CancellationToken>()).Returns(expected);
+        workspace.DocumentCompletion = source;
+
+        // Act
+        var result = await workspace.CompletionAsync(document, new TextPosition(1, 8), null, TestContext.Current.CancellationToken);
+
+        // Assert
+        result.Value.ShouldBe(expected);
+        workspace.CanComplete(document).ShouldBeTrue();
     }
 
     public async ValueTask DisposeAsync()

@@ -249,6 +249,24 @@ public sealed class DatabaseViewModelTests : IDisposable
         await _client.Received(1).CloseAsync(connection!.ConnectionId, Arg.Any<CancellationToken>());
     }
 
+    [Fact(DisplayName = "Deve manter a conexão aberta quando a transação pendente não é resolvida")]
+    [Trait("Category", "Failed")]
+    public async Task DisconnectAsync_BeforeDisconnectRefuses_ShouldKeepConnection()
+    {
+        // Arrange
+        OpensWith(OpenResultFaker.Of("loja").Generate());
+        var viewModel = await LoadedAsync();
+        await viewModel.ConnectAsync(viewModel.Nodes[0], TestContext.Current.CancellationToken);
+        viewModel.BeforeDisconnect = _ => Task.FromResult(false);
+
+        // Act
+        await viewModel.DisconnectAsync(viewModel.Nodes[0], TestContext.Current.CancellationToken);
+
+        // Assert
+        viewModel.ConnectionOf(_profile.Id).ShouldNotBeNull();
+        await _client.DidNotReceiveWithAnyArgs().CloseAsync(default!, TestContext.Current.CancellationToken);
+    }
+
     [Fact(DisplayName = "Deve salvar a conexão nova sem senha no perfil e mandar a senha ao servidor")]
     [Trait("Category", "Success")]
     public async Task NewConnectionAsync_Saved_ShouldStoreProfileAndUnlockPassword()

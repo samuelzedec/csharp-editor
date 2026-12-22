@@ -140,4 +140,36 @@ public sealed class ToolWindowsTests : IAsyncDisposable
         windows.IsExplorerVisible.ShouldBeTrue();
         windows.IsDatabaseView.ShouldBeFalse();
     }
+
+    [Fact(DisplayName = "Deve mostrar os resultados no lugar de Problemas e do Terminal")]
+    [Trait("Category", "Success")]
+    public void ShowResults_ProblemsVisible_ShouldReplaceBottomView()
+    {
+        // Arrange
+        var windows = new ToolWindowsViewModel(NSubstitute.Substitute.For<ILayoutStore>(), TimeSpan.Zero) { IsProblemsVisible = true };
+
+        // Act
+        windows.ShowResults();
+
+        // Assert
+        windows.IsResultsVisible.ShouldBeTrue();
+        windows.IsProblemsVisible.ShouldBeFalse();
+        windows.IsBottomVisible.ShouldBeTrue();
+    }
+
+    [Fact(DisplayName = "Deve esconder os resultados ao alternar com eles visíveis")]
+    [Trait("Category", "Success")]
+    public void ToggleResults_Visible_ShouldHide()
+    {
+        // Arrange
+        var windows = new ToolWindowsViewModel(NSubstitute.Substitute.For<ILayoutStore>(), TimeSpan.Zero);
+        windows.ShowResults();
+
+        // Act
+        windows.ToggleResults();
+
+        // Assert
+        windows.IsResultsVisible.ShouldBeFalse();
+        windows.IsBottomVisible.ShouldBeFalse();
+    }
 }
