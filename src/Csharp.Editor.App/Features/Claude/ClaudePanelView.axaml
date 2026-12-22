@@ -139,6 +139,46 @@
     <Border Grid.Row="0" Classes="ClaudeHeader">
       <DockPanel>
         <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" Spacing="2" IsVisible="{Binding IsReady}">
+          <Button Name="AccountButton"
+                  Classes="Agent Ghost AccountPicker"
+                  ToolTip.Tip="{Binding Account.Detail, FallbackValue={x:Null}}"
+                  IsVisible="{Binding HasAccountChoice}">
+            <StackPanel Orientation="Horizontal" Spacing="6">
+              <Ellipse Classes="AccountDot" Classes.Offline="{Binding !Account.IsLoggedIn, FallbackValue=False}" />
+              <TextBlock Classes="AccountTitle" MaxWidth="150" TextTrimming="CharacterEllipsis" Text="{Binding Account.Title, FallbackValue={x:Null}}" />
+              <TextBlock Text="{Binding Account.Plan, FallbackValue={x:Null}}" />
+              <Path Classes="Chevron" Data="M0,0 L3.5,3.5 L7,0" />
+            </StackPanel>
+            <Button.Flyout>
+              <Flyout Placement="BottomEdgeAlignedRight">
+                <StackPanel MinWidth="240" MaxWidth="340" Spacing="2">
+                  <TextBlock Classes="ClaudeFootnote" Margin="8,2,8,4" Text="Conta das próximas mensagens" />
+                  <ItemsControl ItemsSource="{Binding Accounts}">
+                    <ItemsControl.ItemTemplate>
+                      <DataTemplate x:DataType="claude:ClaudeAccountOption">
+                        <Button Classes="Agent Ghost AccountOption"
+                                Classes.Selected="{Binding IsSelected}"
+                                Command="{Binding $parent[UserControl].((claude:ClaudePanelViewModel)DataContext).SelectAccountCommand}"
+                                CommandParameter="{Binding}">
+                          <Grid ColumnDefinitions="14,*">
+                            <Ellipse Classes="AccountDot" Classes.Offline="{Binding !IsLoggedIn}" Margin="0,6,0,0" VerticalAlignment="Top" />
+                            <StackPanel Grid.Column="1" Spacing="1">
+                              <StackPanel Orientation="Horizontal" Spacing="6">
+                                <TextBlock Classes="AccountTitle" Text="{Binding Title}" />
+                                <TextBlock Text="{Binding Plan}" />
+                              </StackPanel>
+                              <TextBlock Classes="ClaudeFootnote" Text="{Binding Detail}" TextTrimming="CharacterEllipsis" />
+                            </StackPanel>
+                          </Grid>
+                        </Button>
+                      </DataTemplate>
+                    </ItemsControl.ItemTemplate>
+                  </ItemsControl>
+                  <TextBlock Classes="ClaudeFootnote" Margin="8,6,8,2" TextWrapping="Wrap" Text="Trocar de conta guarda esta conversa no histórico e começa outra." />
+                </StackPanel>
+              </Flyout>
+            </Button.Flyout>
+          </Button>
           <Button Classes="Agent Ghost" Content="Histórico" IsVisible="{Binding HasHistory}">
             <Button.Flyout>
               <Flyout Placement="BottomEdgeAlignedRight">

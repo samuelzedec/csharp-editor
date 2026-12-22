@@ -99,6 +99,10 @@ internal sealed partial class SettingsViewModel : ObservableObject
     [ObservableProperty]
     public partial Choice<Explorer.FolderClickMode>? FolderClickMode { get; set; }
 
+    /// <summary>Um comando por linha: caminho do executável ou script de cada conta extra do Claude.</summary>
+    [ObservableProperty]
+    public partial string ClaudeAccounts { get; set; } = string.Empty;
+
     /// <summary>
     /// Indentação efetiva do arquivo atual e de onde ela vem (<c>.editorconfig</c> ou configuração do
     /// usuário); nulo sem arquivo aberto.
@@ -148,6 +152,7 @@ internal sealed partial class SettingsViewModel : ObservableObject
             FontSize = (decimal)settings.FontSize;
             Ligatures = settings.Ligatures;
             TerminalApplication = settings.TerminalApplication;
+            ClaudeAccounts = string.Join('\n', settings.ClaudeAccounts);
             FolderClickMode = FolderClickModes.First(choice => choice.Value == settings.FolderClickMode);
             OnStartup = StartupBehaviors.First(choice => choice.Value == settings.OnStartup);
         }
@@ -173,6 +178,7 @@ internal sealed partial class SettingsViewModel : ObservableObject
         FontSize = (double)FontSize,
         Ligatures = Ligatures,
         TerminalApplication = TerminalApplication,
+        ClaudeAccounts = new TextList(ClaudeAccounts.Split('\n', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)),
         FolderClickMode = FolderClickMode?.Value ?? current.FolderClickMode,
         OnStartup = OnStartup?.Value ?? current.OnStartup,
     };

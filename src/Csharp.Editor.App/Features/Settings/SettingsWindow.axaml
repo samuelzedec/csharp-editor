@@ -61,6 +61,20 @@
       </StackPanel>
 
       <StackPanel Spacing="10">
+        <TextBlock Classes="SettingsSection" Text="Claude" />
+        <Grid ColumnDefinitions="200,*">
+          <TextBlock Text="Outras contas" VerticalAlignment="Top" Margin="0,6,0,0" />
+          <TextBox Grid.Column="1"
+                   AcceptsReturn="True"
+                   MinHeight="56"
+                   TextWrapping="NoWrap"
+                   PlaceholderText="/caminho/do/claude-trabalho"
+                   Text="{Binding ClaudeAccounts}" />
+        </Grid>
+        <TextBlock Classes="SettingsNotice" TextWrapping="Wrap" Text="Um comando por linha. O claude e os scripts claude-* da mesma pasta já aparecem sozinhos no painel." />
+      </StackPanel>
+
+      <StackPanel Spacing="10">
         <TextBlock Classes="SettingsSection" Text="Explorer" />
         <Grid ColumnDefinitions="200,*">
           <TextBlock Text="Abrir arquivos e pastas com" VerticalAlignment="Center" />

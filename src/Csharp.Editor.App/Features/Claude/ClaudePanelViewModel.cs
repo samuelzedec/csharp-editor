@@ -25,7 +25,8 @@ internal sealed partial class ClaudePanelViewModel : ObservableObject
 {
     private static readonly HashSet<string> ReadOnlyTools = new(StringComparer.Ordinal) { "Read", "Grep", "Glob", "LS", "WebFetch", "WebSearch", "TodoWrite" };
 
-    private readonly IAgentSession _session;
+    private readonly IAgentSessionFactory _sessions;
+    private readonly IAgentAccounts _accountFinder;
     private readonly EditorWorkspaceViewModel _editor;
     private readonly IUiDispatcher _ui;
     private readonly IClaudeStore _store;
@@ -38,6 +39,13 @@ internal sealed partial class ClaudePanelViewModel : ObservableObject
     private readonly HashSet<string> _mayChangeFiles = new(StringComparer.Ordinal);
     private List<AgentEvent> _inbox = [];
     private ClaudeSolutionState _state = ClaudeSolutionState.Empty;
+    private IAgentSession? _session;
+
+    /// <summary>Conta em que a conversa da tela foi feita; o seletor já pode estar em outra.</summary>
+    private string? _conversationAccount;
+    private IReadOnlyList<string> _extraCommands = [];
+    private Task? _accountsLoaded;
+    private bool _selectingAccount;
     private EditorDocumentViewModel? _observedTab;
     private string? _root;
     private string? _sessionId;
@@ -47,20 +55,20 @@ internal sealed partial class ClaudePanelViewModel : ObservableObject
     private int _generation;
 
     public ClaudePanelViewModel(
-        IAgentSession session,
+        IAgentSessionFactory sessions,
+        IAgentAccounts accounts,
         EditorWorkspaceViewModel editor,
         IUiDispatcher ui,
         IClaudeStore store,
         TimeProvider? time = null,
         ILogger<ClaudePanelViewModel>? logger = null)
     {
-        (_session, _editor, _ui, _store) = (session, editor, ui, store);
+        (_sessions, _accountFinder, _editor, _ui, _store) = (sessions, accounts, editor, ui, store);
         _time = time ?? TimeProvider.System;
         _logger = logger ?? NullLogger<ClaudePanelViewModel>.Instance;
         Reviews = new EditReviewQueue(editor);
         Reviews.PropertyChanged += (_, _) => AvailabilityChanged?.Invoke();
         Items.CollectionChanged += OnItemsChanged;
-        session.EventReceived += Receive;
         editor.PropertyChanged += (_, e) =>
         {
             if (e.PropertyName == nameof(EditorWorkspaceViewModel.ActiveTab))
@@ -69,6 +77,17 @@ internal sealed partial class ClaudePanelViewModel : ObservableObject
     }
 
     public ObservableCollection<ConversationItem> Items { get; } = [];
+
+    /// <summary>Contas do Claude encontradas na máquina (ADR-0017).</summary>
+    public ObservableCollection<ClaudeAccountOption> Accounts { get; } = [];
+
+    /// <summary>Conta das próximas mensagens. Trocar numa conversa já começada abre outra conversa.</summary>
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(HasAccountChoice))]
+    public partial ClaudeAccountOption? Account { get; set; }
+
+    /// <summary>O seletor de conta só aparece quando há mais de uma.</summary>
+    public bool HasAccountChoice => Accounts.Count > 1;
 
     public EditReviewQueue Reviews { get; }
 
@@ -165,6 +184,11 @@ internal sealed partial class ClaudePanelViewModel : ObservableObject
             return;
 
         IsTrusted = _state.IsTrusted;
+        await LoadAccountsAsync();
+        if (_root != root)
+            return;
+
+        SelectAccountQuietly(_state.Account);
         SolutionName = name;
         OnPropertyChanged(nameof(Folder));
         HistoryChanged();
@@ -306,7 +330,7 @@ internal sealed partial class ClaudePanelViewModel : ObservableObject
 
         if (!_isStarted)
         {
-            var started = await _session.StartAsync(_root!, _sessionId, CancellationToken.None);
+            var started = await Session().StartAsync(_root!, _sessionId, CancellationToken.None);
             if (generation != _generation)
                 return;
 
@@ -320,7 +344,7 @@ internal sealed partial class ClaudePanelViewModel : ObservableObject
             _isStarted = true;
         }
 
-        var sent = await _session.SendAsync(message, CancellationToken.None);
+        var sent = await Session().SendAsync(message, CancellationToken.None);
         if (generation != _generation)
             return;
 
@@ -382,13 +406,136 @@ internal sealed partial class ClaudePanelViewModel : ObservableObject
     public async Task ShutdownAsync()
     {
         await SaveAsync();
-        await _session.DisposeAsync();
+        await DropSessionAsync();
     }
 
     public Task StopAsync()
     {
         Activity = "Parando";
-        return _session.InterruptAsync(CancellationToken.None);
+        return _session?.InterruptAsync(CancellationToken.None) ?? Task.CompletedTask;
+    }
+
+    /// <summary>Configurações do usuário: comandos de outras contas, além das encontradas sozinhas.</summary>
+    public async Task ApplyAccountsAsync(IReadOnlyList<string> extraCommands)
+    {
+        if (extraCommands.SequenceEqual(_extraCommands))
+            return;
+
+        _extraCommands = extraCommands;
+        _accountsLoaded = null;
+        if (_root is not null)
+        {
+            var chosen = Account?.Command;
+            await LoadAccountsAsync();
+            SelectAccountQuietly(chosen);
+        }
+    }
+
+    /// <summary>Procura as contas uma vez (o <c>auth status</c> de cada uma leva um instante) e reaproveita depois.</summary>
+    private async Task LoadAccountsAsync()
+    {
+        _accountsLoaded ??= FindAccountsAsync();
+        await _accountsLoaded;
+    }
+
+    private async Task FindAccountsAsync()
+    {
+        IReadOnlyList<AgentAccount> found;
+        try
+        {
+            found = await _accountFinder.FindAsync(_extraCommands, CancellationToken.None);
+        }
+        catch (Exception exception) when (exception is not OperationCanceledException)
+        {
+            LogAccountsFailed(_logger, exception);
+            found = [];
+        }
+
+        _selectingAccount = true;
+        try
+        {
+            Accounts.Clear();
+            foreach (var account in found)
+                Accounts.Add(new ClaudeAccountOption(account));
+        }
+        finally
+        {
+            _selectingAccount = false;
+        }
+
+        OnPropertyChanged(nameof(HasAccountChoice));
+    }
+
+    /// <summary>Escolhe a conta sem abrir conversa nova: a guardada, senão a primeira conectada.</summary>
+    private void SelectAccountQuietly(string? command)
+    {
+        _selectingAccount = true;
+        try
+        {
+            Account = Accounts.FirstOrDefault(account => account.Command == command)
+                ?? Accounts.FirstOrDefault(account => account.IsLoggedIn)
+                ?? Accounts.FirstOrDefault();
+        }
+        finally
+        {
+            _selectingAccount = false;
+        }
+    }
+
+    [RelayCommand]
+    private void SelectAccount(ClaudeAccountOption account) => Account = account;
+
+    partial void OnAccountChanged(ClaudeAccountOption? oldValue, ClaudeAccountOption? newValue)
+    {
+        oldValue?.IsSelected = false;
+        newValue?.IsSelected = true;
+        if (_selectingAccount || newValue is null || oldValue?.Command == newValue.Command)
+            return;
+
+        _ = SwitchAccountAsync(newValue);
+    }
+
+    /// <summary>A conversa é da conta: com mensagens, ela vai para o histórico e a próxima começa na conta nova.</summary>
+    private async Task SwitchAccountAsync(ClaudeAccountOption account)
+    {
+        if (Items.Count > 0 || IsRunning)
+        {
+            await SaveAsync();
+            await ResetAsync();
+        }
+
+        await DropSessionAsync();
+        if (_root is { } root)
+        {
+            _state = _state with { Account = account.Command };
+            await _store.SaveAsync(root, _state, CancellationToken.None);
+        }
+
+        RequestFocus();
+    }
+
+    /// <summary>A sessão nasce na primeira mensagem, com a conta escolhida naquele momento.</summary>
+    private IAgentSession Session()
+    {
+        if (_session is { } current)
+            return current;
+
+        _conversationAccount = Account?.Command;
+        var session = _sessions.Create(new AgentSessionOptions(_conversationAccount), DecideAsync);
+        session.EventReceived += Receive;
+        _session = session;
+        return session;
+    }
+
+    private async Task DropSessionAsync()
+    {
+        if (_session is not { } session)
+            return;
+
+        _session = null;
+        _isStarted = false;
+        session.EventReceived -= Receive;
+        await session.DisposeAsync();
     }
 
     public async Task NewSessionAsync()
@@ -406,6 +553,12 @@ internal sealed partial class ClaudePanelViewModel : ObservableObject
 
         await SaveAsync();
         await ResetAsync();
+        if (conversation.Account is { } command && command != Account?.Command && Accounts.Any(account => account.Command == command))
+        {
+            await DropSessionAsync();
+            SelectAccountQuietly(command);
+        }
+
         Show(conversation);
         RequestFocus();
     }
@@ -430,10 +583,13 @@ internal sealed partial class ClaudePanelViewModel : ObservableObject
             AutoApproveEdits = false;
             _apiKeyWarned = false;
             _sessionId = null;
+            _conversationAccount = null;
             Problem = null;
             Activity = null;
             IsRunning = false;
-            await _session.StopAsync(CancellationToken.None);
+            if (_session is { } session)
+                await session.StopAsync(CancellationToken.None);
+
             await Reviews.FinishAllAsync();
         }
         finally
@@ -446,6 +602,7 @@ internal sealed partial class ClaudePanelViewModel : ObservableObject
     private void Show(SavedConversation conversation)
     {
         _sessionId = conversation.SessionId;
+        _conversationAccount = conversation.Account;
         foreach (var entry in conversation.Entries)
         {
             Items.Add(entry.Kind switch
@@ -466,7 +623,7 @@ internal sealed partial class ClaudePanelViewModel : ObservableObject
 
         var title = first.Text.ReplaceLineEndings(" ");
         var entries = Items.Select(ToEntry).OfType<SavedEntry>().ToList();
-        _state = _state.With(new SavedConversation(sessionId, title.Length > 80 ? string.Concat(title.AsSpan(0, 80), "…") : title, _time.GetUtcNow(), entries));
+        _state = _state.With(new SavedConversation(sessionId, title.Length > 80 ? string.Concat(title.AsSpan(0, 80), "…") : title, _time.GetUtcNow(), entries, _conversationAccount ?? Account?.Command));
         HistoryChanged();
         await _store.SaveAsync(root, _state, CancellationToken.None);
     }
@@ -791,6 +948,9 @@ internal sealed partial class ClaudePanelViewModel : ObservableObject
         var version = string.Join('.', parts.Skip(1).TakeWhile(part => part.Length <= 2));
         return $"{char.ToUpperInvariant(parts[0][0])}{parts[0][1..]} {version}".TrimEnd();
     }
+
+    [LoggerMessage(Level = LogLevel.Warning, Message = "Não foi possível procurar as contas do Claude")]
+    private static partial void LogAccountsFailed(ILogger logger, Exception exception);
 
     [LoggerMessage(Level = LogLevel.Warning, Message = "Mensagem ao Claude não enviada: {Reason}")]
     private static partial void LogFailed(ILogger logger, string reason);

@@ -21,6 +21,9 @@ internal sealed record ClaudeSolutionState
     public string? Root { get; init; }
     public bool IsTrusted { get; init; }
 
+    /// <summary>Comando da conta escolhida por último nesta solução (ADR-0017).</summary>
+    public string? Account { get; init; }
+
     /// <summary>Da mais recente para a mais antiga.</summary>
     public IReadOnlyList<SavedConversation> Conversations { get; init; } = [];
 
@@ -35,7 +38,8 @@ internal sealed record ClaudeSolutionState
     };
 }
 
-internal sealed record SavedConversation(string SessionId, string Title, DateTimeOffset UpdatedAt, IReadOnlyList<SavedEntry> Entries);
+/// <param name="Account">Comando da conta: a conversa só existe nela e é retomada com ela.</param>
+internal sealed record SavedConversation(string SessionId, string Title, DateTimeOffset UpdatedAt, IReadOnlyList<SavedEntry> Entries, string? Account = null);
 
 internal enum SavedEntryKind
 {

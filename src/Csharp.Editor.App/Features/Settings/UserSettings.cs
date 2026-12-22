@@ -43,6 +43,12 @@ internal sealed record UserSettings
     public FolderClickMode FolderClickMode { get; init; } = FolderClickMode.SingleClick;
     public StartupBehavior OnStartup { get; init; } = StartupBehavior.WelcomeScreen;
 
+    /// <summary>
+    /// Comandos de outras contas do Claude, além do <c>claude</c> e dos scripts <c>claude-*</c> que a IDE
+    /// encontra sozinha (ADR-0017).
+    /// </summary>
+    public TextList ClaudeAccounts { get; init; } = TextList.Empty;
+
     /// <summary>Último modo escolhido numa aba Markdown; vale para as próximas que abrirem.</summary>
     public MarkdownMode MarkdownMode { get; init; } = MarkdownMode.Split;
 
@@ -53,6 +59,7 @@ internal sealed record UserSettings
         FontSize = Math.Clamp(double.IsFinite(FontSize) ? FontSize : 13, 8, 40),
         FontFamily = string.IsNullOrWhiteSpace(FontFamily) ? DefaultFontFamily : FontFamily.Trim(),
         TerminalApplication = string.IsNullOrWhiteSpace(TerminalApplication) ? null : TerminalApplication.Trim(),
+        ClaudeAccounts = new TextList((ClaudeAccounts ?? TextList.Empty).Select(command => command?.Trim()).OfType<string>().Where(command => command.Length > 0).Distinct(StringComparer.Ordinal)),
         Whitespace = Enum.IsDefined(Whitespace) ? Whitespace : WhitespaceMode.Always,
         FolderClickMode = Enum.IsDefined(FolderClickMode) ? FolderClickMode : FolderClickMode.SingleClick,
         OnStartup = Enum.IsDefined(OnStartup) ? OnStartup : StartupBehavior.WelcomeScreen,

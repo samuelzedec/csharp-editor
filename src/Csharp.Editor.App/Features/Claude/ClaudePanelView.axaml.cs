@@ -20,11 +20,23 @@ internal sealed partial class ClaudePanelView : UserControl
     private void Attach(ClaudePanelViewModel? viewModel)
     {
         if (_viewModel is not null)
+        {
             _viewModel.FocusRequested -= FocusInput;
+            _viewModel.PropertyChanged -= OnViewModelChanged;
+        }
 
         _viewModel = viewModel;
         if (viewModel is not null)
+        {
             viewModel.FocusRequested += FocusInput;
+            viewModel.PropertyChanged += OnViewModelChanged;
+        }
+    }
+
+    private void OnViewModelChanged(object? sender, System.ComponentModel.PropertyChangedEventArgs e)
+    {
+        if (e.PropertyName == nameof(ClaudePanelViewModel.Account))
+            AccountButton.Flyout?.Hide();
     }
 
     private void FocusInput() => Dispatcher.UIThread.Post(() =>

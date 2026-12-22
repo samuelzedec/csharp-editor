@@ -249,6 +249,7 @@ internal sealed partial class MainWindowViewModel : ObservableObject
         Explorer.FolderClickMode = settings.FolderClickMode;
         _terminal.Application = settings.TerminalApplication;
         (Terminal.FontFamily, Terminal.FontSize) = (settings.FontFamily, settings.FontSize);
+        _ = Claude.ApplyAccountsAsync(settings.ClaudeAccounts);
     }
 
     private Task ToggleWhitespaceAsync() =>
@@ -714,11 +715,13 @@ internal sealed partial class MainWindowViewModel : ObservableObject
 
     /// <summary>
     /// Claude Code interativo numa aba do terminal integrado, na raiz da solução: entrar na conta e usar o que
-    /// o painel não cobre. O executável é o mesmo que o painel acharia; sem ele, fica o <c>claude</c> do PATH.
+    /// o painel não cobre. Usa a conta escolhida no painel; sem conta, o executável que o painel acharia, e
+    /// sem ele o <c>claude</c> do PATH.
     /// </summary>
     public async Task OpenClaudeInTerminalAsync()
     {
-        var found = await Task.Run(() => Csharp.Editor.Protocol.Agent.ClaudeLocator.Find(null));
+        var account = Claude.Account?.Command;
+        var found = await Task.Run(() => Csharp.Editor.Protocol.Agent.ClaudeLocator.Find(account));
         var executable = found.IsSuccess ? found.Value : null;
         Terminal.NewTab(Features.Claude.ClaudeTerminalCommand.TabTitle, shell => Features.Claude.ClaudeTerminalCommand.For(shell, executable));
         if (!ToolWindows.IsTerminalVisible)
