@@ -1,0 +1,19 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!-- Roda só no servidor de dados, em JIT: os drivers de banco não são compatíveis com AOT (ADR-0019). -->
+  <ItemGroup>
+    <ProjectReference Include="..\Csharp.Editor.Core\Csharp.Editor.Core.csproj" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <PackageReference Include="Npgsql" />
+    <PackageReference Include="Oracle.ManagedDataAccess.Core" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <InternalsVisibleTo Include="Csharp.Editor.Data.Server" />
+    <InternalsVisibleTo Include="Csharp.Editor.UnitTests" />
+    <InternalsVisibleTo Include="Csharp.Editor.IntegrationTests" />
+  </ItemGroup>
+
+</Project>

@@ -1,0 +1,24 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!-- Processo próprio, framework-dependent e em JIT: os drivers de banco não são compatíveis com AOT (ADR-0019). -->
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <InvariantGlobalization>false</InvariantGlobalization>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\Csharp.Editor.Core\Csharp.Editor.Core.csproj" />
+    <ProjectReference Include="..\Csharp.Editor.Protocol\Csharp.Editor.Protocol.csproj" />
+    <ProjectReference Include="..\Csharp.Editor.Data\Csharp.Editor.Data.csproj" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <PackageReference Include="Microsoft.Extensions.Logging" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <InternalsVisibleTo Include="Csharp.Editor.UnitTests" />
+    <InternalsVisibleTo Include="Csharp.Editor.IntegrationTests" />
+  </ItemGroup>
+
+</Project>
