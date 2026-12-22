@@ -114,6 +114,26 @@ public sealed class McpServerTests : IAsyncDisposable
         answer.GetProperty("updatedInput").GetProperty("new_string").GetString().ShouldBe("y");
     }
 
+    [Fact(DisplayName = "Deve pedir a aprovação da consulta ao banco com a conexão e o SQL exato")]
+    [Trait("Category", "Success")]
+    public async Task Approve_DatabaseQuery_ShouldCarryConnectionAndSql()
+    {
+        // Arrange
+        AgentPermissionRequest? received = null;
+        _approval.Handler = (request, _) =>
+        {
+            received = request;
+            return Task.FromResult(AgentPermissionDecision.Allowed);
+        };
+
+        // Act
+        var answer = await ApproveAsync(ApprovalTool.QueryTool, """{"connection":"Loja","sql":"select * from cliente"}""");
+
+        // Assert
+        received.ShouldBe(new AgentQueryRequest("t1", ApprovalTool.QueryTool, "Loja", "select * from cliente"));
+        answer.GetProperty("behavior").GetString().ShouldBe("allow");
+    }
+
     [Fact(DisplayName = "Deve levar o motivo da recusa até o agente")]
     [Trait("Category", "Success")]
     public async Task Approve_Denied_ShouldReturnReason()
