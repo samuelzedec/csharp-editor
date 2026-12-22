@@ -200,6 +200,40 @@ internal sealed partial class MainWindowViewModel
         return !document.IsDirty || await Editor.SaveAsync(document);
     }
 
+    /// <summary>
+    /// O Claude e o banco (ADR-0022): o cartão do <c>db_query</c> pergunta pela conexão, e a aba ativa de uma conexão
+    /// (console, tabela ou plano) vira etiqueta na caixa de mensagem.
+    /// </summary>
+    private void WireAgentDatabases(Database.Agent.AgentDatabases? agent)
+    {
+        if (agent is null || Database is not { } database)
+            return;
+
+        Claude.DatabaseQueries = agent.QueryCheck;
+        void Show()
+        {
+            var profile = ActiveProfile();
+            Claude.ShowDatabase(
+                profile is { Claude: not ClaudeAccess.None } ? profile.Name : null,
+                profile is null ? null : $"Conexão de banco ativa na IDE: \"{profile.Name}\" ({(profile.Kind == DatabaseKind.Oracle ? "Oracle" : "PostgreSQL")}). Use as ferramentas db_* com connection \"{profile.Name}\".");
+        }
+
+        Editor.PropertyChanged += (_, e) =>
+        {
+            if (e.PropertyName == nameof(EditorWorkspaceViewModel.ActiveItem))
+                Show();
+        };
+        Show();
+    }
+
+    private ConnectionProfile? ActiveProfile() => Editor.ActiveItem switch
+    {
+        TableTabViewModel table => table.Connection.Profile,
+        PlanTabViewModel plan => plan.Connection.Profile,
+        EditorDocumentViewModel document => Consoles?.ProfileOf(document),
+        _ => null,
+    };
+
     private void WireConsoles()
     {
         if (Consoles is not { } consoles || Database is not { } database)

@@ -291,6 +291,12 @@
                 <Button Classes="ChipRemove" Content="×" ToolTip.Tip="Não enviar a seleção" Command="{Binding RemoveSelectionContextCommand}" />
               </StackPanel>
             </Border>
+            <Border Classes="ContextChip" ToolTip.Tip="Conexão de banco da aba ativa: o Claude sabe qual usar" IsVisible="{Binding DatabaseContext, Converter={x:Static ObjectConverters.IsNotNull}}">
+              <StackPanel Orientation="Horizontal">
+                <TextBlock Text="{Binding DatabaseContext}" />
+                <Button Classes="ChipRemove" Content="×" ToolTip.Tip="Não dizer ao Claude qual conexão está aberta" Command="{Binding RemoveDatabaseContextCommand}" />
+              </StackPanel>
+            </Border>
           </StackPanel>
           <TextBox Name="ComposerInput"
                    Classes="ComposerInput"

@@ -507,6 +507,7 @@ internal sealed partial class ClaudeConversationViewModel : ObservableObject
             AgentQuestionRequest questions => await AskAsync(new QuestionsItem(questions.Questions), cancellationToken),
             AgentPlanRequest plan => await AskAsync(new PlanApprovalItem(plan.Plan), cancellationToken),
             AgentCommandRequest command => await ApproveActionAsync("Executar este comando?", command.Description, command.Command, request, cancellationToken),
+            AgentQueryRequest query => await ApproveQueryAsync(query, cancellationToken),
             AgentToolRequest tool => await ApproveActionAsync($"Permitir {tool.ToolName}?", null, tool.Input, request, cancellationToken),
             AgentEditRequest edit => await ApproveActionAsync($"Editar {ToolCaption.Relative(edit.FilePath, root)}?", "Não foi possível mostrar o diff no editor.", $"{edit.OldText}\n→\n{edit.NewText}", request, cancellationToken),
             AgentWriteRequest write => await ApproveActionAsync($"Gravar {ToolCaption.Relative(write.FilePath, root)}?", "Não foi possível mostrar o diff no editor.", write.Content, request, cancellationToken),
@@ -521,6 +522,25 @@ internal sealed partial class ClaudeConversationViewModel : ObservableObject
             return AgentPermissionDecision.Allowed;
 
         return await AskAsync(new ActionApprovalItem(title, description, content, () => _allowedForSession.Add(key)), cancellationToken);
+    }
+
+    /// <summary>
+    /// Consulta a banco (ADR-0022): a conexão que não deixa o Claude ver dados recusa sem cartão; nas outras, o cartão
+    /// mostra o SQL e "sempre nesta conversa" vale para as próximas consultas à mesma conexão.
+    /// </summary>
+    private async Task<AgentPermissionDecision> ApproveQueryAsync(AgentQueryRequest query, CancellationToken cancellationToken)
+    {
+        var check = _panel.DatabaseQueries?.Invoke(query.Connection) ?? new DatabaseQueryCheck(query.Connection, "A IDE não tem conexões de banco.");
+        if (check.Refusal is { } refusal)
+            return new AgentPermissionDecision.Deny(refusal);
+
+        var key = $"{query.ToolName}\n{check.Name}";
+        if (_allowedForSession.Contains(key))
+            return AgentPermissionDecision.Allowed;
+
+        return await AskAsync(
+            new ActionApprovalItem($"Consultar {check.Name}?", "Só leitura: até 50 linhas, numa transação desfeita em seguida.", query.Sql, () => _allowedForSession.Add(key)),
+            cancellationToken);
     }
 
     private async Task<AgentPermissionDecision> AskAsync(DecisionItem item, CancellationToken cancellationToken)

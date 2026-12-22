@@ -86,6 +86,12 @@ internal static class DependencyInjection
             services.AddSingleton<Features.Database.DatabaseViewModel>();
             services.AddSingleton<Features.Database.ResultsViewModel>();
             services.AddSingleton<Features.Database.SqlConsoles>();
+            services.AddSingleton<Features.Database.Agent.AgentDatabases>();
+            services.AddSingleton<Csharp.Editor.Protocol.Agent.Mcp.IMcpTool, Features.Database.Agent.ConnectionsTool>();
+            services.AddSingleton<Csharp.Editor.Protocol.Agent.Mcp.IMcpTool, Features.Database.Agent.FindObjectsTool>();
+            services.AddSingleton<Csharp.Editor.Protocol.Agent.Mcp.IMcpTool, Features.Database.Agent.DescribeTableTool>();
+            services.AddSingleton<Csharp.Editor.Protocol.Agent.Mcp.IMcpTool, Features.Database.Agent.ExplainTool>();
+            services.AddSingleton<Csharp.Editor.Protocol.Agent.Mcp.IMcpTool, Features.Database.Agent.QueryTool>();
             services.AddSingleton<MainWindowViewModel>();
             services.AddSingleton<MainWindow>();
             return services;

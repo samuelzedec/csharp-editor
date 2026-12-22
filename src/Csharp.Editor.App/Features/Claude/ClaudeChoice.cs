@@ -43,3 +43,5 @@ internal static class ClaudeChoices
         _ => effort,
     };
 }
+/// <summary>Uma conexão vista pelo <c>db_query</c>: o nome para o cartão e o motivo da recusa, quando não pode.</summary>
+internal sealed record DatabaseQueryCheck(string Name, string? Refusal);

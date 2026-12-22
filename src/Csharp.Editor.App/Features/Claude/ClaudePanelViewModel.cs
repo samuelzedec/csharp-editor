@@ -140,7 +140,20 @@ internal sealed partial class ClaudePanelViewModel : ObservableObject
     [NotifyPropertyChangedFor(nameof(HasContext))]
     public partial string? SelectionContext { get; private set; }
 
-    public bool HasContext => FileContext is not null || SelectionContext is not null;
+    /// <summary>Conexão de banco da aba ativa (console, tabela ou plano), quando o Claude pode vê-la.</summary>
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(HasContext))]
+    public partial string? DatabaseContext { get; private set; }
+
+    public bool HasContext => FileContext is not null || SelectionContext is not null || DatabaseContext is not null;
+
+    /// <summary>Diz se uma conexão aceita <c>db_query</c> e o nome dela para o cartão; ligado pelo módulo de banco.</summary>
+    public Func<string, DatabaseQueryCheck>? DatabaseQueries { get; set; }
+
+    private string? _databaseDetail;
+
+    /// <summary>A aba ativa é de uma conexão: mostra a etiqueta e manda o id junto da mensagem.</summary>
+    public void ShowDatabase(string? label, string? detail) => (DatabaseContext, _databaseDetail) = (label, detail);
 
     public IReadOnlyList<SavedConversation> History => _state.Conversations;
 
@@ -233,6 +246,9 @@ internal sealed partial class ClaudePanelViewModel : ObservableObject
     [RelayCommand]
     private void RemoveSelectionContext() => SelectionContext = null;
 
+    [RelayCommand]
+    private void RemoveDatabaseContext() => DatabaseContext = null;
+
     /// <summary>Sugestão da tela vazia: preenche a caixa para o usuário revisar antes de enviar.</summary>
     [RelayCommand]
     private void Suggest(string text)
@@ -295,11 +311,21 @@ internal sealed partial class ClaudePanelViewModel : ObservableObject
     /// <summary>Mensagem com o contexto do editor que o usuário deixou nas etiquetas.</summary>
     internal (string Message, IReadOnlyList<string> Labels) ComposeMessage(string text)
     {
-        if (!HasContext || _observedTab is not { } tab)
+        var tab = _observedTab;
+        if (!HasContext || (tab is null && DatabaseContext is null))
             return (text, []);
 
         List<string> labels = [];
         var context = new StringBuilder(text).Append("\n\n<contexto_da_ide>\n");
+        if (DatabaseContext is { } database && _databaseDetail is { } detail)
+        {
+            labels.Add(database);
+            context.Append(detail).Append('\n');
+        }
+
+        if (tab is null)
+            return (context.Append("</contexto_da_ide>").ToString(), labels);
+
         var path = ToolCaption.Relative(tab.FilePath, _root);
         context.Append("Arquivo aberto no editor: ").Append(path).Append('\n');
         if (SelectionContext is { } selection && tab.Selection is { } range)

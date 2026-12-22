@@ -64,7 +64,8 @@ internal sealed partial class MainWindowViewModel : ObservableObject
         Csharp.Editor.Protocol.Lsp.Restore.RestoreFeature? restore = null,
         IUrlLauncher? urls = null,
         DatabaseViewModel? database = null,
-        SqlConsoles? consoles = null)
+        SqlConsoles? consoles = null,
+        Database.Agent.AgentDatabases? agentDatabases = null)
     {
         (_restore, _urls) = (restore, urls);
         (Database, Consoles) = (database, consoles);
@@ -103,6 +104,7 @@ internal sealed partial class MainWindowViewModel : ObservableObject
         RegisterConsoleCommands();
         WireDatabase();
         WireConsoles();
+        WireAgentDatabases(agentDatabases);
         claude.AvailabilityChanged += _commands.RefreshAvailability;
         claude.SendCommand = _commands.Command(CommandIds.ClaudeSend);
         claude.StopCommand = _commands.Command(CommandIds.ClaudeStop);
