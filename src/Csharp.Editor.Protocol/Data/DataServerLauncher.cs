@@ -17,8 +17,8 @@ public sealed record DataServerOptions(string LogsDirectory, IReadOnlyList<strin
 }
 
 /// <summary>
-/// Encontra o servidor de dados: caminho explícito, variável de ambiente, a pasta <c>data-server</c> ao lado da
-/// IDE e, rodando do repositório, o build mais recente do projeto. Uma <c>.dll</c> roda com o <c>dotnet</c>.
+/// Encontra o servidor de dados: caminho explícito, variável de ambiente, a pasta <c>data-server</c> da IDE
+/// publicada (ao lado do executável ou nos recursos do pacote <c>.app</c>) e, rodando do repositório, o build mais recente do projeto. Uma <c>.dll</c> roda com o <c>dotnet</c>.
 /// </summary>
 public static class DataServerLauncher
 {
@@ -53,12 +53,17 @@ public static class DataServerLauncher
         if (Environment.GetEnvironmentVariable(DataServerOptions.ExecutableEnvironmentVariable) is { Length: > 0 } fromEnvironment)
             return File.Exists(fromEnvironment) ? fromEnvironment : null;
 
-        var besideApp = Path.Combine(AppContext.BaseDirectory, "data-server", FileName);
-        if (File.Exists(besideApp))
-            return besideApp;
-
-        return FindBuild(options.SearchRoots);
+        return Packaged(AppContext.BaseDirectory) ?? FindBuild(options.SearchRoots);
     }
+
+    /// <summary>
+    /// O servidor publicado com a IDE: em <c>data-server</c> ao lado do executável ou, no pacote <c>.app</c> do macOS,
+    /// em <c>Contents/Resources/data-server</c> (o <c>codesign</c> não aceita pastas que não são código em
+    /// <c>Contents/MacOS</c>).
+    /// </summary>
+    internal static string? Packaged(string baseDirectory) =>
+        new[] { Path.Combine(baseDirectory, "data-server", FileName), Path.GetFullPath(Path.Combine(baseDirectory, "..", "Resources", "data-server", FileName)) }
+            .FirstOrDefault(File.Exists);
 
     /// <summary>O build mais recente de <c>src/Csharp.Editor.Data.Server/bin/*/*/</c>, subindo a partir de cada raiz.</summary>
     internal static string? FindBuild(IEnumerable<string> roots)
