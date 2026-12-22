@@ -22,21 +22,22 @@ internal sealed partial class ClaudePanelView : UserControl
         if (_viewModel is not null)
         {
             _viewModel.FocusRequested -= FocusInput;
-            _viewModel.PropertyChanged -= OnViewModelChanged;
+            _viewModel.ChoiceMade -= CloseChoices;
         }
 
         _viewModel = viewModel;
         if (viewModel is not null)
         {
             viewModel.FocusRequested += FocusInput;
-            viewModel.PropertyChanged += OnViewModelChanged;
+            viewModel.ChoiceMade += CloseChoices;
         }
     }
 
-    private void OnViewModelChanged(object? sender, System.ComponentModel.PropertyChangedEventArgs e)
+    private void CloseChoices()
     {
-        if (e.PropertyName == nameof(ClaudePanelViewModel.Account))
-            AccountButton.Flyout?.Hide();
+        AccountButton.Flyout?.Hide();
+        ModelButton.Flyout?.Hide();
+        EffortButton.Flyout?.Hide();
     }
 
     private void FocusInput() => Dispatcher.UIThread.Post(() =>

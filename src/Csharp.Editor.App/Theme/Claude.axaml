@@ -94,7 +94,7 @@
   <Style Selector="Button.AccountPicker">
     <Setter Property="Padding" Value="8,3" />
   </Style>
-  <Style Selector="Button.AccountPicker TextBlock, Button.AccountOption TextBlock">
+  <Style Selector="Button.AccountPicker TextBlock, Button.PickerOption TextBlock">
     <Setter Property="VerticalAlignment" Value="Center" />
   </Style>
   <Style Selector="TextBlock.AccountTitle">
@@ -119,13 +119,26 @@
     <Setter Property="VerticalAlignment" Value="Center" />
     <Setter Property="Margin" Value="1,1,0,0" />
   </Style>
-  <Style Selector="Button.AccountOption">
+  <!-- Seletores do rodapé: texto apagado que acende no hover, como os botões fantasmas do cabeçalho. -->
+  <Style Selector="Button.ComposerPicker">
+    <Setter Property="Padding" Value="7,2" />
+    <Setter Property="MinHeight" Value="24" />
+    <Setter Property="FontWeight" Value="Normal" />
+  </Style>
+  <Style Selector="Button.ComposerPicker TextBlock">
+    <Setter Property="VerticalAlignment" Value="Center" />
+  </Style>
+  <Style Selector="Button.ComposerPicker:pointerover TextBlock">
+    <Setter Property="Foreground" Value="{DynamicResource Editor.Foreground}" />
+  </Style>
+  <Style Selector="Button.PickerOption">
+    <Setter Property="Foreground" Value="{DynamicResource Editor.Foreground}" />
     <Setter Property="HorizontalAlignment" Value="Stretch" />
     <Setter Property="HorizontalContentAlignment" Value="Stretch" />
     <Setter Property="Padding" Value="8,6" />
     <Setter Property="FontWeight" Value="Normal" />
   </Style>
-  <Style Selector="Button.AccountOption.Selected">
+  <Style Selector="Button.PickerOption.Selected">
     <Setter Property="Background" Value="{DynamicResource Editor.Agent.Subtle}" />
   </Style>
 

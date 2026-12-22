@@ -28,6 +28,7 @@ internal sealed partial class ClaudePanelViewModel : ObservableObject
     private ClaudeSolutionState _state = ClaudeSolutionState.Empty;
     private IReadOnlyList<string> _extraCommands = [];
     private Task? _accountsLoaded;
+    private readonly Dictionary<string, IReadOnlyList<AgentModel>> _models = new(StringComparer.Ordinal);
     private EditorDocumentViewModel? _observedTab;
     private string? _root;
 
@@ -104,6 +105,9 @@ internal sealed partial class ClaudePanelViewModel : ObservableObject
     /// <summary>Pedido para a view levar o foco à caixa de mensagem.</summary>
     public event Action? FocusRequested;
 
+    /// <summary>Uma escolha foi feita num seletor: a view fecha a lista aberta.</summary>
+    public event Action? ChoiceMade;
+
     public ICommand? SendCommand { get; set; }
     public ICommand? StopCommand { get; set; }
     public ICommand? NewSessionCommand { get; set; }
@@ -176,14 +180,14 @@ internal sealed partial class ClaudePanelViewModel : ObservableObject
             Tabs.Add(Restore(conversation));
 
         if (Tabs.Count == 0)
-            Tabs.Add(new ClaudeConversationViewModel(this, DefaultAccount()));
+            Tabs.Add(NewTab());
 
         Active = Tabs.FirstOrDefault(tab => tab.SessionId is not null && tab.SessionId == _state.ActiveTab) ?? Tabs[^1];
     }
 
     private ClaudeConversationViewModel Restore(SavedConversation conversation)
     {
-        var tab = new ClaudeConversationViewModel(this, AccountFor(conversation.Account) ?? DefaultAccount());
+        var tab = new ClaudeConversationViewModel(this, AccountFor(conversation.Account) ?? DefaultAccount(), _state.Model, _state.Effort);
         tab.Show(conversation);
         return tab;
     }
@@ -328,7 +332,7 @@ internal sealed partial class ClaudePanelViewModel : ObservableObject
     public Task NewSessionAsync()
     {
         if (_root is not null && Active is not { HasStarted: false })
-            Open(new ClaudeConversationViewModel(this, DefaultAccount()));
+            Open(NewTab());
 
         RequestFocus();
         return PersistAsync();
@@ -373,7 +377,7 @@ internal sealed partial class ClaudePanelViewModel : ObservableObject
         await SaveAsync(tab);
         Tabs.RemoveAt(index);
         if (Tabs.Count == 0)
-            Tabs.Add(new ClaudeConversationViewModel(this, DefaultAccount()));
+            Tabs.Add(NewTab());
 
         if (Active == tab)
             Active = Tabs[Math.Min(index, Tabs.Count - 1)];
@@ -452,6 +456,52 @@ internal sealed partial class ClaudePanelViewModel : ObservableObject
         MarkSelectedAccount();
     }
 
+    /// <summary>Modelos que a conta oferece, como o Claude Code informou; a lista mínima até ele informar.</summary>
+    internal IReadOnlyList<AgentModel> ModelsFor(string? account) =>
+        _models.TryGetValue(account ?? string.Empty, out var models) && models.Count > 0 ? models : ClaudeChoices.FallbackModels;
+
+    /// <summary>Guarda a lista da conta e atualiza os seletores de todas as abas dela.</summary>
+    internal void RememberModels(string? account, IReadOnlyList<AgentModel> models)
+    {
+        if (models.Count == 0)
+            return;
+
+        _models[account ?? string.Empty] = models;
+        foreach (var tab in Tabs.Where(tab => tab.Account?.Command == account))
+            tab.RefreshChoices();
+    }
+
+    /// <summary>Modelo da aba atual; vale também para as abas novas desta solução.</summary>
+    [RelayCommand]
+    private async Task SelectModelAsync(ClaudeChoice choice)
+    {
+        ChoiceMade?.Invoke();
+        if (Active is not { } tab)
+            return;
+
+        _state = _state with { Model = choice.Value };
+        await tab.ChooseModelAsync(choice.Value);
+        RequestFocus();
+        await PersistAsync();
+    }
+
+    /// <summary>Esforço da aba atual; vale também para as abas novas desta solução.</summary>
+    [RelayCommand]
+    private async Task SelectEffortAsync(ClaudeChoice choice)
+    {
+        ChoiceMade?.Invoke();
+        if (Active is not { } tab)
+            return;
+
+        _state = _state with { Effort = choice.Value };
+        await tab.ChooseEffortAsync(choice.Value);
+        RequestFocus();
+        await PersistAsync();
+    }
+
+    private ClaudeConversationViewModel NewTab(ClaudeAccountOption? account = null) =>
+        new(this, account ?? DefaultAccount(), _state.Model, _state.Effort);
+
     /// <summary>Conta das abas novas: a última escolhida na solução, senão a primeira conectada.</summary>
     private ClaudeAccountOption? DefaultAccount() =>
         AccountFor(_state.Account)
@@ -468,12 +518,13 @@ internal sealed partial class ClaudePanelViewModel : ObservableObject
     [RelayCommand]
     private async Task SelectAccountAsync(ClaudeAccountOption account)
     {
+        ChoiceMade?.Invoke();
         if (_root is null || Active is not { } tab || tab.Account?.Command == account.Command)
             return;
 
         _state = _state with { Account = account.Command };
         if (tab.HasStarted)
-            Open(new ClaudeConversationViewModel(this, account));
+            Open(NewTab(account));
         else
             await tab.UseAccountAsync(account);
 

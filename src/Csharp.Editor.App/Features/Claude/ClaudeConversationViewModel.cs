@@ -33,11 +33,13 @@ internal sealed partial class ClaudeConversationViewModel : ObservableObject
     private bool _isClosed;
     private int _generation;
 
-    public ClaudeConversationViewModel(ClaudePanelViewModel panel, ClaudeAccountOption? account)
+    public ClaudeConversationViewModel(ClaudePanelViewModel panel, ClaudeAccountOption? account, string? model = null, string? effort = null)
     {
         _panel = panel;
         Account = account;
+        (ModelChoice, EffortChoice) = (model, effort);
         Items.CollectionChanged += (_, _) => OnPropertyChanged(nameof(IsConversationEmpty));
+        RefreshChoices();
     }
 
     public ObservableCollection<ConversationItem> Items { get; } = [];
@@ -79,8 +81,92 @@ internal sealed partial class ClaudeConversationViewModel : ObservableObject
 
     partial void OnProblemChanged(string? value) => NeedsLogin = false;
 
+    /// <summary>Modelo em uso, como o Claude Code informou ao começar (<c>Opus 5.6</c>).</summary>
     [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(ModelLabel))]
     public partial string? Model { get; private set; }
+
+    /// <summary>Modelo escolhido no seletor; nulo segue o padrão da conta.</summary>
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(ModelLabel))]
+    public partial string? ModelChoice { get; private set; }
+
+    /// <summary>Esforço escolhido no seletor; nulo segue o padrão da conta.</summary>
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(EffortLabel))]
+    public partial string? EffortChoice { get; private set; }
+
+    /// <summary>Esforço que o Claude Code informou estar valendo, para mostrar quando não há escolha.</summary>
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(EffortLabel))]
+    public partial string? CurrentEffort { get; private set; }
+
+    public ObservableCollection<ClaudeChoice> Models { get; } = [];
+
+    public ObservableCollection<ClaudeChoice> Efforts { get; } = [];
+
+    /// <summary>O modelo escolhido aceita níveis de esforço.</summary>
+    public bool HasEffort => Efforts.Count > 0;
+
+    public string ModelLabel =>
+        Models.FirstOrDefault(choice => choice.Value == ModelChoice) is { } chosen && ModelChoice != ClaudeChoices.DefaultModel
+            ? chosen.Label
+            : Model ?? "Modelo padrão";
+
+    public string EffortLabel => (EffortChoice ?? CurrentEffort) is { } effort
+        ? $"Esforço {ClaudeChoices.EffortLabel(effort).ToLowerInvariant()}"
+        : "Esforço padrão";
+
+    /// <summary>
+    /// Escolha do seletor. Com o processo aberto, a troca vai para ele e vale a partir da próxima mensagem;
+    /// sem processo, entra quando ele abrir.
+    /// </summary>
+    public async Task ChooseModelAsync(string model)
+    {
+        ModelChoice = model;
+        RefreshChoices();
+        if (_session is { } session && await session.SetModelAsync(model, CancellationToken.None) is { IsFailure: true } failed)
+            ShowChoiceFailure(failed.Error);
+    }
+
+    public async Task ChooseEffortAsync(string effort)
+    {
+        EffortChoice = effort;
+        RefreshChoices();
+        if (_session is { } session && await session.SetEffortAsync(effort, CancellationToken.None) is { IsFailure: true } failed)
+            ShowChoiceFailure(failed.Error);
+    }
+
+    /// <summary>Sem resposta do processo a troca ainda vale no próximo; só a recusa aparece.</summary>
+    private void ShowChoiceFailure(Csharp.Editor.Core.Common.Error error)
+    {
+        if (error.Code == Csharp.Editor.Protocol.Agent.ClaudeCodes.Refused)
+            Problem = error.Message;
+    }
+
+    /// <summary>Monta as listas com o que a conta oferece (ou a lista mínima) e marca o que está escolhido.</summary>
+    public void RefreshChoices()
+    {
+        var models = _panel.ModelsFor(Account?.Command);
+        Rebuild(Models, models.Select(model => new ClaudeChoice(model.Value, ClaudeChoices.ModelLabel(model))), ModelChoice ?? ClaudeChoices.DefaultModel);
+        var levels = models.FirstOrDefault(model => model.Value == (ModelChoice ?? ClaudeChoices.DefaultModel))?.EffortLevels
+            ?? models.FirstOrDefault()?.EffortLevels
+            ?? [];
+        Rebuild(Efforts, levels.Select(level => new ClaudeChoice(level, ClaudeChoices.EffortLabel(level))), EffortChoice ?? CurrentEffort);
+        OnPropertyChanged(nameof(HasEffort));
+        OnPropertyChanged(nameof(ModelLabel));
+        OnPropertyChanged(nameof(EffortLabel));
+    }
+
+    private static void Rebuild(ObservableCollection<ClaudeChoice> target, IEnumerable<ClaudeChoice> choices, string? selected)
+    {
+        target.Clear();
+        foreach (var choice in choices)
+        {
+            choice.IsSelected = choice.Value == selected;
+            target.Add(choice);
+        }
+    }
 
     [ObservableProperty]
     public partial string? UsageText { get; private set; }
@@ -105,6 +191,7 @@ internal sealed partial class ClaudeConversationViewModel : ObservableObject
     public async Task UseAccountAsync(ClaudeAccountOption account)
     {
         Account = account;
+        RefreshChoices();
         await DropSessionAsync();
     }
 
@@ -217,7 +304,7 @@ internal sealed partial class ClaudeConversationViewModel : ObservableObject
         if (_session is { } current)
             return current;
 
-        var session = _panel.Sessions.Create(new AgentSessionOptions(Account?.Command), DecideAsync);
+        var session = _panel.Sessions.Create(new AgentSessionOptions(Account?.Command, ModelChoice, EffortChoice), DecideAsync);
         session.EventReceived += Receive;
         _session = session;
         return session;
@@ -444,6 +531,10 @@ internal sealed partial class ClaudeConversationViewModel : ObservableObject
                     Items.Add(new NoticeItem("Esta conversa usa uma chave de API (ANTHROPIC_API_KEY), cobrada por uso, e não a sua assinatura.", isError: true));
                 }
 
+                break;
+            case AgentCapabilities capabilities:
+                CurrentEffort = capabilities.Effort;
+                _panel.RememberModels(Account?.Command, capabilities.Models);
                 break;
             case AgentThinking:
                 Activity = "Pensando";

@@ -24,6 +24,11 @@ internal sealed record ClaudeSolutionState
     /// <summary>Comando da conta escolhida por último nesta solução (ADR-0017).</summary>
     public string? Account { get; init; }
 
+    /// <summary>Modelo e esforço escolhidos por último nesta solução; valem para as abas novas.</summary>
+    public string? Model { get; init; }
+
+    public string? Effort { get; init; }
+
     /// <summary>Conversas abertas em abas, na ordem. Nulo num estado gravado antes das abas.</summary>
     public IReadOnlyList<string>? OpenTabs { get; init; }
 
