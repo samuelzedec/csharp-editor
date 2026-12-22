@@ -1,0 +1,92 @@
+# 07 — Banco de dados
+
+## Objetivo
+
+Ver e consultar o banco sem sair da IDE: conexões, objetos, dados de uma tabela, console SQL com
+transação, plano de execução e o Claude enxergando o schema. O modelo é o OraView (cliente Oracle do
+autor, em Tauri/Rust), mas aqui para mais de um banco e para Windows, macOS e Linux.
+
+Trilha paralela, a pedido do autor, como o [Claude integrado](06-claude-integrado.md). ADRs que valem:
+0001, 0005, 0008, 0009, 0015, [0019](../adr/0019-servidor-de-dados-dotnet.md),
+[0020](../adr/0020-abas-nao-textuais-no-workspace.md), [0021](../adr/0021-cofre-de-senhas-por-sistema.md)
+e [0022](../adr/0022-o-que-o-claude-ve-do-banco.md).
+
+## Desenho
+
+```
+App (Avalonia, AOT) ── JSON-RPC, uma mensagem por linha, stdio ──► Csharp.Editor.Data.Server (.NET, JIT)
+  Features/Database (painel, abas, console)                        sessões, catálogo, consultas, plano
+  Ferramentas MCP do Claude ─► cliente de dados                     Oracle.ManagedDataAccess.Core | Npgsql
+```
+
+- **`Csharp.Editor.Data`:** abstração de banco (`IDatabaseEngine`: capacidades, dialeto, catálogo,
+  plano, connection string) e os adaptadores Oracle e PostgreSQL. Sessões, limites e políticas.
+- **`Csharp.Editor.Data.Server`:** executável que expõe o `Data` em JSON-RPC sobre stdio.
+- **`Csharp.Editor.Protocol/Data`:** contrato (métodos, DTOs source-generated) e o cliente que a App usa.
+- Dependências: `App → Protocol → Core`, `Data.Server → Data → Core`, `Data.Server → Protocol`.
+
+## Entregas
+
+### E0 — Spike e documentos
+Drivers gerenciados em `net11.0`, contra PostgreSQL em container e contra o Oracle da empresa (só
+leitura): conectar, cancelar, `SET TRANSACTION READ ONLY`, plano nos dois bancos, `GENERIC_PLAN` com
+parâmetros no PostgreSQL 16+, LOB parcial e tempo de subida. Resultado em
+[`banco-spike.md`](../reports/banco-spike.md). Se o driver gerenciado da Oracle não conectar no
+ambiente da empresa, a fase para e volta para discussão.
+
+### E1 — Servidor de dados e protocolo
+- Métodos: `initialize`, `connection/test`, `connection/unlock`, `session/open|close`,
+  `catalog/schemas|objects|table|ddl|dependencies|search`, `query/execute|fetch|cancel`, `value/read`,
+  `transaction/commit|rollback|status` e `plan/explain`.
+- Três sessões por conexão, como no OraView: console (com a transação), catálogo e dados. Uma lentidão
+  na tabela não trava o explorer.
+- Limites: página de 100 a 5.000 linhas, teto de cerca de 8 MB por página, LOB e XML com só o começo
+  (1.000 caracteres ou 64 bytes) e o valor inteiro por pedido.
+- Política de acesso por conexão: somente leitura (recusa escrita), confirmar escrita e livre.
+- Perfis em JSON no diretório de dados do usuário, sem segredo; senhas no cofre do sistema (ADR-0021).
+
+### E2 — Painel só leitura
+- Visão **Banco de dados** na barra lateral, alternando com o Explorer: conexões com cor e banco,
+  nova conexão (colar connection string preenche os campos), importar perfis do OraView e árvore
+  schema → tipo → objeto, com os tipos que o banco tem.
+- Aba de tabela no workspace (ADR-0020): grade paginada, filtros por tipo de coluna, ordenação,
+  contar linhas, chave estrangeira como link, painel de valor e as abas Colunas, Índices, Relações e
+  DDL. Fonte de PL/SQL e de funções do PostgreSQL só para leitura.
+
+### E3 — Console SQL
+- Consoles `.sql` por conexão no diretório de dados do usuário, no editor de texto existente.
+- Executar a instrução do cursor ou a seleção, o script inteiro e cancelar. Resultados na aba
+  **Resultados** do painel inferior, com linhas afetadas e mensagens (`DBMS_OUTPUT`).
+- Commit e rollback, transação pendente na barra de status e pergunta ao fechar com transação aberta.
+- Completar tabelas, colunas, `alias.`, `schema.` e a condição de `JOIN` pelas chaves estrangeiras.
+- Plano: árvore com custo, linhas e pontos de atenção.
+
+### E4 — O Claude conhece o banco
+Ferramentas MCP `db_connections`, `db_find_objects`, `db_describe_table`, `db_query` e `db_explain`,
+limitadas pelo que cada conexão permite (ADR-0022). Consultas rodam em transação somente leitura,
+com teto de linhas e valores cortados.
+
+### E5 — Ponte com o C#
+- Connection strings dos `appsettings*.json` dos projetos viram sugestão de conexão; a senha vai
+  para o cofre.
+- No SQL dentro de uma string do C#, "Abrir tabela" e "Ver plano", com `@p` e `:p` tratados.
+- `samples/DataSolution`, isolada, para os testes.
+
+## Comandos e atalhos
+
+Toda ação é um comando (ADR-0009), no menu **Banco de dados**. Atalhos de partida, no contexto do
+console: Mod+Enter executa, Mod+Shift+Enter executa o script, Mod+E mostra o plano, Esc cancela.
+
+## Fora de escopo
+
+Editar dados na grade, exportar, compilar ou editar PL/SQL e funções, SQL Server, MySQL e SQLite (a
+abstração prevê, mas ficam para depois), túnel SSH, diagrama ER, ferramentas de performance além do
+plano e compartilhar perfis.
+
+## Verificação
+
+- Format, build, unit e integração por entrega; publish AOT da App sem warnings de trim/AOT; build
+  `win-x64` do código específico de Windows.
+- Integração contra PostgreSQL em container (pulada sem Docker) e contra Oracle só com
+  `CSHARP_EDITOR_ORACLE_TESTS` apontando uma conexão, sempre em somente leitura.
+- Capturas headless de cada tela e uso real em JIT contra PostgreSQL local e o Oracle da empresa.
