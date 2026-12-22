@@ -111,6 +111,27 @@ internal sealed class DatabaseDialogs : IDatabaseDialogs
         return await dialog.ShowDialog<bool?>(owner) == true;
     }
 
+    public async Task<ConnectionProfile?> ChooseConnectionAsync(IReadOnlyList<ConnectionProfile> profiles, string action)
+    {
+        if (Owner is not Window owner)
+            return null;
+
+        var dialog = Dialog($"Em qual conexão {action}?", 420);
+        var content = new StackPanel { Margin = new Avalonia.Thickness(20), Spacing = 8 };
+        content.Children.Add(new TextBlock { Text = "O SQL do código vale para mais de uma conexão. Escolha uma:", TextWrapping = Avalonia.Media.TextWrapping.Wrap });
+        foreach (var profile in profiles)
+        {
+            var choice = Choice(dialog, $"{profile.Name} ({(profile.Kind == DatabaseKind.Oracle ? "Oracle" : "PostgreSQL")})", profile);
+            choice.HorizontalAlignment = HorizontalAlignment.Stretch;
+            choice.HorizontalContentAlignment = HorizontalAlignment.Left;
+            content.Children.Add(choice);
+        }
+
+        content.Children.Add(Buttons(Choice<ConnectionProfile?>(dialog, "Cancelar", null, isCancel: true)));
+        dialog.Content = content;
+        return await dialog.ShowDialog<ConnectionProfile?>(owner);
+    }
+
     private static Window Dialog(string title, double width) => new()
     {
         Title = title,

@@ -29,6 +29,26 @@
         <TextBlock Text="{Binding Notice}" />
       </DockPanel>
     </Border>
+    <Border DockPanel.Dock="Bottom" Classes="DbFound" IsVisible="{Binding HasFound}">
+      <StackPanel>
+        <TextBlock Classes="DbFoundHeader" Text="Na solução" />
+        <ItemsControl ItemsSource="{Binding Found}">
+          <ItemsControl.ItemTemplate>
+            <DataTemplate x:DataType="database:FoundConnection">
+              <Grid ColumnDefinitions="*,Auto" Classes="DbFoundRow">
+                <StackPanel Grid.Column="0" VerticalAlignment="Center">
+                  <TextBlock Text="{Binding Title}" TextTrimming="CharacterEllipsis" />
+                  <TextBlock Classes="DbFoundDetail" Text="{Binding Detail}" TextTrimming="CharacterEllipsis" ToolTip.Tip="{Binding File}" />
+                </StackPanel>
+                <Button Grid.Column="1" Classes="DbFoundCreate" Content="Criar conexão"
+                        Command="{Binding $parent[UserControl].((database:DatabaseViewModel)DataContext).CreateFromFoundCommand}"
+                        CommandParameter="{Binding}" />
+              </Grid>
+            </DataTemplate>
+          </ItemsControl.ItemTemplate>
+        </ItemsControl>
+      </StackPanel>
+    </Border>
     <Panel>
       <ListBox Name="Tree"
                Classes="ExplorerTree"

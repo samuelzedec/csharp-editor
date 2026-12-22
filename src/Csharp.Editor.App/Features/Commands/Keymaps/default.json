@@ -65,6 +65,7 @@
     { "key": "Mod+Enter", "command": "database.runStatement", "when": "editorFocus" },
     { "key": "Mod+Shift+Enter", "command": "database.runScript", "when": "editorFocus" },
     { "key": "Mod+E", "command": "database.explain", "when": "editorFocus" },
+    { "key": "Mod+E", "command": "database.explainInCode", "when": "editorFocus" },
     { "key": "Escape", "command": "database.cancelExecution", "when": "editorFocus" },
     { "key": "Escape", "command": "database.cancelExecution", "when": "resultsGrid" },
     { "key": "Mod+C", "command": "database.copyResultCell", "when": "resultsGrid" },

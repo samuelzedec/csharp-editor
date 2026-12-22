@@ -120,6 +120,8 @@ internal sealed partial class MainWindowViewModel
         _commands.Register(CommandIds.DatabaseRunStatement, "Executar a instrução", _ => RunConsoleAsync(script: false), _ => ActiveConsole is not null && Results is { IsRunning: false });
         _commands.Register(CommandIds.DatabaseRunScript, "Executar o script", _ => RunConsoleAsync(script: true), _ => ActiveConsole is not null && Results is { IsRunning: false });
         _commands.Register(CommandIds.DatabaseExplain, "Ver o plano de execução", _ => ExplainConsoleAsync(), _ => ActiveConsole is not null);
+        _commands.Register(CommandIds.DatabaseExplainInCode, "Ver o plano do SQL do código", _ => ExplainCodeAsync(), _ => ActiveCode is not null);
+        _commands.Register(CommandIds.DatabaseOpenTableInCode, "Abrir a tabela do SQL do código", _ => OpenCodeTableAsync(), _ => ActiveCode is not null);
         _commands.Register(CommandIds.DatabaseCancelExecution, "Cancelar a execução", _ =>
         {
             Results?.Cancel();
@@ -166,14 +168,78 @@ internal sealed partial class MainWindowViewModel
         if (statements.Count == 0 || await database.EnsureOpenAsync(profile.Id, CancellationToken.None) is not { } connection)
             return;
 
+        await ExplainAsync(database, connection, statements[0]);
+    }
+
+    private async Task ExplainAsync(DatabaseViewModel database, OpenConnection connection, string sql)
+    {
         var created = new PlanTabViewModel(connection);
         var tab = Editor.Show(created, existing => existing.Key == created.Key);
-        tab.Start(statements[0]);
-        var plan = await database.Client.ExplainAsync(connection.ConnectionId, statements[0], CancellationToken.None);
+        tab.Start(sql);
+        var plan = await database.Client.ExplainAsync(connection.ConnectionId, sql, CancellationToken.None);
         if (plan.IsFailure)
             tab.Fail(plan.Error.Message);
         else
             tab.Apply(plan.Value);
+    }
+
+    /// <summary>Documento C# ativo, onde o SQL das strings (Dapper, ADO.NET) pode virar plano ou tabela.</summary>
+    private EditorDocumentViewModel? ActiveCode =>
+        Database is { Profiles.Count: > 0 } && Editor.ActiveTab is { LanguageId: "csharp", Review: null } document ? document : null;
+
+    /// <summary>O SQL da string sob o cursor e a conexão em que usá-lo, com os parâmetros na sintaxe dela.</summary>
+    private async Task<(DatabaseViewModel Database, OpenConnection Connection, string Sql)?> CodeSqlAsync(string action)
+    {
+        if (ActiveCode is not { } document || Database is not { } database)
+            return null;
+
+        if (await SqlConsoles.CodeSqlAsync(document) is not { } found)
+        {
+            Editor.Notice = "Ponha o cursor numa string com SQL (SELECT, WITH, UPDATE…).";
+            return null;
+        }
+
+        if (await database.ChooseForCodeAsync(action, CancellationToken.None) is not { } connection)
+            return null;
+
+        return (database, connection, CodeSql.ForDatabase(found.Text, connection.Profile.Kind));
+    }
+
+    private async Task ExplainCodeAsync()
+    {
+        if (await CodeSqlAsync("ver o plano") is var (database, connection, sql))
+            await ExplainAsync(database, connection, sql);
+    }
+
+    /// <summary>A primeira tabela do SQL, no schema escrito ou no padrão da conexão; view e afins pelo catálogo.</summary>
+    private async Task OpenCodeTableAsync()
+    {
+        if (await CodeSqlAsync("abrir a tabela") is not var (database, connection, sql))
+            return;
+
+        if (SqlContext.TableReferences(SqlContext.Tokenize(sql), connection.Profile.Kind).FirstOrDefault() is not { } reference)
+        {
+            Editor.Notice = "O SQL não cita uma tabela depois de FROM, JOIN, UPDATE ou INTO.";
+            return;
+        }
+
+        var schema = reference.Owner ?? connection.Profile.DefaultSchema ?? connection.CurrentSchema;
+        var found = await database.Client.SearchAsync(connection.ConnectionId, reference.Name, schema, 20, CancellationToken.None);
+        var kind = found.IsSuccess && found.Value!.FirstOrDefault(item => string.Equals(item.Name, reference.Name, StringComparison.OrdinalIgnoreCase)) is { } item ? item.Kind : ObjectKind.Table;
+        await OpenDatabaseObjectAsync(connection, new SchemaObject(schema, reference.Name, kind), null);
+    }
+
+    /// <summary>No menu de ações rápidas (Alt+Enter) de uma string com SQL: abrir a tabela e ver o plano.</summary>
+    private async Task<IReadOnlyList<QuickCommand>> CodeQuickCommandsAsync(EditorDocumentViewModel document)
+    {
+        if (!ReferenceEquals(document, ActiveCode) || await SqlConsoles.CodeSqlAsync(document) is null)
+            return [];
+
+        return
+        [
+            new QuickCommand("Abrir a tabela do SQL", _commands.Command(CommandIds.DatabaseOpenTableInCode)),
+            new QuickCommand("Ver o plano do SQL", _commands.Command(CommandIds.DatabaseExplainInCode)),
+        ];
     }
 
     /// <summary>Antes de fechar a solução ou sair: salva os consoles e resolve as transações abertas.</summary>
@@ -241,6 +307,7 @@ internal sealed partial class MainWindowViewModel
 
         var results = consoles.Results;
         Editor.DocumentCompletion = consoles;
+        Editor.QuickCommands = CodeQuickCommandsAsync;
         database.ConsoleCommand = _commands.Command(CommandIds.DatabaseOpenConsole);
         Editor.BeforeClose = BeforeCloseConsoleAsync;
         database.BeforeDisconnect = connection => results.ResolvePendingAsync(connection, "desconectar", CancellationToken.None);

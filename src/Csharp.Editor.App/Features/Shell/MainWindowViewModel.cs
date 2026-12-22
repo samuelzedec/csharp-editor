@@ -806,6 +806,8 @@ internal sealed partial class MainWindowViewModel : ObservableObject
         Terminal.WorkingDirectory = target.RootDirectory;
         await Welcome.RecordOpenedAsync(Path.GetFullPath(path), target.DisplayName, CancellationToken.None);
         await Claude.OpenSolutionAsync(target.RootDirectory, target.DisplayName);
+        if (Database is not null)
+            await Database.FindInSolutionAsync(target.RootDirectory, CancellationToken.None);
         await Explorer.LoadAsync(target);
     }
 
@@ -848,7 +850,10 @@ internal sealed partial class MainWindowViewModel : ObservableObject
         Terminal.WorkingDirectory = null;
         await Claude.CloseSolutionAsync();
         if (Database is not null)
+        {
             await Database.CloseAllAsync(CancellationToken.None);
+            await Database.FindInSolutionAsync(null, CancellationToken.None);
+        }
         await _host.CloseAsync(CancellationToken.None);
         Explorer.Clear();
         Problems.SetRoot(null);

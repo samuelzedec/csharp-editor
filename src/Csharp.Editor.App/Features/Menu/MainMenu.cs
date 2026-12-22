@@ -140,6 +140,9 @@ internal static class MainMenu
                 Item(CommandIds.DatabaseCommit),
                 Item(CommandIds.DatabaseRollback),
                 Item(CommandIds.DatabaseFetchMore),
+                separator,
+                Item(CommandIds.DatabaseOpenTableInCode),
+                Item(CommandIds.DatabaseExplainInCode),
             ]),
             new MenuGroup("Claude",
             [

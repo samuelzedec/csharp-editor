@@ -26,4 +26,7 @@ internal interface IDatabaseDialogs
 
     /// <summary>Conexão marcada para confirmar escritas: mostra a instrução e pergunta se roda.</summary>
     Task<bool> ConfirmWriteAsync(string connectionName, string sql);
+
+    /// <summary>Em qual conexão usar o SQL do código; nulo quando o usuário cancela.</summary>
+    Task<ConnectionProfile?> ChooseConnectionAsync(IReadOnlyList<ConnectionProfile> profiles, string action);
 }

@@ -92,6 +92,8 @@ internal static class CommandIds
     public const string DatabaseRunScript = "database.runScript";
 
     public const string DatabaseExplain = "database.explain";
+    public const string DatabaseExplainInCode = "database.explainInCode";
+    public const string DatabaseOpenTableInCode = "database.openTableInCode";
 
     public const string DatabaseCancelExecution = "database.cancelExecution";
 

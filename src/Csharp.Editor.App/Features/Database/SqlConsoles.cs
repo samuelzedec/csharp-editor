@@ -61,6 +61,14 @@ internal sealed class SqlConsoles : IDocumentCompletion
     /// As instruções a executar: as da seleção; sem seleção, a do cursor ou, em <paramref name="script"/>, todas.
     /// Lê o texto fora da UI thread.
     /// </summary>
+    /// <summary>O SQL da string do C# sob o cursor; o texto é lido aqui e analisado fora da UI thread.</summary>
+    public static Task<CodeString?> CodeSqlAsync(EditorDocumentViewModel document)
+    {
+        var text = document.Document.Text;
+        var caret = Offset(document, document.Caret);
+        return Task.Run(() => CodeSql.At(text, caret) is { } found && CodeSql.IsSql(found.Text) ? found : null);
+    }
+
     public static Task<IReadOnlyList<string>> StatementsAsync(EditorDocumentViewModel document, DatabaseKind kind, bool script)
     {
         var text = document.Document.Text;
@@ -108,7 +116,7 @@ internal sealed class SqlConsoles : IDocumentCompletion
     private SqlCatalog Catalog(OpenConnection connection) =>
         _catalogs.GetOrAdd(connection.ConnectionId, _ => new SqlCatalog(_database.Client, connection));
 
-    private static int Offset(EditorDocumentViewModel document, TextPosition position)
+    internal static int Offset(EditorDocumentViewModel document, TextPosition position)
     {
         var line = Math.Clamp(position.Line + 1, 1, document.Document.LineCount);
         var text = document.Document.GetLineByNumber(line);

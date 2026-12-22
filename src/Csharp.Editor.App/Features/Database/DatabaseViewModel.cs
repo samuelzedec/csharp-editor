@@ -1,6 +1,7 @@
 using System.Collections.ObjectModel;
 
 using CommunityToolkit.Mvvm.ComponentModel;
+using CommunityToolkit.Mvvm.Input;
 
 using Csharp.Editor.App.Infrastructure;
 using Csharp.Editor.Core.Common;
@@ -52,6 +53,48 @@ internal sealed partial class DatabaseViewModel : ObservableObject
 
     public IReadOnlyList<ConnectionProfile> Profiles => _list.Profiles;
 
+    /// <summary>Connection strings dos <c>appsettings*.json</c> da solução que ainda não viraram conexão.</summary>
+    public ObservableCollection<FoundConnection> Found { get; } = [];
+
+    public bool HasFound => Found.Count > 0;
+
+    private IReadOnlyList<FoundConnection> _foundInSolution = [];
+
+    /// <summary>Procura as connection strings da solução aberta; nulo limpa a lista ao fechar a solução.</summary>
+    public async Task FindInSolutionAsync(string? root, CancellationToken cancellationToken)
+    {
+        _foundInSolution = root is null ? [] : await SolutionConnections.FindAsync(root, cancellationToken);
+        ShowFound();
+    }
+
+    private void SetList(ConnectionList list)
+    {
+        _list = list;
+        ShowFound();
+    }
+
+    private void ShowFound()
+    {
+        Found.Clear();
+        foreach (var found in _foundInSolution.Where(found => !_list.Profiles.Any(found.Matches)))
+            Found.Add(found);
+
+        OnPropertyChanged(nameof(HasFound));
+    }
+
+    /// <summary>Abre o diálogo de nova conexão preenchido; a senha da connection string vai para o cofre ao salvar.</summary>
+    [RelayCommand]
+    public async Task CreateFromFoundAsync(FoundConnection? found)
+    {
+        if (found is null)
+            return;
+
+        var editor = new ConnectionEditorViewModel(_client) { Name = found.Name };
+        editor.Paste(found.Value);
+        if (await _dialogs.EditConnectionAsync(editor))
+            await SaveAsync(editor, CancellationToken.None);
+    }
+
     [ObservableProperty]
     public partial DatabaseNode? SelectedNode { get; set; }
 
@@ -98,7 +141,7 @@ internal sealed partial class DatabaseViewModel : ObservableObject
 
     public async Task LoadAsync(CancellationToken cancellationToken)
     {
-        _list = await _store.LoadAsync(cancellationToken);
+        SetList(await _store.LoadAsync(cancellationToken));
         _roots.Clear();
         foreach (var profile in _list.Profiles)
             _roots.Add(ConnectionNode(profile));
@@ -432,6 +475,24 @@ internal sealed partial class DatabaseViewModel : ObservableObject
     public async Task<OpenConnection?> EnsureOpenAsync(string profileId, CancellationToken cancellationToken) =>
         _roots.FirstOrDefault(root => root.Profile?.Id == profileId) is { } node ? await ConnectAsync(node, cancellationToken) : null;
 
+    /// <summary>
+    /// A conexão para o SQL do código: entre as abertas, ou entre todas se nenhuma estiver aberta. Com mais de uma,
+    /// pergunta; conecta se precisar (pode pedir a senha, porque foi a pessoa que pediu).
+    /// </summary>
+    public async Task<OpenConnection?> ChooseForCodeAsync(string action, CancellationToken cancellationToken)
+    {
+        var open = _list.Profiles.Where(profile => ConnectionOf(profile.Id) is not null).ToList();
+        var candidates = open.Count > 0 ? open : [.. _list.Profiles];
+        if (candidates.Count == 0)
+        {
+            Notice = "Crie uma conexão no painel Banco de dados para usar o SQL do código.";
+            return null;
+        }
+
+        var chosen = candidates.Count == 1 ? candidates[0] : await _dialogs.ChooseConnectionAsync(candidates, action);
+        return chosen is null ? null : await EnsureOpenAsync(chosen.Id, cancellationToken);
+    }
+
     // ---- abrir objetos ----
 
     public async Task OpenAsync(DatabaseNode node, IReadOnlyList<ColumnFilter>? filters, CancellationToken cancellationToken)
@@ -486,7 +547,7 @@ internal sealed partial class DatabaseViewModel : ObservableObject
                 Notice = "O cofre do sistema não guardou a senha; ela vale até fechar a IDE.";
         }
 
-        _list = _list.Save(profile);
+        SetList(_list.Save(profile));
         await _store.SaveAsync(_list, cancellationToken);
         var index = _roots.FindIndex(root => root.Profile?.Id == profile.Id);
         var node = ConnectionNode(profile);
@@ -524,7 +585,7 @@ internal sealed partial class DatabaseViewModel : ObservableObject
         if (forgotten.IsFailure)
             Notice = forgotten.Error.Message;
 
-        _list = _list.Remove(profile.Id);
+        SetList(_list.Remove(profile.Id));
         await _store.SaveAsync(_list, cancellationToken);
         _roots.Remove(connection);
         Rebuild();
@@ -565,7 +626,7 @@ internal sealed partial class DatabaseViewModel : ObservableObject
         var added = found.Where(profile => _list.Profiles.All(existing => existing.Id != profile.Id)).ToList();
         foreach (var profile in added)
         {
-            _list = _list.Save(profile);
+            SetList(_list.Save(profile));
             _roots.Add(ConnectionNode(profile));
         }
 
