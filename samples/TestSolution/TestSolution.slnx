@@ -1,0 +1,11 @@
+<Solution>
+  <Folder Name="/src/">
+    <Project Path="src/Calc/Calc.csproj" />
+  </Folder>
+  <Folder Name="/tests/">
+    <Project Path="tests/XunitV3.Tests/XunitV3.Tests.csproj" />
+    <Project Path="tests/XunitV2.Tests/XunitV2.Tests.csproj" />
+    <Project Path="tests/NUnit.Tests/NUnit.Tests.csproj" />
+    <Project Path="tests/MSTest.Tests/MSTest.Tests.csproj" />
+  </Folder>
+</Solution>
