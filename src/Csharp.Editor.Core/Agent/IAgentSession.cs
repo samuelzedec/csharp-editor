@@ -22,5 +22,11 @@ public interface IAgentSession : IAsyncDisposable
     /// <summary>Interrompe a resposta em andamento sem perder a conversa.</summary>
     Task InterruptAsync(CancellationToken cancellationToken);
 
+    /// <summary>Troca o modelo a partir da próxima mensagem; vale também quando o processo recomeçar.</summary>
+    Task<Result> SetModelAsync(string model, CancellationToken cancellationToken);
+
+    /// <summary>Troca o nível de esforço a partir da próxima mensagem; vale também quando o processo recomeçar.</summary>
+    Task<Result> SetEffortAsync(string effort, CancellationToken cancellationToken);
+
     Task StopAsync(CancellationToken cancellationToken);
 }
