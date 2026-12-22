@@ -144,3 +144,51 @@ Divergências e achados:
 
   Agora quem assina tarde recebe o aviso na hora, e o fim da leitura espera até 2 s pelo código.
 
+- **Teste de desempenho do terminal:** o de 1,5 MB mede o tempo três vezes e fica com o melhor,
+  com o mesmo limite de 500 ms. Sob a carga da suíte inteira uma medida isolada passava do limite
+  em cerca de 1 rodada a cada 5.
+
+## E3 — Painel Testes
+
+A App passa a referenciar `Csharp.Editor.Testing` e usa a sessão pela interface pública
+`ITestSession`, o que deixa os testes do painel com uma sessão falsa.
+
+- **Onde fica:** botão **Testes** na barra lateral (grupo de baixo), item em Exibir e comando
+  `view.toggleTests`. Divide o painel de baixo com Problemas e Terminal: abrir um fecha os outros.
+  A visibilidade não é salva no layout, porque abrir o painel compila.
+- **Quando descobre:** na primeira vez que o painel abre, ou depois de trocar de solução. Abrir uma
+  solução sem abrir o painel não compila nada. Executar com o painel fechado abre o painel, e a
+  própria execução descobre.
+- **Árvore:** lista plana virtualizada com indentação, de projeto até caso. Cada nó mostra:
+  - o estado agregado, com prioridade falhou > rodando > cancelado > não rodou > ignorado > passou;
+  - a contagem passou/total;
+  - a duração somada.
+
+  Os resultados chegam em lote e atualizam as linhas que já estão na lista. A lista só é remontada
+  quando a estrutura muda (descoberta, filtro, recolher), e mesmo assim só no trecho que mudou.
+- **Busca e filtros:** busca no nome e no nome completo; filtros por estado (Passou, Falhou,
+  Ignorado, Não executado) e por trait (`Nome=Valor`, como `Category=Success`). Com filtro ativo a
+  árvore expande até os testes encontrados.
+- **Detalhe:** estado com a duração, mensagem, stack trace e saída padrão. Linhas
+  `at … in /caminho:line N` (e a forma em pt-br) com caminho absoluto viram link e abrem o arquivo
+  no editor, pelo comando `tests.openLocation`.
+- **Barra:** executar tudo, selecionados (a seleção pode ter várias linhas), os que falharam,
+  repetir a última execução e cancelar. São os comandos `tests.runAll`, `tests.runSelected`,
+  `tests.runFailed`, `tests.rerunLast` e `tests.cancel`, também no menu **Testes**. Os atalhos
+  ficam para a E5.
+- **Threads:** as chamadas à sessão saem da UI thread por `Task.Run`, e os eventos dela voltam por
+  `IUiDispatcher.Post`.
+
+Testes unitários (32): montagem e agregação da árvore, recolher e expandir, busca, filtros de estado
+e de trait, detalhe com stack trace clicável, executar selecionados e repetir, executar os que
+falharam, cancelar, erro de descoberta no aviso, progresso do build, fechar a solução, o leitor de
+stack trace, a contagem e os comandos no shell.
+
+Smoke com a `SampleSolution` (build de Debug): o painel compilou, descobriu e executou os 2 testes,
+com ícones, contagem 2/2, durações e o resumo "2 testes · 2 passaram". O AOT continua sem warnings
+de IL, agora com o `Testing` dentro do binário. O binário AOT em si não foi aberto, pelo bloqueio por
+nome ainda pendente.
+
+Limitação do smoke: a ferramenta de clique não alcança o executável de Debug (não é um bundle).
+Por isso o painel foi aberto por uma chamada temporária ao comando `tests.runAll`, fora do commit.
+O detalhe e os links do stack trace foram verificados só pelos testes unitários.
