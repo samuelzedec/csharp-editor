@@ -1,6 +1,6 @@
 # ADR-0016 — Pull de diagnostics do workspace com resultados parciais
 
-- **Status:** Proposta
+- **Status:** Aceita
 - **Data:** 2026-12-22
 
 ## Contexto
