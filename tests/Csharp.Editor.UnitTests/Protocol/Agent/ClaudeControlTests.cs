@@ -65,4 +65,57 @@ public sealed class ClaudeControlTests
         // Assert
         capabilities.ShouldBeNull();
     }
+
+    [Fact(DisplayName = "Deve ler a ocupação do contexto só com o que está na janela, do maior para o menor")]
+    [Trait("Category", "Success")]
+    public void Context_Categories_ShouldKeepUsedParts()
+    {
+        // Arrange
+        var body = Json("""
+            {"totalTokens":28869,"maxTokens":400000,"autoCompactThreshold":367000,"isAutoCompactEnabled":true,"categories":[
+              {"id":"system_prompt","name":"System prompt","tokens":3578,"kind":"used"},
+              {"id":"system_tools_deferred","name":"System tools (deferred)","tokens":14293,"isDeferred":true,"kind":"deferred"},
+              {"id":"messages","name":"Messages","tokens":4468,"kind":"used"},
+              {"id":"skills","name":"Skills","tokens":0,"kind":"used"},
+              {"id":"autocompact_buffer","name":"Autocompact buffer","tokens":33000,"kind":"buffer"},
+              {"id":"free_space","name":"Free space","tokens":338131,"kind":"free"}]}
+            """);
+
+        // Act
+        var context = ClaudeControl.Context(body);
+
+        // Assert
+        context.ShouldNotBeNull();
+        (context.UsedTokens, context.MaxTokens, context.AutoCompactAt).ShouldBe((28869L, 400000L, (long?)367000));
+        context.Parts.Select(part => part.Id).ShouldBe(["messages", "system_prompt"]);
+        context.Fraction.ShouldBe(28869d / 400000, 0.0001);
+    }
+
+    [Fact(DisplayName = "Não deve indicar onde compacta quando a compactação automática está desligada")]
+    [Trait("Category", "Success")]
+    public void Context_AutoCompactDisabled_ShouldHaveNoThreshold()
+    {
+        // Act
+        var context = ClaudeControl.Context(Json("""{"totalTokens":10,"maxTokens":100,"autoCompactThreshold":90,"isAutoCompactEnabled":false}"""));
+
+        // Assert
+        context.ShouldNotBeNull();
+        context.AutoCompactAt.ShouldBeNull();
+        context.Parts.ShouldBeEmpty();
+    }
+
+    [Theory(DisplayName = "Não deve mostrar ocupação sem o total e o tamanho da janela")]
+    [Trait("Category", "Failed")]
+    [InlineData("""{"maxTokens":400000}""")]
+    [InlineData("""{"totalTokens":10}""")]
+    [InlineData("""{"totalTokens":10,"maxTokens":0}""")]
+    [InlineData("""{"totalTokens":"10","maxTokens":"400000"}""")]
+    public void Context_Incomplete_ShouldReturnNull(string body)
+    {
+        // Act
+        var context = ClaudeControl.Context(Json(body));
+
+        // Assert
+        context.ShouldBeNull();
+    }
 }

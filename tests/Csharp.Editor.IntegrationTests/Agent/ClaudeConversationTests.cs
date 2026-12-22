@@ -32,6 +32,7 @@ public sealed class ClaudeConversationTests
         // Act
         await conversation.AskAsync("Com a ferramenta Edit, acrescente a linha \"// aceito\" no topo de src/Sample.Domain/Orders/OrderStatus.cs. Nada mais.");
         var accepted = await File.ReadAllTextAsync(file, TestContext.Current.CancellationToken);
+        var context = await conversation.WaitForAsync(received => received is AgentContextChanged);
         conversation.Decision = new AgentPermissionDecision.Deny("Não quero essa mudança. Não tente de novo.");
         await conversation.AskAsync("Agora troque \"// aceito\" por \"// recusado\" no mesmo arquivo.");
         var denied = await File.ReadAllTextAsync(file, TestContext.Current.CancellationToken);
@@ -40,6 +41,10 @@ public sealed class ClaudeConversationTests
         accepted.ShouldStartWith("// aceito");
         denied.ShouldBe(accepted);
         conversation.Requests.OfType<AgentEditRequest>().Count().ShouldBe(2);
+        var window = context.ShouldBeOfType<AgentContextChanged>().Context;
+        window.UsedTokens.ShouldBePositive();
+        window.MaxTokens.ShouldBeGreaterThan(window.UsedTokens);
+        window.Parts.ShouldContain(part => part.Id == "messages");
     }
 
     [Fact(DisplayName = "Deve lembrar da conversa depois de interromper", Skip = Reason, SkipUnless = nameof(IsEnabled))]
@@ -57,7 +62,7 @@ public sealed class ClaudeConversationTests
         var answer = await conversation.AskAsync("Qual palavra pedi para guardar? Responda só ela.");
 
         // Assert
-        interrupted.ShouldBe(new AgentTurnFinished(AgentTurnOutcome.Interrupted, null));
+        interrupted.ShouldBeOfType<AgentTurnFinished>().Outcome.ShouldBe(AgentTurnOutcome.Interrupted);
         answer.ShouldContain("ABACAXI");
     }
 
@@ -107,7 +112,9 @@ public sealed class ClaudeConversationTests
 
                 return received is AgentTurnFinished or AgentProcessExited;
             });
-            finished.ShouldBe(new AgentTurnFinished(AgentTurnOutcome.Completed, null));
+            var turn = finished.ShouldBeOfType<AgentTurnFinished>();
+            (turn.Outcome, turn.Message).ShouldBe((AgentTurnOutcome.Completed, null));
+            turn.Tokens.ShouldNotBeNull().Read.ShouldBePositive();
             return text;
         }
 

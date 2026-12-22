@@ -138,14 +138,22 @@ public sealed class ClaudeSessionTests : IAsyncDisposable
 
     private const string Models = """{"models":[{"value":"default","displayName":"Default (recommended)","supportsEffort":true,"supportedEffortLevels":["low","high"]},{"value":"haiku","displayName":"Haiku 5.5","supportsEffort":false}],"account":{}}""";
 
-    /// <summary>Responde ao <c>initialize</c> e ao <c>get_settings</c> que a sessão manda ao abrir o processo.</summary>
-    private static async Task AnswerStartupAsync(InMemoryClaude claude, string? effort = "low")
+    /// <summary>
+    /// Responde ao <c>initialize</c>, ao <c>get_settings</c> e, se pedido, ao <c>get_context_usage</c> que a sessão
+    /// manda ao abrir o processo, para o próximo pedido lido pelo teste ser o dele.
+    /// </summary>
+    private static async Task AnswerStartupAsync(InMemoryClaude claude, bool answerContext = true)
     {
         var (initialize, request) = await claude.ReceiveControlAsync(Token);
         request.GetProperty("subtype").GetString().ShouldBe("initialize");
         await claude.RespondAsync(initialize, Models, Token);
         var (settings, _) = await claude.ReceiveControlAsync(Token);
-        await claude.RespondAsync(settings, $$$"""{"applied":{"model":"claude-opus-5-6","effort":"{{{effort}}}"}}""", Token);
+        await claude.RespondAsync(settings, """{"applied":{"model":"claude-opus-5-6","effort":"low"}}""", Token);
+        if (!answerContext)
+            return;
+
+        var (context, _) = await claude.ReceiveControlAsync(Token);
+        await claude.RespondAsync(context, """{"totalTokens":10,"maxTokens":100}""", Token);
     }
 
     [Fact(DisplayName = "Deve anunciar os modelos da conta e o esforço em uso assim que o processo abre")]
@@ -248,6 +256,34 @@ public sealed class ClaudeSessionTests : IAsyncDisposable
 
         // Assert
         _launcher.Choices.ShouldBe([("haiku", "max"), ("haiku", "max")]);
+    }
+
+    [Fact(DisplayName = "Deve informar a ocupação do contexto ao abrir o processo e depois de cada resposta")]
+    [Trait("Category", "Success")]
+    public async Task ContextUsage_StartAndTurn_ShouldRaiseContext()
+    {
+        // Arrange
+        static string Usage(int tokens) => $$$"""{"totalTokens":{{{tokens}}},"maxTokens":400000,"categories":[{"id":"messages","name":"Messages","tokens":{{{tokens}}},"kind":"used"}]}""";
+        await _session.StartAsync("/repo", null, Token);
+        var claude = _launcher.Started[0].Process;
+        await AnswerStartupAsync(claude, answerContext: false);
+
+        // Act
+        var (opening, request) = await claude.ReceiveControlAsync(Token);
+        await claude.RespondAsync(opening, Usage(28_869), Token);
+        await _session.SendAsync("oi", Token);
+        await claude.ReceiveAsync(Token);
+        await claude.EmitAsync(Completed, Token);
+        var (afterTurn, _) = await claude.ReceiveControlAsync(Token);
+        await claude.RespondAsync(afterTurn, Usage(31_000), Token);
+        List<AgentEvent> received = [];
+        while (received.OfType<AgentContextChanged>().Count() < 2)
+            received.Add(await NextAsync());
+
+        // Assert
+        request.GetProperty("subtype").GetString().ShouldBe("get_context_usage");
+        received.OfType<AgentContextChanged>().Select(changed => changed.Context.UsedTokens).ShouldBe([28_869L, 31_000L]);
+        received.Select(item => item.GetType()).ShouldBe([typeof(AgentCapabilities), typeof(AgentContextChanged), typeof(AgentTurnFinished), typeof(AgentContextChanged)]);
     }
 
     private static async Task UntilAsync(Func<bool> condition)

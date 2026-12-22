@@ -408,6 +408,121 @@ public sealed class ClaudeTabsTests : IAsyncDisposable
         });
     }
 
+    private static AgentContextChanged Context(long used) =>
+        new(new AgentContext(used, 400_000, 367_000, [new AgentContextPart("messages", "Messages", used - 3_000), new AgentContextPart("system_prompt", "System prompt", 3_000)]));
+
+    [Theory(DisplayName = "Deve mostrar a ocupação do contexto e mudar de cor a partir de 70% e de 90%")]
+    [Trait("Category", "Success")]
+    [InlineData(152_000, "38%", false, false)]
+    [InlineData(300_000, "75%", true, false)]
+    [InlineData(372_000, "93%", false, true)]
+    public async Task ContextChanged_ShouldShowMeter(long used, string percent, bool filling, bool full)
+    {
+        await _ui.RunAsync(async () =>
+        {
+            // Arrange
+            await _panel.OpenSolutionAsync(_root, "Amostra");
+            await SendAsync("primeira");
+
+            // Act
+            await RaiseAsync(_sessions.Sessions[0], Context(used));
+
+            // Assert
+            var tab = _panel.Active!;
+            tab.HasContextWindow.ShouldBeTrue();
+            (tab.ContextPercent, tab.IsContextFilling, tab.IsContextFull).ShouldBe((percent, filling, full));
+            tab.ContextParts.Select(row => row.Label).ShouldBe(["Mensagens", "Prompt do sistema"]);
+            tab.AutoCompactText.ShouldBe("Perto de 367 mil tokens, o Claude resume a conversa sozinho para continuar.");
+        });
+    }
+
+    [Fact(DisplayName = "Deve mostrar os limites da conta em todas as abas dela, inclusive nas novas")]
+    [Trait("Category", "Success")]
+    public async Task UsageChanged_ShouldReachEveryTabOfAccount()
+    {
+        await _ui.RunAsync(async () =>
+        {
+            // Arrange
+            await _panel.OpenSolutionAsync(_root, "Amostra");
+            await SendAsync("primeira");
+            var first = _panel.Active!;
+            await _panel.NewSessionAsync();
+            var second = _panel.Active!;
+
+            // Act
+            await RaiseAsync(_sessions.Sessions[0], new AgentUsageChanged(new AgentUsage(false, new AgentLimit(0.3, null), new AgentLimit(0.85, null))));
+            await _panel.NewSessionAsync();
+            var third = _panel.Active!;
+
+            // Assert
+            foreach (var tab in new[] { first, second, third })
+            {
+                tab.UsageText.ShouldBe("Limite semanal: 85% usado");
+                tab.IsUsageHigh.ShouldBeTrue();
+                tab.Limits.Select(limit => (limit.Label, limit.Percent, limit.IsHigh)).ShouldBe([("Sessão de 5 horas", "30%", false), ("Semana", "85%", true)]);
+            }
+        });
+    }
+
+    [Fact(DisplayName = "Deve manter a janela que não veio na atualização com o valor anterior")]
+    [Trait("Category", "Success")]
+    public async Task UsageChanged_PartialUpdate_ShouldKeepOtherWindow()
+    {
+        await _ui.RunAsync(async () =>
+        {
+            // Arrange
+            await _panel.OpenSolutionAsync(_root, "Amostra");
+            await SendAsync("primeira");
+            var session = _sessions.Sessions[0];
+            await RaiseAsync(session, new AgentUsageChanged(new AgentUsage(false, new AgentLimit(0.1, null), new AgentLimit(0.2, null))));
+
+            // Act
+            await RaiseAsync(session, new AgentUsageChanged(new AgentUsage(false, new AgentLimit(0.5, null), null)));
+
+            // Assert
+            _panel.Active!.Limits.Select(limit => limit.Percent).ShouldBe(["50%", "20%"]);
+            _panel.Active!.UsageText.ShouldBe("Limite de 5 h: 50% usado");
+        });
+    }
+
+    [Fact(DisplayName = "Deve avisar na conversa quando o limite do plano for atingido")]
+    [Trait("Category", "Failed")]
+    public async Task UsageChanged_Blocked_ShouldShowProblem()
+    {
+        await _ui.RunAsync(async () =>
+        {
+            // Arrange
+            await _panel.OpenSolutionAsync(_root, "Amostra");
+            await SendAsync("primeira");
+
+            // Act
+            await RaiseAsync(_sessions.Sessions[0], new AgentUsageChanged(new AgentUsage(true, new AgentLimit(1, null), null)));
+
+            // Assert
+            _panel.Active!.Problem.ShouldBe("O limite do seu plano foi atingido.");
+            _panel.Active!.UsageText.ShouldBe("Limite do plano atingido");
+            _panel.Active!.IsUsageHigh.ShouldBeTrue();
+        });
+    }
+
+    [Fact(DisplayName = "Deve mostrar os tokens lidos e escritos na última resposta")]
+    [Trait("Category", "Success")]
+    public async Task TurnFinished_WithTokens_ShouldShowLastResponse()
+    {
+        await _ui.RunAsync(async () =>
+        {
+            // Arrange
+            await _panel.OpenSolutionAsync(_root, "Amostra");
+            await SendAsync("primeira");
+
+            // Act
+            await RaiseAsync(_sessions.Sessions[0], new AgentTurnFinished(AgentTurnOutcome.Completed, null, new AgentTokens(2, 9_626, 19_070, 412)));
+
+            // Assert
+            (_panel.Active!.LastRead, _panel.Active!.LastWritten).ShouldBe(("28,7 mil tokens, 9,6 mil do cache", "412 tokens"));
+        });
+    }
+
     public async ValueTask DisposeAsync()
     {
         _ui.Dispose();

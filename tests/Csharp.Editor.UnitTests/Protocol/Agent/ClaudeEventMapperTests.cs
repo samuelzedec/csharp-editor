@@ -89,15 +89,42 @@ public sealed class ClaudeEventMapperTests
         events.ShouldBe([new AgentTurnFinished(outcome, message)]);
     }
 
-    [Fact(DisplayName = "Deve informar o consumo da janela de uso do plano")]
+    [Fact(DisplayName = "Deve informar o uso das janelas de 5 horas e semanal do plano")]
     [Trait("Category", "Success")]
-    public void Map_RateLimit_ShouldReportUtilization()
+    public void Map_RateLimit_ShouldReportBothWindows()
     {
         // Act
-        var events = Map("""{"type":"rate_limit_event","rate_limit_info":{"status":"allowed","resetsAt":1797879000,"rateLimitType":"five_hour","unifiedWindows":{"five_hour":{"utilization":0.21}}}}""");
+        var events = Map("""{"type":"rate_limit_event","rate_limit_info":{"status":"allowed","resetsAt":1797879000,"rateLimitType":"five_hour","unifiedWindows":{"five_hour":{"utilization":0.21},"seven_day":{"utilization":0.4,"resetsAt":1798300000}}}}""");
 
         // Assert
-        events.ShouldBe([new AgentUsageChanged(new AgentUsage(false, 0.21, DateTimeOffset.FromUnixTimeSeconds(1797879000)))]);
+        events.ShouldBe([new AgentUsageChanged(new AgentUsage(
+            false,
+            new AgentLimit(0.21, DateTimeOffset.FromUnixTimeSeconds(1797879000)),
+            new AgentLimit(0.4, DateTimeOffset.FromUnixTimeSeconds(1798300000))))]);
+    }
+
+    [Fact(DisplayName = "Deve marcar o bloqueio mesmo sem o uso de cada janela")]
+    [Trait("Category", "Failed")]
+    public void Map_RateLimit_RejectedWithoutWindows_ShouldBlock()
+    {
+        // Act
+        var events = Map("""{"type":"rate_limit_event","rate_limit_info":{"status":"rejected","rateLimitType":"seven_day"}}""");
+
+        // Assert
+        events.ShouldBe([new AgentUsageChanged(new AgentUsage(true, null, null))]);
+    }
+
+    [Fact(DisplayName = "Deve trazer os tokens lidos e escritos na resposta")]
+    [Trait("Category", "Success")]
+    public void Map_ResultWithUsage_ShouldReportTokens()
+    {
+        // Act
+        var events = Map("""{"type":"result","subtype":"success","is_error":false,"terminal_reason":"completed","usage":{"input_tokens":2,"cache_creation_input_tokens":19070,"cache_read_input_tokens":9626,"output_tokens":412}}""");
+
+        // Assert
+        var finished = events.ShouldHaveSingleItem().ShouldBeOfType<AgentTurnFinished>();
+        finished.Tokens.ShouldBe(new AgentTokens(2, 9626, 19070, 412));
+        finished.Tokens!.Read.ShouldBe(28698);
     }
 
     [Theory(DisplayName = "Deve ignorar mensagens desconhecidas ou malformadas")]
