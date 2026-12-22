@@ -38,9 +38,19 @@
              ScrollViewer.HorizontalScrollBarVisibility="Disabled">
       <ListBox.ContextMenu>
         <ContextMenu>
+          <MenuItem Header="Novo arquivo…" Command="{Binding NewFileCommand}" />
+          <MenuItem Header="Nova pasta…" Command="{Binding NewFolderCommand}" />
+          <Separator />
+          <MenuItem Header="Renomear…" Command="{Binding RenameCommand}" />
+          <MenuItem Header="Mover para a Lixeira" Command="{Binding TrashCommand}" />
+          <Separator />
+          <MenuItem Header="Copiar caminho" Command="{Binding CopyPathCommand}" />
+          <MenuItem Header="Copiar caminho relativo" Command="{Binding CopyRelativePathCommand}" />
+          <Separator />
+          <MenuItem Header="{Binding RevealTitle}" Command="{Binding RevealCommand}" />
           <MenuItem Header="Abrir no terminal"
                     Command="{Binding OpenInTerminal}"
-                    CommandParameter="{Binding SelectedNode.TerminalDirectory}" />
+                    CommandParameter="{Binding SelectedNode.FolderPath}" />
         </ContextMenu>
       </ListBox.ContextMenu>
       <ListBox.ItemsPanel>
@@ -54,9 +64,20 @@
             <Border Width="{Binding IndentWidth}" />
             <TextBlock Classes="TreeGlyph" Text="{Binding Glyph}" Width="12" />
             <Image Width="16" Height="16" Source="{Binding Icon, Converter={x:Static explorer:FileIconConverter.Instance}}" />
-            <controls:ErrorUnderline HasError="{Binding HasErrors}" VerticalAlignment="Center">
+            <controls:ErrorUnderline HasError="{Binding HasErrors}" VerticalAlignment="Center" IsVisible="{Binding !IsEditing}">
               <TextBlock Text="{Binding Name}" Classes.Container="{Binding IsContainer}" Classes.Bold="{Binding IsBold}" />
             </controls:ErrorUnderline>
+            <StackPanel IsVisible="{Binding IsEditing}" Spacing="2">
+              <TextBox Classes="ExplorerEdit"
+                       Classes.Invalid="{Binding EditError, Converter={x:Static ObjectConverters.IsNotNull}}"
+                       commands:CommandScope.Context="explorerEditFocus"
+                       Text="{Binding EditText}"
+                       PlaceholderText="{Binding EditWatermark}"
+                       LostFocus="OnEditLostFocus" />
+              <TextBlock Classes="ExplorerEditError"
+                         Text="{Binding EditError}"
+                         IsVisible="{Binding EditError, Converter={x:Static ObjectConverters.IsNotNull}}" />
+            </StackPanel>
           </StackPanel>
         </DataTemplate>
       </ListBox.ItemTemplate>

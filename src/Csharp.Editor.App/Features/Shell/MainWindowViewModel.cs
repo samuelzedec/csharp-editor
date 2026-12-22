@@ -131,7 +131,7 @@ internal sealed partial class MainWindowViewModel : ObservableObject
                 _commands.RefreshAvailability();
         };
 
-        Explorer.FileActivated += path => _ = OpenFileAsync(path, position: null);
+        WireExplorerCommands();
         Problems.NavigateRequested += (uri, position) =>
         {
             if (uri.ToFilePath() is { IsSuccess: true } file)
@@ -167,11 +167,11 @@ internal sealed partial class MainWindowViewModel : ObservableObject
         await OpenFileAsync(path, position);
     }
 
-    private async Task OpenFileAsync(string path, TextPosition? position)
+    private async Task OpenFileAsync(string path, TextPosition? position, bool preview = false)
     {
         try
         {
-            await Editor.OpenAsync(path, position);
+            await Editor.OpenAsync(path, position, preview: preview);
         }
         catch (Exception exception) when (exception is not OperationCanceledException)
         {
@@ -496,6 +496,7 @@ internal sealed partial class MainWindowViewModel : ObservableObject
 
     private void RegisterCommands()
     {
+        RegisterExplorerCommands();
         _commands.Register(CommandIds.ViewToggleExplorer, "Explorer", _ =>
         {
             ToolWindows.ToggleExplorer();

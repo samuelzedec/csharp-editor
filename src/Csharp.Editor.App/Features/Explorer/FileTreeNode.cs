@@ -50,8 +50,8 @@ internal sealed partial class FileTreeNode : ObservableObject
         _ => null,
     };
 
-    /// <summary>Pasta onde "Abrir no terminal" abre para este nó.</summary>
-    public string? TerminalDirectory => Kind switch
+    /// <summary>Pasta do nó: onde "Abrir no terminal" abre e onde "Novo arquivo" cria.</summary>
+    public string? FolderPath => Kind switch
     {
         FileTreeNodeKind.Folder => FullPath,
         FileTreeNodeKind.SolutionFolder => null,
@@ -65,6 +65,27 @@ internal sealed partial class FileTreeNode : ObservableObject
 
     [ObservableProperty]
     public partial bool IsLoading { get; set; }
+
+    /// <summary>Linha provisória de "Novo arquivo" ou "Nova pasta": só existe enquanto o nome é digitado.</summary>
+    public bool IsDraft { get; init; }
+
+    /// <summary>Arquivo ou pasta de verdade no disco, que dá para renomear e mandar para a Lixeira.</summary>
+    public bool IsFileSystemItem => !IsDraft && Kind is FileTreeNodeKind.File or FileTreeNodeKind.Folder;
+
+    /// <summary>O nome está sendo digitado no próprio item (renomear ou criar).</summary>
+    [ObservableProperty]
+    public partial bool IsEditing { get; set; }
+
+    [ObservableProperty]
+    public partial string EditText { get; set; } = string.Empty;
+
+    /// <summary>Por que o nome digitado não serve (vazio, inválido, já existe); some ao digitar de novo.</summary>
+    [ObservableProperty]
+    public partial string? EditError { get; set; }
+
+    partial void OnEditTextChanged(string value) => EditError = null;
+
+    public string EditWatermark => !IsDraft ? string.Empty : Kind == FileTreeNodeKind.Folder ? "Nome da pasta" : "Nome do arquivo, com extensão";
 
     /// <summary>O nó é, ou contém, um arquivo com erro: o nome ganha sublinhado ondulado.</summary>
     [ObservableProperty]

@@ -72,11 +72,14 @@ internal sealed class ShellHarness : IAsyncDisposable
 
     public FakeClipboard Clipboard { get; } = new();
 
+    public Explorer.FakeFileTrash Trash { get; } = new();
+
     public FakeUrlLauncher Urls { get; } = new();
 
     public string CreateFile(string name, string text = "class Program { }\n")
     {
         var path = Path.Combine(Root, name);
+        Directory.CreateDirectory(Path.GetDirectoryName(path)!);
         File.WriteAllText(path, text);
         return path;
     }
@@ -97,7 +100,7 @@ internal sealed class ShellHarness : IAsyncDisposable
             new SettingsViewModel(Settings, editor),
             new WelcomeViewModel(Recents),
             editor,
-            new ExplorerViewModel(new InlineDispatcher()),
+            new ExplorerViewModel(new InlineDispatcher(), trash: Trash),
             new ProblemsViewModel(),
             new StatusBarViewModel(),
             NullLogger<MainWindowViewModel>.Instance,
@@ -164,6 +167,16 @@ internal sealed class ShellHarness : IAsyncDisposable
         public Task<string?> PickFolderAsync() => Task.FromResult<string?>(null);
 
         public Task<SaveChoice> AskSaveChangesAsync(string message) => Task.FromResult(SaveChoice);
+
+        public bool ConfirmChoice { get; set; } = true;
+
+        public List<string> Confirmations { get; } = [];
+
+        public Task<bool> ConfirmAsync(string title, string message, string detail, string confirm)
+        {
+            Confirmations.Add($"{message} {detail}");
+            return Task.FromResult(ConfirmChoice);
+        }
 
         public SettingsViewModel? SettingsShown { get; private set; }
 

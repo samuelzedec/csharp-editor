@@ -27,6 +27,15 @@ internal static class CommandIds
     public const string ExplorerToggleView = "explorer.toggleView";
     public const string ExplorerRevealActiveFile = "explorer.revealActiveFile";
     public const string ExplorerActivate = "explorer.activate";
+    public const string ExplorerNewFile = "explorer.newFile";
+    public const string ExplorerNewFolder = "explorer.newFolder";
+    public const string ExplorerRename = "explorer.rename";
+    public const string ExplorerTrash = "explorer.moveToTrash";
+    public const string ExplorerCopyPath = "explorer.copyPath";
+    public const string ExplorerCopyRelativePath = "explorer.copyRelativePath";
+    public const string ExplorerReveal = "explorer.revealInFileManager";
+    public const string ExplorerEditConfirm = "explorer.editConfirm";
+    public const string ExplorerEditCancel = "explorer.editCancel";
     public const string WelcomeOpenSelected = "welcome.openSelected";
     public const string WelcomeRemoveRecent = "welcome.removeRecent";
     public const string EditorGoToDefinition = "editor.goToDefinition";
@@ -71,6 +80,7 @@ internal static class CommandContexts
     public const string Editor = "editorFocus";
     public const string Rename = "renameFocus";
     public const string Explorer = "explorerFocus";
+    public const string ExplorerEdit = "explorerEditFocus";
     public const string Welcome = "welcome";
     public const string Terminal = "terminalFocus";
     public const string TerminalRename = "terminalRenameFocus";

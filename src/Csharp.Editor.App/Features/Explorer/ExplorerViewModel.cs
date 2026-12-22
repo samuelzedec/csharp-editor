@@ -4,6 +4,7 @@ using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 
 using Csharp.Editor.App.Infrastructure;
+using Csharp.Editor.Core.Common;
 using Csharp.Editor.Protocol.Roslyn;
 
 using Microsoft.Extensions.Logging;
@@ -21,15 +22,20 @@ internal sealed partial class ExplorerViewModel : ObservableObject, IDisposable
     private readonly IUiDispatcher? _dispatcher;
     private readonly IExplorerStateStore? _stateStore;
     private readonly ILogger _logger;
+    private readonly IFileTrash _trash;
     private CancellationTokenSource _rootCancellation = new();
     private ExplorerWatcher? _watcher;
     private bool _stateLoaded;
+    private bool _refreshPending;
+    private bool _committing;
+    private FileTreeNode? _selectionBeforeEdit;
 
-    public ExplorerViewModel(IUiDispatcher? dispatcher = null, IExplorerStateStore? stateStore = null, ILogger<ExplorerViewModel>? logger = null)
+    public ExplorerViewModel(IUiDispatcher? dispatcher = null, IExplorerStateStore? stateStore = null, ILogger<ExplorerViewModel>? logger = null, IFileTrash? trash = null)
     {
         _dispatcher = dispatcher;
         _stateStore = stateStore;
         _logger = logger ?? NullLogger<ExplorerViewModel>.Instance;
+        _trash = trash ?? new SystemFileTrash();
     }
 
     public ObservableCollection<FileTreeNode> Nodes { get; } = [];
@@ -38,6 +44,17 @@ internal sealed partial class ExplorerViewModel : ObservableObject, IDisposable
 
     /// <summary>Ação de contexto "Abrir no terminal" (comando <c>terminal.openExternal</c>), ligada pelo shell.</summary>
     public System.Windows.Input.ICommand? OpenInTerminal { get; set; }
+
+    /// <summary>Ações do menu de contexto (comandos <c>explorer.*</c>), ligadas pelo shell.</summary>
+    public System.Windows.Input.ICommand? NewFileCommand { get; set; }
+    public System.Windows.Input.ICommand? NewFolderCommand { get; set; }
+    public System.Windows.Input.ICommand? RenameCommand { get; set; }
+    public System.Windows.Input.ICommand? TrashCommand { get; set; }
+    public System.Windows.Input.ICommand? CopyPathCommand { get; set; }
+    public System.Windows.Input.ICommand? CopyRelativePathCommand { get; set; }
+    public System.Windows.Input.ICommand? RevealCommand { get; set; }
+
+    public string RevealTitle { get; } = ExplorerFiles.RevealTitle(Terminal.ExternalTerminal.CurrentPlatform);
 
     public IReadOnlyList<ExplorerModeOption> ModeOptions => ExplorerModeOption.All;
 
@@ -66,14 +83,35 @@ internal sealed partial class ExplorerViewModel : ObservableObject, IDisposable
     [ObservableProperty]
     public partial FileTreeNode? SelectedNode { get; set; }
 
-    /// <summary>Clique simples por padrão; vira configuração do usuário no painel de configurações.</summary>
+    /// <summary>Com um clique, o arquivo abre numa aba de prévia e a pasta abre ou fecha; com dois, nada muda no primeiro clique.</summary>
     public FolderClickMode FolderClickMode { get; set; } = FolderClickMode.SingleClick;
+
+    /// <summary>Item cujo nome está sendo digitado (renomear, novo arquivo, nova pasta).</summary>
+    public FileTreeNode? Editing { get; private set; }
 
     /// <summary>Espera após a última mudança no disco antes de recarregar a árvore.</summary>
     public TimeSpan WatcherDebounce { get; init; } = TimeSpan.FromMilliseconds(300);
 
-    /// <summary>Disparado quando um arquivo é ativado (duplo clique ou Enter).</summary>
-    public event Action<string>? FileActivated;
+    /// <summary>
+    /// Um arquivo foi aberto pelo explorer. O segundo argumento diz se é prévia (um clique) ou aba fixa
+    /// (dois cliques, Enter ou arquivo recém-criado).
+    /// </summary>
+    public event Action<string, bool>? FileActivated;
+
+    /// <summary>O campo de nome apareceu no item: a view o foca e seleciona o texto.</summary>
+    public event Action<FileTreeNode>? EditStarted;
+
+    /// <summary>
+    /// A árvore foi refeita (recarga do disco) ou o campo de nome fechou: a view devolve o foco ao item
+    /// selecionado, que pode ser um item novo.
+    /// </summary>
+    public event Action? TreeChanged;
+
+    /// <summary>Um arquivo ou pasta foi renomeado no disco pelo explorer.</summary>
+    public event Action<ExplorerItemMoved>? ItemMoved;
+
+    /// <summary>Um arquivo ou pasta foi para a Lixeira pelo explorer.</summary>
+    public event Action<ExplorerItemTrashed>? ItemTrashed;
 
     public async Task LoadAsync(SolutionTarget target)
     {
@@ -102,6 +140,7 @@ internal sealed partial class ExplorerViewModel : ObservableObject, IDisposable
 
     public void Clear()
     {
+        DropEdit();
         _errors = Csharp.Editor.Core.Diagnostics.ErrorIndex.Empty;
         StopWatching();
         _rootCancellation.Cancel();
@@ -128,8 +167,24 @@ internal sealed partial class ExplorerViewModel : ObservableObject, IDisposable
             await ReloadAsync(preserveState: false);
     }
 
-    /// <summary>Recarrega a árvore do disco mantendo pastas abertas e a seleção.</summary>
-    public Task RefreshAsync() => Target is null ? Task.CompletedTask : ReloadAsync(preserveState: true);
+    /// <summary>
+    /// Recarrega a árvore do disco mantendo pastas abertas e a seleção. Enquanto um nome é digitado, a
+    /// recarga espera o fim da edição, para o campo não sumir.
+    /// </summary>
+    public Task RefreshAsync()
+    {
+        if (Target is null)
+            return Task.CompletedTask;
+
+        if (Editing is not null)
+        {
+            _refreshPending = true;
+            return Task.CompletedTask;
+        }
+
+        _refreshPending = false;
+        return ReloadAsync(preserveState: true);
+    }
 
     [RelayCommand]
     public async Task ActivateAsync(FileTreeNode? node)
@@ -139,16 +194,223 @@ internal sealed partial class ExplorerViewModel : ObservableObject, IDisposable
             return;
 
         if (node.IsFile)
-            FileActivated?.Invoke(node.FullPath);
-        else
+            FileActivated?.Invoke(node.FullPath, false);
+        else if (!node.IsDraft)
             await ToggleAsync(node);
     }
 
-    public Task OnClickedAsync(FileTreeNode node) =>
-        !node.IsFile && FolderClickMode == FolderClickMode.SingleClick ? ToggleAsync(node) : Task.CompletedTask;
+    public Task OnClickedAsync(FileTreeNode node)
+    {
+        if (node.IsEditing || FolderClickMode != FolderClickMode.SingleClick)
+            return Task.CompletedTask;
 
-    public Task OnDoubleClickedAsync(FileTreeNode node) =>
-        !node.IsFile && FolderClickMode == FolderClickMode.SingleClick ? Task.CompletedTask : ActivateAsync(node);
+        if (!node.IsFile)
+            return ToggleAsync(node);
+
+        FileActivated?.Invoke(node.FullPath, true);
+        return Task.CompletedTask;
+    }
+
+    public Task OnDoubleClickedAsync(FileTreeNode node)
+    {
+        if (node.IsEditing)
+            return Task.CompletedTask;
+
+        if (!node.IsFile)
+            return FolderClickMode == FolderClickMode.DoubleClick ? ToggleAsync(node) : Task.CompletedTask;
+
+        FileActivated?.Invoke(node.FullPath, false);
+        return Task.CompletedTask;
+    }
+
+    /// <summary>Dá para criar um item novo: há algo aberto no explorer.</summary>
+    public bool CanCreate => Target is not null;
+
+    public static bool CanRename(FileTreeNode? node) => node is { IsFileSystemItem: true };
+
+    /// <summary>Caminho para copiar: absoluto ou relativo à raiz da solução. Pasta de solução não tem caminho.</summary>
+    public string? PathOf(FileTreeNode? node, bool relative)
+    {
+        if (node is null || node.IsDraft || node.Kind == FileTreeNodeKind.SolutionFolder)
+            return null;
+
+        return relative && Target is { } target ? Path.GetRelativePath(target.RootDirectory, node.FullPath) : node.FullPath;
+    }
+
+    /// <summary>
+    /// Põe uma linha provisória com o campo de nome dentro da pasta do item selecionado (ou da raiz), para
+    /// criar um arquivo ou pasta. O item só vai para o disco ao confirmar o nome.
+    /// </summary>
+    public async Task BeginCreateAsync(bool isDirectory)
+    {
+        if (Target is not { } target)
+            return;
+
+        CancelEdit();
+        var anchor = SelectedNode;
+        var container = anchor is { IsFile: false, FolderPath: not null } ? anchor : anchor is null ? null : ContainerOf(anchor);
+        if (container is { IsExpandable: true, IsExpanded: false })
+            await ExpandAsync(container, _rootCancellation.Token);
+
+        var index = container is null ? 0 : Nodes.IndexOf(container) + 1;
+        if (index < 0)
+            return;
+
+        var directory = container?.FolderPath ?? target.RootDirectory;
+        var kind = isDirectory ? FileTreeNodeKind.Folder : FileTreeNodeKind.File;
+        var draft = new FileTreeNode(directory, kind, container is null ? 0 : container.Depth + 1, name: string.Empty) { IsDraft = true };
+        Nodes.Insert(index, draft);
+        StartEdit(draft, string.Empty);
+    }
+
+    /// <summary>Mostra o campo de nome no próprio item, com o nome atual.</summary>
+    public void BeginRename(FileTreeNode? node = null)
+    {
+        node ??= SelectedNode;
+        if (!CanRename(node))
+            return;
+
+        CancelEdit();
+        StartEdit(node!, node!.Name);
+    }
+
+    /// <summary>
+    /// Grava o nome digitado: cria o item novo ou renomeia o existente. Nome inválido ou repetido deixa o
+    /// campo aberto, com o motivo em <see cref="FileTreeNode.EditError"/>.
+    /// </summary>
+    public async Task<bool> ConfirmEditAsync()
+    {
+        if (Editing is not { } node || _committing)
+            return false;
+
+        var isDirectory = node.Kind == FileTreeNodeKind.Folder;
+        if (!node.IsDraft && string.Equals(node.EditText.Trim(), node.Name, StringComparison.Ordinal))
+        {
+            CancelEdit();
+            return true;
+        }
+
+
+        var directory = node.IsDraft ? node.FullPath : Path.GetDirectoryName(node.FullPath)!;
+        var path = ExplorerFiles.Validate(directory, node.EditText, node.IsDraft ? null : node.FullPath);
+        if (path.IsFailure)
+        {
+            node.EditError = path.Error.Message;
+            return false;
+        }
+
+        _committing = true;
+        try
+        {
+            var written = node.IsDraft
+                ? await ExplorerFiles.CreateAsync(path.Value, isDirectory, CancellationToken.None)
+                : await ExplorerFiles.MoveAsync(node.FullPath, path.Value, isDirectory, CancellationToken.None);
+            if (written.IsFailure)
+            {
+                node.EditError = written.Error.Message;
+                return false;
+            }
+        }
+        finally
+        {
+            _committing = false;
+        }
+
+        DropEdit();
+        if (node.IsDraft)
+            Nodes.Remove(node);
+        else
+            ItemMoved?.Invoke(new ExplorerItemMoved(node.FullPath, path.Value, isDirectory));
+
+        await RefreshAsync();
+        await RevealAsync(path.Value);
+        if (node.IsDraft && !isDirectory)
+            FileActivated?.Invoke(path.Value, false);
+        else
+            TreeChanged?.Invoke();
+
+        return true;
+    }
+
+    /// <summary>Fecha o campo de nome sem mudar nada; a linha provisória de um item novo some.</summary>
+    public void CancelEdit()
+    {
+        if (Editing is not { } node || _committing)
+            return;
+
+        DropEdit();
+        if (node.IsDraft)
+        {
+            Nodes.Remove(node);
+            SelectedNode = _selectionBeforeEdit is { } previous && Nodes.Contains(previous) ? previous : null;
+        }
+
+        if (_refreshPending)
+            _ = RunAsync(RefreshAsync());
+
+        TreeChanged?.Invoke();
+    }
+
+    /// <summary>Manda o item para a Lixeira. Quem chama já confirmou com o usuário.</summary>
+    public async Task<Result> TrashAsync(FileTreeNode node)
+    {
+        if (!node.IsFileSystemItem)
+            return Result.Success();
+
+        var trashed = await _trash.MoveToTrashAsync(node.FullPath, CancellationToken.None);
+        if (trashed.IsFailure)
+        {
+            Notice = trashed.Error.Message;
+            return trashed;
+        }
+
+        ItemTrashed?.Invoke(new ExplorerItemTrashed(node.FullPath, node.Kind == FileTreeNodeKind.Folder));
+        var index = Nodes.IndexOf(node);
+        await RefreshAsync();
+        if (index >= 0 && Nodes.Count > 0)
+            SelectedNode = Nodes[Math.Min(index, Nodes.Count - 1)];
+
+        return Result.Success();
+    }
+
+    private void StartEdit(FileTreeNode node, string text)
+    {
+        _selectionBeforeEdit = SelectedNode;
+        Editing = node;
+        node.EditText = text;
+        node.EditError = null;
+        node.IsEditing = true;
+        SelectedNode = node;
+        EditStarted?.Invoke(node);
+    }
+
+    private void DropEdit()
+    {
+        if (Editing is not { } node)
+            return;
+
+        Editing = null;
+        node.IsEditing = false;
+        node.EditError = null;
+    }
+
+    /// <summary>Pasta mais próxima acima do nó na árvore (pula arquivos com aninhados e pastas de solução).</summary>
+    private FileTreeNode? ContainerOf(FileTreeNode node)
+    {
+        var depth = node.Depth;
+        for (var i = Nodes.IndexOf(node) - 1; i >= 0; i--)
+        {
+            if (Nodes[i].Depth >= depth)
+                continue;
+
+            if (Nodes[i] is { IsFile: false, FolderPath: not null } container)
+                return container;
+
+            depth = Nodes[i].Depth;
+        }
+
+        return null;
+    }
 
     public async Task ToggleAsync(FileTreeNode node)
     {
@@ -171,7 +433,7 @@ internal sealed partial class ExplorerViewModel : ObservableObject, IDisposable
         var path = Path.GetFullPath(filePath);
         while (!cancellationToken.IsCancellationRequested)
         {
-            if (Nodes.FirstOrDefault(node => node.IsFile && SamePath(node.FullPath, path)) is { } match)
+            if (Nodes.FirstOrDefault(node => node.Kind is FileTreeNodeKind.File or FileTreeNodeKind.Folder && !node.IsDraft && SamePath(node.FullPath, path)) is { } match)
             {
                 SelectedNode = match;
                 return true;
@@ -191,6 +453,8 @@ internal sealed partial class ExplorerViewModel : ObservableObject, IDisposable
 
     private async Task ReloadAsync(bool preserveState)
     {
+        _refreshPending = false;
+        DropEdit();
         var target = Target!;
         var expanded = preserveState ? Nodes.Where(node => node.IsExpanded).Select(node => node.Key).ToHashSet() : null;
         var selected = preserveState ? SelectedNode?.Key : null;
@@ -246,6 +510,7 @@ internal sealed partial class ExplorerViewModel : ObservableObject, IDisposable
         }
 
         SelectedNode = selected is null ? null : Nodes.FirstOrDefault(node => node.Key == selected);
+        TreeChanged?.Invoke();
     }
 
     private async Task ExpandAsync(FileTreeNode node, CancellationToken cancellationToken)

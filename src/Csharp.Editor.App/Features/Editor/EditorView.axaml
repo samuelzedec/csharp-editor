@@ -28,7 +28,7 @@
           <StackPanel Orientation="Horizontal" Spacing="6" ToolTip.Tip="{Binding FilePath}">
             <Image Width="14" Height="14" Source="{Binding Icon, Converter={x:Static explorer:FileIconConverter.Instance}}" />
             <controls:ErrorUnderline HasError="{Binding HasErrors}" VerticalAlignment="Center">
-              <TextBlock Text="{Binding DisplayTitle}" />
+              <TextBlock Text="{Binding DisplayTitle}" Classes.Preview="{Binding IsPreview}" />
             </controls:ErrorUnderline>
             <Button Classes="TabClose"
                     Content="×"

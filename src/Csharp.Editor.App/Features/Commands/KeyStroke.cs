@@ -15,6 +15,7 @@ internal readonly record struct KeyStroke(Key Key, KeyModifiers Modifiers)
         ["Period"] = Key.OemPeriod,
         ["/"] = Key.OemQuestion,
         ["Slash"] = Key.OemQuestion,
+        ["Backspace"] = Key.Back,
         [";"] = Key.OemSemicolon,
         ["-"] = Key.OemMinus,
         ["Minus"] = Key.OemMinus,
@@ -105,6 +106,7 @@ internal readonly record struct KeyStroke(Key Key, KeyModifiers Modifiers)
             Key.OemMinus => "-",
             Key.OemPlus => "=",
             >= Key.D0 and <= Key.D9 => ((char)('0' + (Key - Key.D0))).ToString(),
+            Key.Back => isMacOS ? "⌫" : "Backspace",
             _ => Key.ToString(),
         };
 

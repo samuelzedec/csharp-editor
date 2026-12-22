@@ -174,10 +174,17 @@ internal sealed partial class EditorWorkspaceViewModel : ObservableObject
     /// <summary>Pedido para a view posicionar o cursor (abrir na linha de um problema, por exemplo).</summary>
     public event Action<EditorNavigation>? NavigationRequested;
 
-    public async Task<EditorDocumentViewModel?> OpenAsync(string filePath, TextPosition? position = null, bool activate = true)
+    /// <param name="preview">
+    /// Abre como aba de prévia (<see cref="EditorDocumentViewModel.IsPreview"/>), no lugar da prévia anterior.
+    /// Sem prévia, uma aba de prévia já aberta para o arquivo vira aba fixa.
+    /// </param>
+    public async Task<EditorDocumentViewModel?> OpenAsync(string filePath, TextPosition? position = null, bool activate = true, bool preview = false)
     {
         var path = Path.GetFullPath(filePath);
         var document = Tabs.FirstOrDefault(tab => string.Equals(tab.FilePath, path, StringComparison.OrdinalIgnoreCase));
+        if (document is not null && !preview)
+            document.IsPreview = false;
+
         if (document is null)
         {
             var content = await EditorFile.ReadAsync(path, CancellationToken.None);
@@ -192,11 +199,21 @@ internal sealed partial class EditorWorkspaceViewModel : ObservableObject
             document = Tabs.FirstOrDefault(tab => string.Equals(tab.FilePath, path, StringComparison.OrdinalIgnoreCase));
             if (document is null)
             {
-                document = new EditorDocumentViewModel(path, content.Value.Text, content.Value.Encoding) { Indentation = indentation };
+                document = new EditorDocumentViewModel(path, content.Value.Text, content.Value.Encoding) { Indentation = indentation, IsPreview = preview };
                 document.Diagnostics = _diagnostics.GetValueOrDefault(document.Uri) ?? [];
                 document.ChangesReady += OnChangesReady;
                 AttachMarkdown(document, Settings.MarkdownMode);
-                Tabs.Add(document);
+                var replaced = preview ? Tabs.FirstOrDefault(tab => tab.IsPreview && !tab.IsDirty && tab.Review is null) : null;
+                if (replaced is null)
+                {
+                    Tabs.Add(document);
+                }
+                else
+                {
+                    Tabs.Insert(Tabs.IndexOf(replaced), document);
+                    CloseWithoutPrompt(replaced);
+                }
+
                 if (document.LanguageId is { } languageId)
                     sync.Open(document.Uri, languageId, document.Document.Text);
             }

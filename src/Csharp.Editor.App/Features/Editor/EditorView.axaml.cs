@@ -459,7 +459,10 @@ internal sealed partial class EditorView : UserControl
 
         var caret = document.Caret;
         Editor.TextArea.Caret.Position = new AvaloniaEdit.TextViewPosition(caret.Line + 1, caret.Character + 1);
-        Dispatcher.UIThread.Post(() => Editor.Focus(), DispatcherPriority.Input);
+
+        // A prévia vem de um clique no explorer: o foco fica lá, para as setas seguirem na árvore.
+        if (!document.IsPreview)
+            Dispatcher.UIThread.Post(() => Editor.Focus(), DispatcherPriority.Input);
     }
 
     private void OnRenamePropertyChanged(object? sender, System.ComponentModel.PropertyChangedEventArgs e)

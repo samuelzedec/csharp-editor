@@ -59,6 +59,19 @@ internal sealed partial class EditorDocumentViewModel : ObservableObject
 
     public string DisplayTitle => IsDirty ? $"{Title} ●" : Title;
 
+    /// <summary>
+    /// Aba de prévia, aberta com um clique no explorer: o próximo arquivo aberto assim toma o lugar dela.
+    /// Editar o texto, ou abrir o arquivo com dois cliques, fixa a aba.
+    /// </summary>
+    [ObservableProperty]
+    public partial bool IsPreview { get; set; }
+
+    partial void OnIsDirtyChanged(bool value)
+    {
+        if (value)
+            IsPreview = false;
+    }
+
     /// <summary>Posição do cursor (zero-based), atualizada pelo editor.</summary>
     [ObservableProperty]
     public partial TextPosition Caret { get; set; }

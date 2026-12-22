@@ -20,6 +20,9 @@ internal interface IDialogService
     /// <summary>Pergunta se salva as alterações antes de fechar: Salvar, Não salvar ou Cancelar.</summary>
     Task<SaveChoice> AskSaveChangesAsync(string message);
 
+    /// <summary>Pede confirmação de uma ação (ex.: mandar para a Lixeira). Fechar a janela conta como cancelar.</summary>
+    Task<bool> ConfirmAsync(string title, string message, string detail, string confirm);
+
     /// <summary>Mostra o painel de configurações (uma janela só; se já estiver aberta, traz para frente).</summary>
     void ShowSettings(Features.Settings.SettingsViewModel settings);
 
@@ -114,6 +117,46 @@ internal sealed class StorageDialogService : IDialogService
         };
 
         await dialog.ShowDialog(owner);
+    }
+
+    public async Task<bool> ConfirmAsync(string title, string message, string detail, string confirm)
+    {
+        if (Owner is not Window owner)
+            return false;
+
+        var dialog = new Window
+        {
+            Title = title,
+            SizeToContent = SizeToContent.WidthAndHeight,
+            CanResize = false,
+            WindowStartupLocation = WindowStartupLocation.CenterOwner,
+            ShowInTaskbar = false,
+        };
+
+        var cancel = new Button { Content = "Cancelar", IsCancel = true, MinWidth = 96 };
+        cancel.Click += (_, _) => dialog.Close(false);
+        var accept = new Button { Content = confirm, IsDefault = true, MinWidth = 96 };
+        accept.Classes.Add("Primary");
+        accept.Click += (_, _) => dialog.Close(true);
+        dialog.Content = new StackPanel
+        {
+            Margin = new Avalonia.Thickness(20),
+            Spacing = 16,
+            Children =
+            {
+                new TextBlock { Text = message, MaxWidth = 420, TextWrapping = Avalonia.Media.TextWrapping.Wrap },
+                new TextBlock { Text = detail, MaxWidth = 420, TextWrapping = Avalonia.Media.TextWrapping.Wrap, Classes = { "Muted" } },
+                new StackPanel
+                {
+                    Orientation = Orientation.Horizontal,
+                    HorizontalAlignment = HorizontalAlignment.Right,
+                    Spacing = 8,
+                    Children = { cancel, accept },
+                },
+            },
+        };
+
+        return await dialog.ShowDialog<bool?>(owner) ?? false;
     }
 
     public async Task<SaveChoice> AskSaveChangesAsync(string message)

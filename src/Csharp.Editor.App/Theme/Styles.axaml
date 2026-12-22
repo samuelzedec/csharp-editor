@@ -171,6 +171,21 @@
     <Setter Property="FontSize" Value="{StaticResource Font.Size.Small}" />
     <Setter Property="VerticalAlignment" Value="Center" />
   </Style>
+  <Style Selector="TextBox.ExplorerEdit">
+    <Setter Property="MinWidth" Value="160" />
+    <Setter Property="MinHeight" Value="20" />
+    <Setter Property="Padding" Value="4,0" />
+    <Setter Property="FontSize" Value="{StaticResource Font.Size.Ui}" />
+  </Style>
+  <Style Selector="TextBox.ExplorerEdit.Invalid">
+    <Setter Property="BorderBrush" Value="{DynamicResource Editor.Error}" />
+  </Style>
+  <Style Selector="TextBlock.ExplorerEditError">
+    <Setter Property="MaxWidth" Value="260" />
+    <Setter Property="TextWrapping" Value="Wrap" />
+    <Setter Property="FontSize" Value="{StaticResource Font.Size.Small}" />
+    <Setter Property="Foreground" Value="{DynamicResource Editor.Error}" />
+  </Style>
   <Style Selector="TextBlock.ExplorerNotice">
     <Setter Property="Margin" Value="12,0,12,6" />
     <Setter Property="FontSize" Value="{StaticResource Font.Size.Small}" />
@@ -292,6 +307,9 @@
     <Setter Property="Padding" Value="12,6,6,6" />
     <Setter Property="CornerRadius" Value="0" />
     <Setter Property="FontSize" Value="{StaticResource Font.Size.Ui}" />
+  </Style>
+  <Style Selector="ListBox.EditorTabs TextBlock.Preview">
+    <Setter Property="FontStyle" Value="Italic" />
   </Style>
   <Style Selector="ListBox.EditorTabs ListBoxItem:selected">
     <Setter Property="Background" Value="{DynamicResource Editor.Background.Editor}" />

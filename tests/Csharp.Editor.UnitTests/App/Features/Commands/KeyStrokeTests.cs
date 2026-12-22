@@ -26,6 +26,7 @@ public sealed class KeyStrokeTests
     [InlineData("F12", Key.F12, KeyModifiers.None)]
     [InlineData("Alt+1", Key.D1, KeyModifiers.Alt)]
     [InlineData("enter", Key.Enter, KeyModifiers.None)]
+    [InlineData("Mod+Backspace", Key.Back, KeyModifiers.Meta)]
     [Trait("Category", "Success")]
     public void Parse_SpecialKeys_ShouldMapToAvaloniaKeys(string text, Key key, KeyModifiers modifiers)
     {

@@ -128,7 +128,7 @@ public sealed class ExplorerViewModelTests : IDisposable
         var viewModel = new ExplorerViewModel();
         await LoadFileSystemAsync(viewModel, _root);
         string? activated = null;
-        viewModel.FileActivated += path => activated = path;
+        viewModel.FileActivated += (path, _) => activated = path;
 
         // Act
         await viewModel.ActivateAsync(viewModel.Nodes[0]);

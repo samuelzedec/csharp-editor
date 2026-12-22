@@ -3,6 +3,7 @@ using System.Text;
 using Csharp.Editor.App.Features.Editor;
 using Csharp.Editor.Core.Text;
 using Csharp.Editor.Protocol.Lsp.Documents;
+using Csharp.Editor.UnitTests.Fakers;
 
 namespace Csharp.Editor.UnitTests.App.Features.Editor;
 
@@ -37,6 +38,57 @@ public sealed class EditorWorkspaceViewModelTests : IAsyncDisposable
         workspace.Tabs.ShouldHaveSingleItem().ShouldBe(document);
         workspace.ActiveTab.ShouldBe(document);
         snapshot[DocumentUri.FromFilePath(path)].ShouldBe((1, "class Order {}"));
+    }
+
+    [Fact(DisplayName = "Deve trocar a aba de prévia pelo próximo arquivo aberto em prévia, na mesma posição")]
+    [Trait("Category", "Success")]
+    public async Task OpenAsync_PreviewTwice_ShouldReplacePreviewTab()
+    {
+        // Arrange
+        var pinned = Write("Pinned.cs", "class Pinned {}");
+        var first = Write("First.cs", "class First {}");
+        var second = Write("Second.cs", "class Second {}");
+        var workspace = new EditorWorkspaceViewModel(_sync);
+        await workspace.OpenAsync(first, preview: true);
+        await workspace.OpenAsync(pinned);
+
+        // Act
+        var document = await workspace.OpenAsync(second, preview: true);
+        var snapshot = await _sync.SnapshotAsync();
+
+        // Assert
+        workspace.Tabs.Select(tab => tab.Title).ShouldBe(["Second.cs", "Pinned.cs"]);
+        document!.IsPreview.ShouldBeTrue();
+        workspace.ActiveTab.ShouldBe(document);
+        snapshot.Keys.ShouldNotContain(DocumentUri.FromFilePath(first));
+    }
+
+    [Theory(DisplayName = "Deve fixar a aba de prévia ao editar ou ao abrir o arquivo sem prévia")]
+    [Trait("Category", "Success")]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task OpenAsync_PreviewPinned_ShouldKeepTab(bool byEditing)
+    {
+        using var ui = new SingleThreadDispatcher();
+        await ui.RunAsync(async () =>
+        {
+            // Arrange
+            var first = Write("First.cs", "class First {}");
+            var second = Write("Second.cs", "class Second {}");
+            var workspace = new EditorWorkspaceViewModel(_sync);
+            var preview = (await workspace.OpenAsync(first, preview: true))!;
+            if (byEditing)
+                preview.Document.Insert(0, "// ");
+            else
+                await workspace.OpenAsync(first);
+
+            // Act
+            await workspace.OpenAsync(second, preview: true);
+
+            // Assert
+            preview.IsPreview.ShouldBeFalse();
+            workspace.Tabs.Select(tab => tab.Title).ShouldBe(["First.cs", "Second.cs"]);
+        });
     }
 
     [Fact(DisplayName = "Não deve sincronizar arquivos que não são C#")]

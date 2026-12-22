@@ -44,6 +44,9 @@ internal static class MainMenu
 
         List<MenuNode> file =
         [
+            Item(CommandIds.ExplorerNewFile),
+            Item(CommandIds.ExplorerNewFolder),
+            separator,
             Item(CommandIds.SolutionOpen),
             Item(CommandIds.SolutionOpenFolder),
             new MenuGroup("Recentes", [MenuRecents.Instance]),
@@ -120,7 +123,7 @@ internal static class MainMenu
                 Item(CommandIds.ClaudeRejectEdit),
                 Item(CommandIds.ClaudeRequestChange),
             ]),
-            new MenuGroup("Ferramentas", [Item(CommandIds.ToolsRestore), separator, Item(CommandIds.TerminalOpenExternal)]),
+            new MenuGroup("Ferramentas", [Item(CommandIds.ToolsRestore), separator, Item(CommandIds.TerminalOpenExternal), Item(CommandIds.ExplorerReveal)]),
         ]);
 
         if (!isMacOS)

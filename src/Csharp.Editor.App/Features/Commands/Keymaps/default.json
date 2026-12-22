@@ -1,5 +1,5 @@
 {
-  "$comment": "Keymap padrão estilo Rider. Mod = Cmd no macOS e Ctrl nos demais. 'when' restringe ao contexto de foco (editorFocus, explorerFocus, welcome, renameFocus, terminalFocus, terminalRenameFocus, claudeInput, reviewComment); sem 'when' vale em qualquer lugar.",
+  "$comment": "Keymap padrão estilo Rider. Mod = Cmd no macOS e Ctrl nos demais. 'when' restringe ao contexto de foco (editorFocus, explorerFocus, explorerEditFocus, welcome, renameFocus, terminalFocus, terminalRenameFocus, claudeInput, reviewComment); sem 'when' vale em qualquer lugar.",
   "bindings": [
     { "key": "Mod+O", "command": "solution.open" },
     { "key": "Mod+Shift+O", "command": "solution.openFolder" },
@@ -8,6 +8,14 @@
     { "key": "Alt+F1", "command": "explorer.revealActiveFile" },
     { "key": "Alt+Shift+L", "command": "explorer.revealActiveFile" },
     { "key": "Enter", "command": "explorer.activate", "when": "explorerFocus" },
+    { "key": "F2", "command": "explorer.rename", "when": "explorerFocus" },
+    { "key": "Shift+F6", "command": "explorer.rename", "when": "explorerFocus" },
+    { "key": "Mod+Backspace", "command": "explorer.moveToTrash", "when": "explorerFocus" },
+    { "key": "Delete", "command": "explorer.moveToTrash", "when": "explorerFocus" },
+    { "key": "Mod+Shift+C", "command": "explorer.copyPath", "when": "explorerFocus" },
+    { "key": "Mod+Alt+Shift+C", "command": "explorer.copyRelativePath", "when": "explorerFocus" },
+    { "key": "Enter", "command": "explorer.editConfirm", "when": "explorerEditFocus" },
+    { "key": "Escape", "command": "explorer.editCancel", "when": "explorerEditFocus" },
     { "key": "Enter", "command": "welcome.openSelected", "when": "welcome" },
     { "key": "F12", "command": "editor.goToDefinition", "when": "editorFocus" },
     { "key": "Mod+B", "command": "editor.goToDefinition", "when": "editorFocus" },
