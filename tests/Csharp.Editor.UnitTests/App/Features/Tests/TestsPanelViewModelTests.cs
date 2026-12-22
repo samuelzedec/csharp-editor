@@ -303,4 +303,65 @@ public sealed class TestsPanelViewModelTests
         viewModel.CanRerunLast.ShouldBeFalse();
         viewModel.StatusText.ShouldBeEmpty();
     }
+
+    private static Csharp.Editor.App.Features.Tests.TestMarker Marker(string className, string? method)
+    {
+        var document = new AvaloniaEdit.Document.TextDocument("namespace Sample.Tests;\nclass X {}\n");
+        return new Csharp.Editor.App.Features.Tests.TestMarker(document.CreateAnchor(0), "/work/Sample.Tests/" + className + ".cs", "Sample.Tests", className, method);
+    }
+
+    [Fact(DisplayName = "Deve descobrir antes e então executar os testes do marcador da classe")]
+    [Trait("Category", "Success")]
+    public async Task RunMarkerAsync_BeforeLoad_ShouldLoadThenRunMatchingTests()
+    {
+        // Arrange
+        var viewModel = CreateLoaded(FakeTestSession.Test("CalcTests", "Add"), FakeTestSession.Test("CalcTests", "Sum"), FakeTestSession.Test("TextTests", "Upper"));
+
+        // Act
+        await viewModel.RunMarkerAsync(Marker("CalcTests", null));
+        await viewModel.Operation;
+
+        // Assert
+        _session.Calls.ShouldBe(["load:/work/Sample.slnx", "run"]);
+        _session.RunRequests.ShouldHaveSingleItem().ShouldNotBeNull().ShouldBe(["CalcTests.Add", "CalcTests.Sum"], ignoreOrder: true);
+        viewModel.OutcomeOf(Marker("CalcTests", "Add")).ShouldBe(TestOutcome.Passed);
+        viewModel.CanRerunLast.ShouldBeTrue();
+    }
+
+    [Fact(DisplayName = "Deve avisar quando o runner não tem testes para o marcador")]
+    [Trait("Category", "Failed")]
+    public async Task RunMarkerAsync_NoMatch_ShouldShowNotice()
+    {
+        // Arrange
+        var viewModel = CreateLoaded(FakeTestSession.Test("CalcTests", "Add"));
+
+        // Act
+        await viewModel.RunMarkerAsync(Marker("CalcTests", "Removed"));
+        await viewModel.Operation;
+
+        // Assert
+        _session.RunRequests.ShouldBeEmpty();
+        viewModel.Notice.ShouldBe("O runner não encontrou testes para CalcTests.Removed.");
+        viewModel.OutcomeOf(Marker("CalcTests", "Removed")).ShouldBe(TestOutcome.NotRun);
+    }
+
+    [Fact(DisplayName = "Deve agregar no marcador da classe o estado dos testes dela")]
+    [Trait("Category", "Success")]
+    public async Task OutcomeOf_ClassMarker_ShouldAggregate()
+    {
+        // Arrange
+        var viewModel = CreateLoaded(FakeTestSession.Test("CalcTests", "Add"), FakeTestSession.Test("CalcTests", "Divide"));
+        _session.Outcomes["CalcTests.Divide"] = new TestCaseResult("CalcTests.Divide", TestOutcome.Failed);
+        var changes = 0;
+        viewModel.StateChanged += () => changes++;
+
+        // Act
+        await viewModel.RunAllAsync();
+        await viewModel.Operation;
+
+        // Assert
+        viewModel.OutcomeOf(Marker("CalcTests", null)).ShouldBe(TestOutcome.Failed);
+        viewModel.OutcomeOf(Marker("CalcTests", "Add")).ShouldBe(TestOutcome.Passed);
+        changes.ShouldBeGreaterThan(0);
+    }
 }

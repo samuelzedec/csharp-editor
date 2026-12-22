@@ -87,5 +87,41 @@ public sealed class TestsShellTests : IAsyncDisposable
         layout.IsProblemsVisible.ShouldBeFalse();
     }
 
+    [Fact(DisplayName = "Deve executar o teste do cursor: o método acima dele, ou a classe antes do primeiro método")]
+    [Trait("Category", "Success")]
+    public async Task RunAtCursor_ShouldRunMethodAboveCaret()
+    {
+        // O TextDocument tem afinidade de thread: o teste inteiro roda numa thread só, como a UI.
+        using var ui = new Csharp.Editor.UnitTests.Fakers.SingleThreadDispatcher();
+        await ui.RunAsync(async () =>
+        {
+            // Arrange
+            _shell.TestSession.Discovered.AddRange([FakeTestSession.Test("CalcTests", "Add"), FakeTestSession.Test("CalcTests", "Sum")]);
+            var viewModel = _shell.CreateViewModel();
+            viewModel.InitialPath = _shell.Solution;
+            await viewModel.InitializeAsync();
+            var path = Path.Combine(_shell.Root, "CalcTests.cs");
+            await File.WriteAllTextAsync(path, "namespace Sample.Tests;\nclass CalcTests\n{\n    void Add() { }\n    void Sum() { }\n}\n", TestContext.Current.CancellationToken);
+            var tab = (await viewModel.Editor.OpenAsync(path)).ShouldNotBeNull();
+            static Csharp.Editor.Core.Language.TestLens Lens(int line, int character, int length) =>
+                new(new Csharp.Editor.Core.Text.TextRange(new(line, character), new(line, character + length)));
+            var text = new AvaloniaEdit.Document.TextDocument("namespace Sample.Tests;\nclass CalcTests\n{\n    void Add() { }\n    void Sum() { }\n}\n");
+            tab.TestMarkers = Csharp.Editor.App.Features.Tests.TestMarkerBuilder.Build(text, "/work/Sample.Tests/CalcTests.cs", [Lens(1, 6, 9), Lens(3, 9, 3), Lens(4, 9, 3)]);
+            tab.Caret = new Csharp.Editor.Core.Text.TextPosition(4, 12);
+
+            // Act
+            var executed = await _shell.Commands.ExecuteAsync(CommandIds.TestsRunAtCursor);
+            await viewModel.Tests.Operation;
+            tab.Caret = new Csharp.Editor.Core.Text.TextPosition(0, 0);
+            var atClass = viewModel.MarkerAtCursor();
+
+            // Assert
+            executed.ShouldBeTrue();
+            viewModel.ToolWindows.IsTestsVisible.ShouldBeTrue();
+            _shell.TestSession.RunRequests.ShouldHaveSingleItem().ShouldBe(["CalcTests.Sum"]);
+            atClass.ShouldNotBeNull().IsClass.ShouldBeTrue();
+        });
+    }
+
     public ValueTask DisposeAsync() => _shell.DisposeAsync();
 }
