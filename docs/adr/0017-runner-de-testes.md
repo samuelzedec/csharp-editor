@@ -1,6 +1,6 @@
 # ADR-0017 — Runner de testes: clientes próprios de MTP e VSTest em `Csharp.Editor.Testing`
 
-- **Status:** Proposta
+- **Status:** Aceita
 - **Data:** 2026-12-22
 
 ## Contexto
