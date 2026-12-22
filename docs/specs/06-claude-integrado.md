@@ -100,7 +100,9 @@ O terminal é o da Fase 1C; esta etapa só o liga ao Claude.
   `claude.closeConversation` (`Mod+W`), `claude.nextConversation` (`Ctrl+Tab`) e
   `claude.previousConversation` (`Ctrl+Shift+Tab`), com os atalhos valendo na caixa de mensagem.
 - **Modelo e effort:** dois seletores no rodapé da caixa de mensagem, com a lista que o próprio Claude Code
-  informa. A troca vale a partir da próxima mensagem, sem reiniciar a conversa.
+  informa ao abrir o processo (guardada por conta). Antes disso, a lista mínima é Padrão, Opus, Sonnet e
+  Haiku. A troca vale a partir da próxima mensagem, sem reiniciar a conversa, e a escolha vira o padrão das
+  abas novas da solução. O esforço some quando o modelo não tem níveis.
 - **Uso:** a borda de cima da caixa de mensagem mede a janela de contexto (roxa, âmbar a partir de 70%,
   vermelha a partir de 90%). Clicar nela mostra os tokens por categoria, as janelas de 5 horas e semanal
   com o horário de renovação e o consumo da última resposta.
