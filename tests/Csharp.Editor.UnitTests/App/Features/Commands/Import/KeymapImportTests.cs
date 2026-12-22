@@ -38,7 +38,7 @@ public sealed class KeymapImportTests : IDisposable
         Removals(report).ShouldBe(["code.formatDocument Shift+Alt+F editorFocus"]);
         report.Mapped.ShouldContain("Ctrl+Space → editor.triggerCompletion (editorFocus)");
         report.Unmapped.Count.ShouldBe(2);
-        report.Unmapped.ShouldContain(item => item.Contains("workbench.action.showAllSymbols"));
+        report.Unmapped.ShouldContain(item => item.Contains("workbench.action.gotoLine"));
         report.Unmapped.ShouldContain(item => item.Contains("resourceExtname == .cs"));
         report.Ignored.ShouldHaveSingleItem().ShouldContain("'");
         report.Conflicts.ShouldHaveSingleItem().ShouldContain(CommandIds.ViewToggleExplorer);

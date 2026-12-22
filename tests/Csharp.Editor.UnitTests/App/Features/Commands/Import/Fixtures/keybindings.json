@@ -3,7 +3,7 @@
   { "key": "ctrl+shift+f", "command": "editor.action.formatDocument", "when": "editorTextFocus && !editorReadonly" },
   { "key": "shift+alt+f", "command": "-editor.action.formatDocument", "when": "editorTextFocus" },
   { "key": "ctrl+k ctrl+t", "command": "workbench.action.terminal.toggleTerminal" },
-  { "key": "ctrl+shift+m", "command": "workbench.action.showAllSymbols" },
+  { "key": "ctrl+shift+m", "command": "workbench.action.gotoLine" },
   { "key": "ctrl+e", "command": "editor.action.quickFix", "when": "resourceExtname == .cs" },
   { "key": "ctrl+shift+e", "command": "workbench.actions.view.problems" },
   { "key": "ctrl+'", "command": "editor.action.commentLine" },

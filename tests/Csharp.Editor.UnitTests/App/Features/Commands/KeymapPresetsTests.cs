@@ -107,6 +107,7 @@ public sealed class KeymapPresetsTests : IDisposable
     [InlineData("Mod+K Mod+/", false)]
     [InlineData("Shift+F10", true)]
     [InlineData("Esc", false)]
+    [InlineData("DoubleShift", true)]
     public void ToKeymapText_ShouldRoundTrip(string text, bool isMacOS)
     {
         // Arrange
