@@ -1,6 +1,21 @@
 # Relatório — Fase 1B (Testes estilo Rider)
 
-> Em andamento. Preenchido etapa por etapa.
+## Resultado
+
+Testes estilo Rider entregues para xUnit v3 (MTP) e para xUnit v2, NUnit e MSTest (VSTest):
+
+- projeto `Csharp.Editor.Testing`, sem UI, com clientes próprios dos dois protocolos (ADR-0017);
+- painel **Testes** com árvore, filtros, detalhe e stack trace clicável;
+- ícones na margem do editor, reconhecidos pelo code lens do Roslyn antes do build;
+- comandos com id estável e atalhos no keymap.
+
+Fechamento: 913 testes (unitários e integração), zero warnings, publish NativeAOT sem warnings de
+trim/AOT. Nenhum pacote novo na IDE.
+
+Etapas: [E0](#e0--suíte-confiável) · [E1](#e1--spike-do-runner) ·
+[E2](#e2--descoberta-e-execução-sem-ui) · [E3](#e3--painel-testes) ·
+[E4](#e4--margem-do-editor) · [E5](#e5--comandos-e-atalhos) · [critérios](#critérios-de-aceite) ·
+[recomendações](#recomendações-para-as-próximas-fases)
 
 ## E0 — Suíte confiável
 
@@ -240,3 +255,79 @@ Achados:
 - Instáveis sob a carga da suíte inteira, fora desta etapa: dois testes do Claude
   (`ClaudeSessionTests`: ordem dos eventos de contexto e retomar a sessão depois de uma queda) e um
   da recarga da árvore do explorer. Cada um falhou uma vez em algumas rodadas.
+
+## E5 — Comandos e atalhos
+
+Os ids já existiam desde a E3 e a E4, todos no menu **Testes**, em **Exibir** ou com atalho. A etapa
+pôs os atalhos no keymap padrão, no estilo Rider (`Mod` = `Cmd` no macOS e `Ctrl` nos demais):
+
+| Comando | Atalho | Contexto |
+| --- | --- | --- |
+| `view.toggleTests` | `Mod+8` | global |
+| `tests.runAtCursor` | `Ctrl+Shift+R` | editor |
+| `tests.runSelected` | `Ctrl+Shift+R` | árvore do painel (`testsFocus`, novo) |
+| `tests.runAll` | `Mod+Alt+R` | global |
+| `tests.runFailed` | `Mod+Alt+Shift+R` | global |
+| `tests.rerunLast` | `Shift+F10` | global |
+| `tests.cancel` | `Mod+F2` | global |
+
+- **Sem roubar teclas do terminal:** o roteador aplica atalho global antes de a tecla chegar ao
+  shell, então `Ctrl` com letra (`Ctrl+R`, `Ctrl+U`, `Ctrl+L`) ficou de fora. `Ctrl+Shift+R` só
+  vale no editor e no painel.
+- **Dicas dos botões** da barra do painel mostram o título do comando e o atalho efetivo, como a
+  barra lateral.
+
+Testes: cada comando de testes tem atalho, sem tecla repetida no mesmo contexto; `Ctrl+Shift+R`
+resolve conforme o foco e não age no terminal; as dicas trazem o atalho.
+
+## Critérios de aceite
+
+Legenda: **auto** = coberto por teste automatizado; **smoke** = visto na tela pelo Claude num build de
+Debug; **pendente** = falta conferir na tela.
+
+| Critério | Situação |
+| --- | --- |
+| format, build e test verdes, zero warnings; os dois testes instáveis da 1C corrigidos | auto (913 testes no fechamento; E0 corrigiu os dois) |
+| Publish NativeAOT sem warnings de trim/AOT | auto (sem `IL*`) + **pendente** (abrir o binário AOT, bloqueado por nome) |
+| Árvore da `SampleSolution` com casos de `Theory` como filhos e nomes pelo `DisplayName` | auto (integração contra `TestSolution`, unitários da árvore) + smoke |
+| Executar tudo mostra passou/falhou/ignorado com duração; UI não trava | auto + smoke (2 testes, durações, resumo) |
+| Falha mostra mensagem e stack trace; clicar na linha abre o arquivo na posição | auto + **pendente** (na tela) |
+| Ícone na margem executa o teste do método e mostra o último resultado | auto + smoke (ícones antes do build, verdes depois) + **pendente** (menu do clique na tela) |
+| Executar falhados roda só os que falharam; cancelar interrompe | auto (integração: cancelamento em menos de 5 s) |
+| Os mesmos fluxos com xUnit v3 (MTP) e pelo menos um framework em VSTest | auto (xUnit v2, NUnit e MSTest em VSTest) |
+
+## Divergências em relação à spec
+
+- **Clientes próprios de MTP e VSTest** (ADR-0017), sem `Microsoft.TestPlatform.TranslationLayer`.
+- **Pista da margem pelo code lens do Roslyn**, sem ler atributos no texto. Limite: a lente marca só
+  o identificador, então o teste do cursor usa o método de teste mais próximo acima.
+- **Visibilidade do painel não é salva**, porque abrir o painel compila a solução.
+
+## ADRs da fase
+
+- **ADR-0016** (Aceita): diagnostics do workspace com resultados parciais.
+- **ADR-0017** (Aceita): runner de testes com clientes próprios de MTP e VSTest.
+
+## Pacotes adicionados
+
+Nenhum na IDE. As amostras em `samples/TestSolution` usam os pacotes dos próprios frameworks.
+
+## Pendências
+
+1. **Binário AOT morto pelo sistema ao abrir** (nome `Csharp.Editor.App`) e **queda do app em
+   Debug** de 2026-12-21 18:34. Deixadas para o fim por decisão do autor.
+2. **Conferência na tela:** links do stack trace e menu do ícone da margem (a ferramenta de clique
+   não alcança o executável de Debug).
+3. **Windows e Linux:** nada rodado fora do macOS arm64.
+4. **Testes instáveis sob a carga da suíte inteira, de fora da 1B:** dois do Claude
+   (`ClaudeSessionTests`: ordem dos eventos de contexto; retomar depois de uma queda) e um da recarga
+   da árvore do explorer.
+
+## Recomendações para as próximas fases
+
+1. **Erros de build e de restore do painel Testes em Problemas.** Hoje um erro como `NU1903`
+   (pacote com vulnerabilidade, tratado como erro) aparece só no aviso do painel. Problemas mostra o
+   que o Roslyn publica e os `NU*` do restore que o próprio servidor faz (ADR-0012); o build do
+   runner é outro processo.
+2. **Fase 1E:** **Depurar** no menu da margem e no painel, com o netcoredbg.
+3. **Corrigir os testes instáveis** listados acima antes de a suíte crescer.
