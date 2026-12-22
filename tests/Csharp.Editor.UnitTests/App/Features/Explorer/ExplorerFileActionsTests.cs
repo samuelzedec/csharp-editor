@@ -27,11 +27,24 @@ public sealed class ExplorerFileActionsTests : IDisposable
         return viewModel;
     }
 
+    /// <summary>A recarga da árvore reescreve <c>Nodes</c> em outra thread: leitura no meio da troca conta como "ainda não".</summary>
     private static async Task WaitUntilAsync(Func<bool> condition)
     {
         using var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(5));
-        while (!condition())
+        while (!Holds(condition))
             await Task.Delay(10, timeout.Token);
+    }
+
+    private static bool Holds(Func<bool> condition)
+    {
+        try
+        {
+            return condition();
+        }
+        catch (InvalidOperationException)
+        {
+            return false;
+        }
     }
 
     private static FileTreeNode Node(ExplorerViewModel viewModel, string name) => viewModel.Nodes.Single(node => node.Name == name);
