@@ -29,8 +29,16 @@ internal sealed partial class SettingsViewModel : ObservableObject
     private readonly Commands.KeymapProvider? _keymaps;
     private bool _loading;
 
-    public SettingsViewModel(SettingsService settings, EditorWorkspaceViewModel? editor = null, Commands.KeymapProvider? keymaps = null)
+    public SettingsViewModel(
+        SettingsService settings,
+        EditorWorkspaceViewModel? editor = null,
+        Commands.KeymapProvider? keymaps = null,
+        Commands.CommandRegistry? commands = null,
+        Infrastructure.IUiDispatcher? ui = null)
     {
+        if (keymaps is not null && commands is not null && ui is not null)
+            Shortcuts = new ShortcutsEditorViewModel(keymaps, commands, ui);
+
         _settings = settings;
         _editor = editor;
         _keymaps = keymaps;
@@ -74,6 +82,9 @@ internal sealed partial class SettingsViewModel : ObservableObject
     public partial Commands.KeymapPreset? SelectedKeymapPreset { get; set; }
 
     public string? KeymapFilePath => _keymaps?.UserFilePath;
+
+    /// <summary>Editor de atalhos (nulo sem keymap, como em testes que não precisam dele).</summary>
+    public ShortcutsEditorViewModel? Shortcuts { get; }
 
     [ObservableProperty]
     public partial bool InsertSpaces { get; set; }
@@ -143,6 +154,7 @@ internal sealed partial class SettingsViewModel : ObservableObject
     public void RequestSection(SettingsSection section)
     {
         SyncKeymapPreset();
+        Shortcuts?.Rebuild();
         PendingSection = section;
         SectionRequested?.Invoke(section);
     }

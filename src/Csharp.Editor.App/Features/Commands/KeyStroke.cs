@@ -97,6 +97,55 @@ internal readonly record struct KeyStroke(Key Key, KeyModifiers Modifiers)
         return Error.Validation($"Tecla desconhecida '{keyToken}' em '{text}'.", "keymap_invalid_key");
     }
 
+    /// <summary>
+    /// Texto que o <c>keymap.json</c> lê de volta: <c>Mod</c> no lugar de Cmd (macOS) ou Ctrl (demais),
+    /// modificadores na ordem Mod, Ctrl, Cmd, Shift, Alt.
+    /// </summary>
+    public string ToKeymapText(bool isMacOS)
+    {
+        var modifiers = new List<string>();
+        var mod = isMacOS ? KeyModifiers.Meta : KeyModifiers.Control;
+        if (Modifiers.HasFlag(mod))
+            modifiers.Add("Mod");
+        if (Modifiers.HasFlag(KeyModifiers.Control) && mod != KeyModifiers.Control)
+            modifiers.Add("Ctrl");
+        if (Modifiers.HasFlag(KeyModifiers.Meta) && mod != KeyModifiers.Meta)
+            modifiers.Add("Cmd");
+        if (Modifiers.HasFlag(KeyModifiers.Shift))
+            modifiers.Add("Shift");
+        if (Modifiers.HasFlag(KeyModifiers.Alt))
+            modifiers.Add("Alt");
+
+        var key = Key switch
+        {
+            Key.OemComma => ",",
+            Key.OemPeriod => ".",
+            Key.OemQuestion => "/",
+            Key.OemSemicolon => ";",
+            Key.OemMinus => "-",
+            Key.OemPlus => "=",
+            Key.OemOpenBrackets => "[",
+            Key.OemCloseBrackets => "]",
+            Key.OemTilde => "`",
+            Key.OemPipe => "\\",
+            Key.Back => "Backspace",
+            Key.Escape => "Esc",
+            >= Key.D0 and <= Key.D9 => ((char)('0' + (Key - Key.D0))).ToString(),
+            _ => Key.ToString(),
+        };
+
+        return string.Join('+', modifiers.Append(key));
+    }
+
+    /// <summary>Acorde inteiro no formato do <c>keymap.json</c> (teclas separadas por espaço).</summary>
+    public static string ToKeymapText(IEnumerable<KeyStroke> strokes, bool isMacOS) => string.Join(' ', strokes.Select(stroke => stroke.ToKeymapText(isMacOS)));
+
+    /// <summary>Acorde inteiro para exibir.</summary>
+    public static string ToDisplayString(IEnumerable<KeyStroke> strokes, bool isMacOS) => string.Join(' ', strokes.Select(stroke => stroke.ToDisplayString(isMacOS)));
+
+    /// <summary>Tecla que é só modificador (não forma atalho sozinha).</summary>
+    public static bool IsModifierKey(Key key) => key is Key.LeftCtrl or Key.RightCtrl or Key.LeftShift or Key.RightShift or Key.LeftAlt or Key.RightAlt or Key.LWin or Key.RWin;
+
     /// <summary>Texto curto para tooltips e menus (ex.: <c>⌘⇧O</c> no macOS, <c>Ctrl+Shift+O</c> nos demais).</summary>
     public string ToDisplayString(bool isMacOS)
     {

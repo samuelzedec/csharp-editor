@@ -74,6 +74,12 @@ internal sealed partial class KeymapProvider : IDisposable
     /// <summary>Preset em uso (do <c>keymap.json</c>, ou o padrão).</summary>
     public string PresetName { get; private set; } = DefaultPreset;
 
+    /// <summary>Atalhos do preset em uso, antes das sobrescritas do usuário.</summary>
+    public IReadOnlyList<KeyBinding> PresetBindings { get; private set; } = [];
+
+    /// <summary>Sobrescritas lidas do <c>keymap.json</c> na última recarga (nulo sem arquivo).</summary>
+    public UserKeymapFile? UserFile { get; private set; }
+
     /// <summary>Atalhos ignorados na última composição, para o aviso ao usuário.</summary>
     public IReadOnlyList<string> Problems { get; private set; } = [];
 
@@ -110,7 +116,7 @@ internal sealed partial class KeymapProvider : IDisposable
         foreach (var problem in problems)
             LogInvalidBinding(_logger, problem);
 
-        (Current, Problems, PresetName) = (keymap, problems, name);
+        (Current, Problems, PresetName, PresetBindings, UserFile) = (keymap, problems, name, bindings.Value, user);
         LogLoaded(_logger, name, keymap.Bindings.Count, problems.Count);
         Changed?.Invoke();
     }, cancellationToken);
@@ -177,28 +183,88 @@ internal sealed partial class KeymapProvider : IDisposable
     }
 
     /// <summary>Texto do <c>keymap.json</c> importado: um atalho por linha, com o cabeçalho de sempre.</summary>
-    internal static string ImportText(Import.KeymapImportReport report)
+    internal static string ImportText(Import.KeymapImportReport report) => Format(
+        report.File,
+        [
+            $"// Importado de {report.Source}{(report.ConvertedCtrlToCmd ? ", com Ctrl convertido em Cmd" : string.Empty)}. O arquivo anterior ficou em keymap.json.bak.",
+            .. TemplateHeader,
+        ]);
+
+    private static IEnumerable<string> TemplateHeader => Template.Split('\n').TakeWhile(line => line.StartsWith("//", StringComparison.Ordinal));
+
+    /// <summary>Grava o arquivo do usuário a partir do modelo: cabeçalho de comentários e um atalho por linha.</summary>
+    internal static string Format(UserKeymapFile file, IEnumerable<string> header)
     {
-        static string Quote(string value) => JsonSerializer.Serialize(value, KeymapJsonContext.Default.String);
         static string Optional(string name, string? value) => value is null ? string.Empty : $", \"{name}\": {Quote(value)}";
+        static void List(System.Text.StringBuilder text, string name, IEnumerable<string> items, bool last)
+        {
+            var lines = items.ToList();
+            var comma = last ? string.Empty : ",";
+            if (lines.Count == 0)
+            {
+                text.AppendLine($"  \"{name}\": []{comma}");
+                return;
+            }
+
+            text.AppendLine($"  \"{name}\": [");
+            text.AppendJoin(",\n", lines.Select(line => $"    {line}"));
+            text.AppendLine();
+            text.AppendLine($"  ]{comma}");
+        }
 
         var text = new System.Text.StringBuilder();
-        text.AppendLine($"// Importado de {report.Source}{(report.ConvertedCtrlToCmd ? ", com Ctrl convertido em Cmd" : string.Empty)}. O arquivo anterior ficou em keymap.json.bak.");
-        foreach (var line in Template.Split('\n').TakeWhile(line => line.StartsWith("//", StringComparison.Ordinal)))
+        foreach (var line in header)
             text.AppendLine(line);
 
         text.AppendLine("{");
-        text.AppendLine($"  \"preset\": {Quote(report.Preset)},");
-        text.AppendLine("  \"add\": [");
-        text.AppendJoin(",\n", report.File.Add?.Select(binding => $"    {{ \"key\": {Quote(binding.Key ?? string.Empty)}, \"command\": {Quote(binding.Command)}{Optional("when", binding.When)} }}") ?? []);
-        text.AppendLine();
-        text.AppendLine("  ],");
-        text.AppendLine("  \"remove\": [");
-        text.AppendJoin(",\n", report.File.Remove?.Select(removal => $"    {{ \"command\": {Quote(removal.Command)}{Optional("key", removal.Key)}{Optional("when", removal.When)} }}") ?? []);
-        text.AppendLine();
-        text.AppendLine("  ]");
+        text.AppendLine($"  \"preset\": {Quote(file.Preset ?? DefaultPreset)},");
+        List(text, "add", file.Add?.Select(binding => $"{{ {(binding.Key is null ? string.Empty : $"\"key\": {Quote(binding.Key)}, ")}\"command\": {Quote(binding.Command)}{Optional("when", binding.When)}{Optional("mac", binding.Mac)} }}") ?? [], last: false);
+        List(text, "remove", file.Remove?.Select(removal => $"{{ \"command\": {Quote(removal.Command)}{Optional("key", removal.Key)}{Optional("when", removal.When)} }}") ?? [], last: true);
         text.AppendLine("}");
         return text.ToString();
+    }
+
+    /// <summary>String JSON legível: escapa só aspas, barra invertida e caracteres de controle.</summary>
+    internal static string Quote(string value)
+    {
+        var text = new System.Text.StringBuilder(value.Length + 2).Append('"');
+        foreach (var character in value)
+        {
+            _ = character switch
+            {
+                '"' => text.Append("\\\""),
+                '\\' => text.Append("\\\\"),
+                < ' ' => text.Append($"\\u{(int)character:x4}"),
+                _ => text.Append(character),
+            };
+        }
+
+        return text.Append('"').ToString();
+    }
+
+    /// <summary>
+    /// Muda as sobrescritas do usuário e recompõe o keymap. O arquivo é regravado: os comentários do
+    /// topo ficam, os de dentro das listas se perdem.
+    /// </summary>
+    public async Task UpdateUserFileAsync(Func<UserKeymapFile, UserKeymapFile> change, CancellationToken cancellationToken)
+    {
+        if (UserFilePath is not { } path)
+            return;
+
+        await Task.Run(() =>
+        {
+            var problems = new List<string>();
+            var current = ReadUserFile(problems) ?? new UserKeymapFile(PresetName, [], []);
+            var header = File.Exists(path)
+                ? File.ReadLines(path).TakeWhile(line => line.TrimStart().StartsWith("//", StringComparison.Ordinal) || string.IsNullOrWhiteSpace(line)).Where(line => line.Length > 0).ToList()
+                : [.. TemplateHeader];
+
+            Directory.CreateDirectory(Path.GetDirectoryName(path)!);
+            var temporary = $"{path}.{Guid.NewGuid():N}.tmp";
+            File.WriteAllText(temporary, Format(change(current with { Preset = current.Preset ?? PresetName }), header));
+            File.Move(temporary, path, overwrite: true);
+        }, cancellationToken);
+        await ReloadAsync(cancellationToken);
     }
 
     /// <summary>Troca o valor de <c>"preset"</c>, ou o acrescenta logo depois do primeiro <c>{</c> fora de comentário.</summary>

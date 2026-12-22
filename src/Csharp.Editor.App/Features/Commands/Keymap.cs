@@ -26,7 +26,6 @@ internal sealed record UserKeymapRemoval(string Command, string? Key, string? Wh
 [JsonSourceGenerationOptions(PropertyNamingPolicy = JsonKnownNamingPolicy.CamelCase, ReadCommentHandling = JsonCommentHandling.Skip, AllowTrailingCommas = true)]
 [JsonSerializable(typeof(KeymapFile))]
 [JsonSerializable(typeof(UserKeymapFile))]
-[JsonSerializable(typeof(string))]
 internal sealed partial class KeymapJsonContext : JsonSerializerContext;
 
 internal sealed record KeyBinding(IReadOnlyList<KeyStroke> Strokes, string CommandId, string? Context);
@@ -60,6 +59,46 @@ internal sealed class Keymap
     public static readonly TimeSpan ChordTimeout = TimeSpan.FromSeconds(1.5);
 
     public IReadOnlyList<KeyBinding> Bindings => _bindings;
+
+    /// <summary>Contextos que valem ao mesmo tempo: iguais, ou um deles global.</summary>
+    public static bool Overlaps(string? first, string? second) => first is null || second is null || first == second;
+
+    /// <summary>
+    /// Atalho de outro comando que briga com <paramref name="candidate"/>: mesma tecla em contexto que
+    /// vale junto, ou uma é começo do acorde da outra.
+    /// </summary>
+    public static KeyBinding? ConflictFor(KeyBinding candidate, IEnumerable<KeyBinding> bindings) =>
+        bindings.FirstOrDefault(other => other.CommandId != candidate.CommandId
+            && Overlaps(other.Context, candidate.Context)
+            && (other.Strokes.SequenceEqual(candidate.Strokes) || IsPrefix(other.Strokes, candidate.Strokes) || IsPrefix(candidate.Strokes, other.Strokes)));
+
+    /// <summary>
+    /// Conflitos de um keymap: mesma tecla no mesmo contexto, ou começo de acorde em contexto que vale
+    /// junto. Global com contexto específico não conta: o específico vence por regra.
+    /// </summary>
+    public static IReadOnlyList<(KeyBinding First, KeyBinding Second)> Conflicts(IReadOnlyList<KeyBinding> bindings)
+    {
+        var conflicts = new List<(KeyBinding, KeyBinding)>();
+        for (var i = 0; i < bindings.Count; i++)
+        {
+            for (var j = i + 1; j < bindings.Count; j++)
+            {
+                var (first, second) = (bindings[i], bindings[j]);
+                if (first.CommandId == second.CommandId)
+                    continue;
+
+                var same = first.Context == second.Context && first.Strokes.SequenceEqual(second.Strokes);
+                var prefix = Overlaps(first.Context, second.Context) && (IsPrefix(first.Strokes, second.Strokes) || IsPrefix(second.Strokes, first.Strokes));
+                if (same || prefix)
+                    conflicts.Add((first, second));
+            }
+        }
+
+        return conflicts;
+    }
+
+    private static bool IsPrefix(IReadOnlyList<KeyStroke> shorter, IReadOnlyList<KeyStroke> longer) =>
+        shorter.Count < longer.Count && longer.Take(shorter.Count).SequenceEqual(shorter);
 
     public static Result<Keymap> Load(Stream json, bool isMacOS, ICollection<string> problems, TimeProvider? time = null)
     {

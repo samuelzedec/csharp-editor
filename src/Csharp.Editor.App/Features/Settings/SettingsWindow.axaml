@@ -5,7 +5,7 @@
         x:DataType="settings:SettingsViewModel"
         x:CompileBindings="True"
         Title="Configurações"
-        Width="560" Height="620"
+        Width="640" Height="680"
         WindowStartupLocation="CenterOwner"
         ShowInTaskbar="False"
         Background="{DynamicResource Editor.Background.Panel}">
@@ -89,6 +89,79 @@
           <TextBlock Text="Preset" VerticalAlignment="Center" />
           <ComboBox Grid.Column="1" Width="200" ItemsSource="{Binding KeymapPresets}" SelectedItem="{Binding SelectedKeymapPreset}" />
         </Grid>
+        <ContentControl Content="{Binding Shortcuts}">
+          <ContentControl.ContentTemplate>
+            <DataTemplate x:DataType="settings:ShortcutsEditorViewModel">
+              <StackPanel Spacing="8">
+                <Grid ColumnDefinitions="*,8,170,4,Auto">
+                  <TextBox PlaceholderText="Buscar comando, id ou tecla" Text="{Binding SearchText}" />
+                  <settings:ShortcutRecorder Grid.Column="2" IsSearch="True" PlaceholderText="Buscar pela tecla" Text="{Binding SearchStrokeText, Mode=OneWay}" />
+                  <Button Grid.Column="4" Content="✕" ToolTip.Tip="Limpar a tecla da busca" Command="{Binding ClearSearchStrokeCommand}" />
+                </Grid>
+                <CheckBox Content="Só conflitos" IsChecked="{Binding OnlyConflicts}" />
+                <ListBox Height="260" ItemsSource="{Binding Rows}" SelectedItem="{Binding SelectedRow}">
+                  <ListBox.ItemTemplate>
+                    <DataTemplate x:DataType="settings:ShortcutRow">
+                      <Grid ColumnDefinitions="*,Auto" ToolTip.Tip="{Binding CommandId}">
+                        <StackPanel Orientation="Horizontal" Spacing="6">
+                          <TextBlock Text="⚠" IsVisible="{Binding HasConflict}" ToolTip.Tip="Tem conflito" />
+                          <TextBlock Text="{Binding Title}" />
+                          <TextBlock Classes="Muted" Text="•" IsVisible="{Binding IsCustomized}" ToolTip.Tip="Alterado por você" />
+                        </StackPanel>
+                        <TextBlock Grid.Column="1" Classes="Muted" Text="{Binding ShortcutsText}" />
+                      </Grid>
+                    </DataTemplate>
+                  </ListBox.ItemTemplate>
+                </ListBox>
+
+                <StackPanel Spacing="6" IsVisible="{Binding SelectedRow, Converter={x:Static ObjectConverters.IsNotNull}}">
+                  <TextBlock FontWeight="SemiBold" Text="{Binding SelectedRow.Title}" />
+                  <SelectableTextBlock Classes="Muted" Text="{Binding SelectedRow.CommandId}" />
+                  <ItemsControl ItemsSource="{Binding SelectedRow.Entries}">
+                    <ItemsControl.ItemTemplate>
+                      <DataTemplate x:DataType="settings:ShortcutEntry">
+                        <Grid ColumnDefinitions="*,Auto,8,Auto" Margin="0,2">
+                          <StackPanel VerticalAlignment="Center">
+                            <TextBlock Text="{Binding Text}" />
+                            <TextBlock Classes="Muted" TextWrapping="Wrap" Text="{Binding Conflict}" IsVisible="{Binding Conflict, Converter={x:Static ObjectConverters.IsNotNull}}" />
+                          </StackPanel>
+                          <TextBlock Grid.Column="1" Classes="Muted" VerticalAlignment="Center" Text="{Binding OriginText}" />
+                          <Button Grid.Column="3"
+                                  Content="Remover"
+                                  IsVisible="{Binding IsActive}"
+                                  Command="{Binding $parent[ItemsControl].((settings:ShortcutsEditorViewModel)DataContext).RemoveCommand}"
+                                  CommandParameter="{Binding}" />
+                          <Button Grid.Column="3"
+                                  Content="Restaurar"
+                                  IsVisible="{Binding IsRemoved}"
+                                  Command="{Binding $parent[ItemsControl].((settings:ShortcutsEditorViewModel)DataContext).RestoreEntryCommand}"
+                                  CommandParameter="{Binding}" />
+                        </Grid>
+                      </DataTemplate>
+                    </ItemsControl.ItemTemplate>
+                  </ItemsControl>
+                  <Grid ColumnDefinitions="*,8,170,8,Auto">
+                    <settings:ShortcutRecorder PlaceholderText="Pressione o novo atalho" Text="{Binding NewShortcutText, Mode=OneWay}" />
+                    <ComboBox Grid.Column="2" HorizontalAlignment="Stretch" ItemsSource="{Binding Contexts}" SelectedItem="{Binding NewContext}" />
+                    <Button Grid.Column="4" Content="Acrescentar" IsEnabled="{Binding CanAdd}" Command="{Binding AddCommand}" />
+                  </Grid>
+                  <StackPanel Orientation="Horizontal" Spacing="12">
+                    <CheckBox Content="Acorde (duas teclas)" IsChecked="{Binding IsChord}" />
+                    <Button Content="Restaurar o preset" IsVisible="{Binding SelectedRow.IsCustomized, FallbackValue=False}" Command="{Binding RestorePresetCommand}" />
+                  </StackPanel>
+                  <StackPanel Spacing="6" IsVisible="{Binding PendingConflict, Converter={x:Static ObjectConverters.IsNotNull}}">
+                    <TextBlock TextWrapping="Wrap" Text="{Binding PendingConflict}" />
+                    <StackPanel Orientation="Horizontal" Spacing="8">
+                      <Button Content="Manter os dois" Command="{Binding KeepBothCommand}" />
+                      <Button Content="Substituir" Command="{Binding ReplaceCommand}" />
+                      <Button Content="Cancelar" Command="{Binding CancelConflictCommand}" />
+                    </StackPanel>
+                  </StackPanel>
+                </StackPanel>
+              </StackPanel>
+            </DataTemplate>
+          </ContentControl.ContentTemplate>
+        </ContentControl>
         <TextBlock Classes="SettingsNotice"
                    TextWrapping="Wrap"
                    IsVisible="{Binding KeymapFilePath, Converter={x:Static ObjectConverters.IsNotNull}}"
