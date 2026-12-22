@@ -35,6 +35,8 @@ internal static class VsSettingsKeymapReader
         ["TestExplorer.RunAllTests"] = CommandIds.TestsRunAll,
         ["TestExplorer.RunAllTestsInContext"] = CommandIds.TestsRunAtCursor,
         ["TestExplorer.RepeatLastRun"] = CommandIds.TestsRerunLast,
+        ["Edit.GoToAll"] = CommandIds.SearchEverywhere,
+        ["Window.QuickLaunch"] = CommandIds.CommandsPalette,
     };
 
     private static readonly Dictionary<string, string> Keys = new(StringComparer.OrdinalIgnoreCase)

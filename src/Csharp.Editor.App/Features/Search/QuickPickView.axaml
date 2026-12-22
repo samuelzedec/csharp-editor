@@ -1,0 +1,42 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:search="using:Csharp.Editor.App.Features.Search"
+             xmlns:commands="using:Csharp.Editor.App.Features.Commands"
+             x:Class="Csharp.Editor.App.Features.Search.QuickPickView"
+             x:DataType="search:QuickPickViewModel"
+             x:CompileBindings="True"
+             IsVisible="{Binding IsOpen}"
+             commands:CommandScope.Context="quickPick">
+  <Border Width="640"
+          HorizontalAlignment="Center"
+          VerticalAlignment="Top"
+          Margin="0,8,0,0"
+          Padding="8"
+          CornerRadius="6"
+          BorderThickness="1"
+          BorderBrush="{DynamicResource Editor.Border}"
+          Background="{DynamicResource Editor.Background.Raised}"
+          BoxShadow="0 6 24 0 #66000000">
+    <StackPanel Spacing="6">
+      <TabStrip ItemsSource="{Binding Tabs}" SelectedItem="{Binding SelectedTab}" IsVisible="{Binding ShowTabs}" />
+      <TextBox Name="QueryBox" Text="{Binding Query}" PlaceholderText="{Binding Placeholder}" />
+      <ListBox Name="Results" MaxHeight="420" ItemsSource="{Binding Items}" SelectedItem="{Binding SelectedItem}">
+        <ListBox.ItemTemplate>
+          <DataTemplate x:DataType="search:QuickPickItem">
+            <Grid ColumnDefinitions="*,Auto" Opacity="{Binding Opacity}">
+              <StackPanel Orientation="Horizontal" Spacing="8">
+                <TextBlock Text="{Binding Title}" />
+                <TextBlock Classes="Muted" Text="{Binding Detail}" TextTrimming="CharacterEllipsis" />
+              </StackPanel>
+              <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="10">
+                <TextBlock Classes="Muted" Text="{Binding Hint}" />
+                <TextBlock Classes="Muted" Text="{Binding KindText}" />
+              </StackPanel>
+            </Grid>
+          </DataTemplate>
+        </ListBox.ItemTemplate>
+      </ListBox>
+      <TextBlock Classes="Muted" Text="{Binding Status}" IsVisible="{Binding Status, Converter={x:Static ObjectConverters.IsNotNull}}" />
+    </StackPanel>
+  </Border>
+</UserControl>

@@ -18,6 +18,9 @@
     { "key": "Ctrl+Shift+V", "mac": "Cmd+Shift+V", "command": "markdown.togglePreview" },
     { "key": "Ctrl+Shift+E", "mac": "Cmd+Shift+E", "command": "view.toggleExplorer" },
     { "key": "Ctrl+Shift+M", "mac": "Cmd+Shift+M", "command": "view.toggleProblems" },
-    { "key": "Ctrl+`", "command": "view.toggleTerminal" }
+    { "key": "Ctrl+`", "command": "view.toggleTerminal" },
+    { "key": "Ctrl+Shift+P", "mac": "Cmd+Shift+P", "command": "commands.palette" },
+    { "key": "Ctrl+P", "mac": "Cmd+P", "command": "search.files" },
+    { "key": "Ctrl+T", "mac": "Cmd+T", "command": "search.symbols" }
   ]
 }

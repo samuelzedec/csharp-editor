@@ -13,16 +13,37 @@ namespace Csharp.Editor.App.Features.Commands;
 /// </summary>
 internal sealed partial class KeyboardRouter(CommandRegistry registry, KeymapProvider keymaps, ILogger<KeyboardRouter> logger)
 {
-    public void Attach(TopLevel topLevel) =>
+    private readonly DoubleShiftDetector _doubleShift = new();
+
+    public void Attach(TopLevel topLevel)
+    {
         topLevel.AddHandler(InputElement.KeyDownEvent, OnKeyDown, RoutingStrategies.Tunnel);
+        topLevel.AddHandler(InputElement.KeyUpEvent, OnKeyUp, RoutingStrategies.Tunnel);
+    }
 
     private void OnKeyDown(object? sender, KeyEventArgs e)
+    {
+        _doubleShift.Press(e.Key, e.KeyModifiers);
+        if (KeyStroke.IsModifierKey(e.Key))
+            return;
+
+        Dispatch(new KeyStroke(e.Key, e.KeyModifiers), e);
+    }
+
+    /// <summary>No terminal o Shift é do programa: lá o Shift duplo não dispara nada.</summary>
+    private void OnKeyUp(object? sender, KeyEventArgs e)
+    {
+        if (_doubleShift.Release(e.Key) && (e.Source is not Control control || CommandScope.GetContext(control) != CommandContexts.Terminal))
+            Dispatch(KeyStroke.DoubleShift, e);
+    }
+
+    private void Dispatch(KeyStroke stroke, KeyEventArgs e)
     {
         if (keymaps.Current is not { } keymap)
             return;
 
         var context = e.Source is Control control ? CommandScope.GetContext(control) : null;
-        var resolution = keymap.Resolve(new KeyStroke(e.Key, e.KeyModifiers), context, id => registry.CanExecute(id));
+        var resolution = keymap.Resolve(stroke, context, id => registry.CanExecute(id));
         if (resolution.IsPending)
         {
             e.Handled = true;

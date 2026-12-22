@@ -33,6 +33,9 @@ internal static class JetBrainsKeymapReader
         ["ActivateTerminalToolWindow"] = CommandIds.ViewToggleTerminal,
         ["SelectIn"] = CommandIds.ExplorerRevealActiveFile,
         ["CopyPaths"] = CommandIds.ExplorerCopyPath,
+        ["GotoAction"] = CommandIds.CommandsPalette,
+        ["SearchEverywhere"] = CommandIds.SearchEverywhere,
+        ["RecentFiles"] = CommandIds.FilesRecent,
     };
 
     private static readonly Dictionary<string, string> Keys = new(StringComparer.Ordinal)

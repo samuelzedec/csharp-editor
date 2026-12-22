@@ -22,6 +22,8 @@
     { "key": "Mod+E T", "command": "view.toggleTests" },
     { "key": "Mod+R A", "command": "tests.runAll" },
     { "key": "Mod+R T", "command": "tests.runAtCursor", "when": "editorFocus" },
-    { "key": "Mod+R L", "command": "tests.rerunLast" }
+    { "key": "Mod+R L", "command": "tests.rerunLast" },
+    { "key": "Ctrl+Q", "mac": "Cmd+Shift+P", "command": "commands.palette" },
+    { "key": "Mod+,", "command": "search.everywhere" }
   ]
 }

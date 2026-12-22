@@ -37,6 +37,9 @@ internal static class VsCodeKeymapReader
         ["workbench.view.explorer"] = CommandIds.ViewToggleExplorer,
         ["workbench.actions.view.problems"] = CommandIds.ViewToggleProblems,
         ["workbench.action.terminal.toggleTerminal"] = CommandIds.ViewToggleTerminal,
+        ["workbench.action.showCommands"] = CommandIds.CommandsPalette,
+        ["workbench.action.quickOpen"] = CommandIds.SearchFiles,
+        ["workbench.action.showAllSymbols"] = CommandIds.SearchSymbols,
     };
 
     private static readonly Dictionary<string, string> Contexts = new(StringComparer.Ordinal)

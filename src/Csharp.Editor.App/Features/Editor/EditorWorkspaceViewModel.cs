@@ -181,6 +181,10 @@ internal sealed partial class EditorWorkspaceViewModel : ObservableObject
     /// Abre como aba de prévia (<see cref="EditorDocumentViewModel.IsPreview"/>), no lugar da prévia anterior.
     /// Sem prévia, uma aba de prévia já aberta para o arquivo vira aba fixa.
     /// </param>
+    /// <summary>Símbolos da solução pelo <c>workspace/symbol</c> (lista vazia sem servidor de linguagem).</summary>
+    public Task<Result<IReadOnlyList<SymbolMatch>>> SymbolsAsync(string query, CancellationToken cancellationToken) =>
+        _language?.SymbolsAsync(query, cancellationToken) ?? Task.FromResult(Result<IReadOnlyList<SymbolMatch>>.Success([]));
+
     public async Task<EditorDocumentViewModel?> OpenAsync(string filePath, TextPosition? position = null, bool activate = true, bool preview = false)
     {
         var path = Path.GetFullPath(filePath);

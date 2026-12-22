@@ -7,6 +7,9 @@ namespace Csharp.Editor.App.Features.Commands;
 /// <summary>Uma tecla com modificadores. Um atalho é uma sequência (acorde) de um ou mais.</summary>
 internal readonly record struct KeyStroke(Key Key, KeyModifiers Modifiers)
 {
+    /// <summary>Shift duas vezes: tecla especial, reconhecida só pelo <see cref="DoubleShiftDetector"/>.</summary>
+    public static readonly KeyStroke DoubleShift = new(Key.LeftShift, KeyModifiers.None);
+
     private static readonly Dictionary<string, Key> Aliases = new(StringComparer.OrdinalIgnoreCase)
     {
         [","] = Key.OemComma,
@@ -85,6 +88,13 @@ internal readonly record struct KeyStroke(Key Key, KeyModifiers Modifiers)
         }
 
         var keyToken = tokens[^1];
+        if (keyToken.Equals("DoubleShift", StringComparison.OrdinalIgnoreCase))
+        {
+            return modifiers == KeyModifiers.None
+                ? DoubleShift
+                : Error.Validation($"DoubleShift não aceita modificador em '{text}'.", "keymap_invalid_modifier");
+        }
+
         if (Aliases.TryGetValue(keyToken, out var alias))
             return new KeyStroke(alias, modifiers);
 
@@ -103,6 +113,9 @@ internal readonly record struct KeyStroke(Key Key, KeyModifiers Modifiers)
     /// </summary>
     public string ToKeymapText(bool isMacOS)
     {
+        if (this == DoubleShift)
+            return "DoubleShift";
+
         var modifiers = new List<string>();
         var mod = isMacOS ? KeyModifiers.Meta : KeyModifiers.Control;
         if (Modifiers.HasFlag(mod))
@@ -149,6 +162,9 @@ internal readonly record struct KeyStroke(Key Key, KeyModifiers Modifiers)
     /// <summary>Texto curto para tooltips e menus (ex.: <c>⌘⇧O</c> no macOS, <c>Ctrl+Shift+O</c> nos demais).</summary>
     public string ToDisplayString(bool isMacOS)
     {
+        if (this == DoubleShift)
+            return isMacOS ? "⇧⇧" : "Shift Shift";
+
         var key = Key switch
         {
             Key.OemComma => ",",

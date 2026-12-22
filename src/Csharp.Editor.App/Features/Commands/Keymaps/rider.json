@@ -36,6 +36,9 @@
     { "key": "Mod+Alt+Shift+R", "command": "tests.runFailed" },
     { "key": "Shift+F10", "command": "tests.rerunLast" },
     { "key": "Mod+F2", "command": "tests.cancel" },
-    { "key": "Alt+F12", "command": "view.toggleTerminal" }
+    { "key": "Alt+F12", "command": "view.toggleTerminal" },
+    { "key": "Mod+Shift+P", "command": "commands.palette" },
+    { "key": "DoubleShift", "command": "search.everywhere" },
+    { "key": "Mod+E", "command": "files.recent" }
   ]
 }

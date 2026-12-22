@@ -91,6 +91,15 @@ internal static class MainMenu
                 Item(CommandIds.CodeFormatDocument),
                 Item(CommandIds.CodeFormatSelection),
             ]),
+            new MenuGroup("Navegar",
+            [
+                Item(CommandIds.CommandsPalette),
+                Item(CommandIds.SearchEverywhere),
+                separator,
+                Item(CommandIds.SearchFiles),
+                Item(CommandIds.SearchSymbols),
+                Item(CommandIds.FilesRecent),
+            ]),
             new MenuGroup("Exibir",
             [
                 Item(CommandIds.ViewToggleExplorer),
