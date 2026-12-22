@@ -37,7 +37,10 @@ public interface ITerminalSession : IAsyncDisposable
     /// <summary>Chegou saída nova (disparado na thread de leitura, depois de aplicada ao emulador).</summary>
     event Action? OutputReceived;
 
-    /// <summary>O shell terminou; o argumento é o código de saída, quando conhecido.</summary>
+    /// <summary>
+    /// O shell terminou; o argumento é o código de saída, quando conhecido. Quem assina depois da saída
+    /// recebe o aviso na hora, na thread de quem assinou.
+    /// </summary>
     event Action<int?>? Exited;
 
     /// <summary>Manda bytes ao shell (teclado, colagem). Não bloqueia: a escrita vai para uma fila.</summary>

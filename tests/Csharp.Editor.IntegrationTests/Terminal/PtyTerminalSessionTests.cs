@@ -79,4 +79,33 @@ public sealed class PtyTerminalSessionTests
         busy.HasExited.ShouldBeTrue();
         remaining.Trim().ShouldBeEmpty();
     }
+
+    [Fact(DisplayName = "Deve avisar a saída com o código para quem assina depois que o shell já saiu")]
+    [Trait("Category", "Success")]
+    public async Task Exited_SubscribedAfterExit_ShouldStillReportCode()
+    {
+        Assert.SkipWhen(OperatingSystem.IsWindows(), "Roteiro em sh.");
+
+        // Arrange
+        var cancellationToken = TestContext.Current.CancellationToken;
+        var options = new TerminalStartOptions { WorkingDirectory = Path.GetTempPath(), Columns = 40, Rows = 5, Shell = "/bin/sh", Arguments = ["-c", "exit 3"] };
+        await using var session = (await new PtyTerminalLauncher().StartAsync(options, cancellationToken)).Value.ShouldNotBeNull();
+        var deadline = DateTime.UtcNow.AddSeconds(10);
+        while (!session.HasExited && DateTime.UtcNow < deadline)
+            await Task.Delay(20, cancellationToken);
+
+        int? reported = null;
+        var calls = 0;
+
+        // Act
+        session.Exited += code =>
+        {
+            reported = code;
+            calls++;
+        };
+
+        // Assert
+        session.HasExited.ShouldBeTrue();
+        (calls, reported).ShouldBe((1, (int?)3));
+    }
 }

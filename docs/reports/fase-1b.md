@@ -136,7 +136,11 @@ Divergências e achados:
 - **Carga na suíte:** quatro classes compilando a `TestSolution` ao mesmo tempo deixavam instáveis
   os testes sensíveis a tempo (o de 1,5 MB do terminal). Elas agora rodam numa coleção só, com um
   build compartilhado.
-- **Corrida no terminal (Fase 1C, não corrigida):** o teste do PTY "avisar a saída do shell" falhou
-  1 vez em 3 rodadas da suíte. Ele assina `Exited` depois do `StartAsync`, e um `exit 7` rápido
-  dispara antes da assinatura. A App assina do mesmo jeito (`TerminalInstanceViewModel`).
+- **Corrida no terminal (Fase 1C, corrigida com aprovação):** o teste do PTY "avisar a saída do
+  shell" falhava sob carga, por dois motivos:
+  - ele assinava `Exited` depois do `StartAsync`, e um `exit 7` rápido disparava antes da
+    assinatura. A App assina do mesmo jeito (`TerminalInstanceViewModel`);
+  - o fim da leitura do PTY chegava antes de o processo ser recolhido, e o aviso saía sem código.
+
+  Agora quem assina tarde recebe o aviso na hora, e o fim da leitura espera até 2 s pelo código.
 

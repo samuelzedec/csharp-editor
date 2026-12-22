@@ -60,6 +60,11 @@ internal sealed class PtyTerminalSession : ITerminalSession
     private readonly CancellationTokenSource _stop = new();
     private Task _reader = Task.CompletedTask;
     private Task _writer = Task.CompletedTask;
+    private const int ExitCodeWaitMilliseconds = 2000;
+
+    private readonly Lock _exitLock = new();
+    private Action<int?>? _exitedHandlers;
+    private int? _exitCode;
     private int _exited;
     private int _disposed;
 
@@ -82,7 +87,29 @@ internal sealed class PtyTerminalSession : ITerminalSession
 
     public event Action? OutputReceived;
 
-    public event Action<int?>? Exited;
+    public event Action<int?>? Exited
+    {
+        add
+        {
+            // Quem assina depois que o shell já saiu (ex.: "exit 7" rápido) recebe o aviso na hora.
+            lock (_exitLock)
+            {
+                if (!HasExited)
+                {
+                    _exitedHandlers += value;
+                    return;
+                }
+            }
+
+            value?.Invoke(_exitCode);
+        }
+
+        remove
+        {
+            lock (_exitLock)
+                _exitedHandlers -= value;
+        }
+    }
 
     internal void Start()
     {
@@ -143,7 +170,9 @@ internal sealed class PtyTerminalSession : ITerminalSession
         {
         }
 
-        OnExited(null);
+        // O fim da leitura costuma chegar antes de o processo ser recolhido: espera um pouco pelo
+        // código, aqui na thread de leitura e fora do lock (o ProcessExited, se vier antes, ganha).
+        OnExited(_stop.IsCancellationRequested || HasExited ? null : TryExitCode(ExitCodeWaitMilliseconds));
     }
 
     private async Task WriteLoopAsync()
@@ -163,18 +192,27 @@ internal sealed class PtyTerminalSession : ITerminalSession
 
     private void OnExited(int? code)
     {
-        if (Interlocked.Exchange(ref _exited, 1) == 0)
+        Action<int?>? handlers;
+        lock (_exitLock)
         {
-            _input.Writer.TryComplete();
-            Exited?.Invoke(code ?? TryExitCode());
+            if (HasExited)
+                return;
+
+            _exitCode = code ?? TryExitCode();
+            Volatile.Write(ref _exited, 1);
+            handlers = _exitedHandlers;
+            _exitedHandlers = null;
         }
+
+        _input.Writer.TryComplete();
+        handlers?.Invoke(_exitCode);
     }
 
-    private int? TryExitCode()
+    private int? TryExitCode(int waitMilliseconds = 0)
     {
         try
         {
-            return _pty.WaitForExit(0) ? _pty.ExitCode : null;
+            return _pty.WaitForExit(waitMilliseconds) ? _pty.ExitCode : null;
         }
         catch (Exception exception) when (exception is InvalidOperationException or IOException)
         {
