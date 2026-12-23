@@ -205,3 +205,29 @@ solução com o atual por último, e `DoubleShift` no texto do keymap. A fixture
 Suíte completa: 997 testes. Uma rodada teve `FileWatchingTests` (integração, servidor real) com
 timeout; passou na seguinte e entra na lista de instáveis. AOT sem warnings de IL; o bundle sobe com a
 SampleSolution e 73 atalhos. A janela não foi vista na tela.
+
+## E6 — Barra lateral reordenável
+
+- **Ordem** (`SideBarOrder`): ids de comando dos grupos de cima e de baixo, salvos em `layout.json`
+  (`sideBarTop` e `sideBarBottom`). A ordem padrão grava `null`, para uma ferramenta nova cair no lugar
+  padrão dela. Ao abrir, id desconhecido ou repetido é descartado e a ferramenta que falta entra no
+  fim do grupo padrão.
+- **Arrastar** (`SideBarDragController`, na view): depois de 5 px o clique vira arrasto. O ponteiro
+  passa para a barra, então o botão não dispara. Uma linha na cor de destaque mostra a fenda. O grupo
+  é escolhido pela metade do vão entre os dois, e grupo vazio aceita ícone. O ícone arrastado fica
+  apagado.
+- **Esc cancela pelo keymap:** durante o arrasto a barra recebe o foco no contexto novo `sideBar`, e
+  `Esc` executa `view.sideBar.cancelDrag`, que só fica disponível nesse momento. Não há `KeyDown` em
+  controle. O foco volta para onde estava ao soltar ou cancelar.
+- **Restaurar ordem padrão:** menu de contexto da barra, pelo comando
+  `view.sideBar.resetOrder`, que também aparece na palette.
+- **Ferramentas do módulo de banco:** chegaram da `main` durante a etapa (Banco em cima, depois do
+  Explorer; Resultados embaixo, antes do Claude) e entraram na ordem padrão.
+  - Os ícones delas só existem quando o servidor de dados existe, mas a ordem salva guarda todas.
+  - A fenda que a view calcula conta só os ícones visíveis. O view model converte para a posição na
+    ordem completa: soltar no fim fica depois do último ícone visível.
+
+Testes: ordem padrão, correção da ordem salva, mover dentro do grupo (subindo e descendo), entre
+grupos e para grupo vazio, id desconhecido, soltar e gravar, soltar sem arrasto e depois do `Esc`,
+soltar no fim com ferramenta sem ícone, restaurar o padrão e ida e volta pelo `layout.json`. O arrasto
+em si (ponteiro e indicador) não tem teste automático nem foi visto na tela.
