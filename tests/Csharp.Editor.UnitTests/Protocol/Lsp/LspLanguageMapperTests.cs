@@ -96,4 +96,66 @@ public sealed class LspLanguageMapperTests
         symbol.Location.Uri.ShouldBe(file);
         LspLanguageMapper.ToSymbols(Json("null")).ShouldBeEmpty();
     }
+
+    [Fact(DisplayName = "Deve ler a edição do comando completionComplexEdit do resolve")]
+    [Trait("Category", "Success")]
+    public void ComplexEdit_RoslynCommand_ShouldReadEditAndCaret()
+    {
+        // Arrange
+        var resolved = Json("""
+            {"label":"summary","textEditText":"s","command":{"title":"CompleteComplexEditCommand","command":"roslyn.client.completionComplexEdit",
+              "arguments":[{"uri":"file:///a.cs"},{"range":{"start":{"line":26,"character":9},"end":{"line":26,"character":10}},"newText":"summary"},false,894]}}
+            """);
+
+        // Act
+        var edit = LspLanguageMapper.ComplexEdit(resolved);
+
+        // Assert
+        edit.ShouldBe(new TextEditAtCaret(new TextRange(new TextPosition(26, 9), new TextPosition(26, 10)), "summary", false, 894));
+    }
+
+    [Theory(DisplayName = "Não deve achar edição em resolve sem comando, com outro comando ou argumentos inválidos")]
+    [InlineData("""{"label":"Add"}""")]
+    [InlineData("""{"label":"Add","command":{"command":"outro.comando","arguments":[{},{"range":{"start":{"line":0,"character":0},"end":{"line":0,"character":1}},"newText":"x"}]}}""")]
+    [InlineData("""{"label":"Add","command":{"command":"roslyn.client.completionComplexEdit","arguments":[{}]}}""")]
+    [Trait("Category", "Failed")]
+    public void ComplexEdit_WithoutValidCommand_ShouldReturnNull(string json)
+    {
+        // Act
+        var edit = LspLanguageMapper.ComplexEdit(Json(json));
+
+        // Assert
+        edit.ShouldBeNull();
+    }
+
+    [Theory(DisplayName = "Deve ler a resposta do onAutoInsert como snippet ou texto simples")]
+    [InlineData(2, true)]
+    [InlineData(1, false)]
+    [Trait("Category", "Success")]
+    public void ToAutoInsert_ShouldReadEditAndFormat(int format, bool isSnippet)
+    {
+        // Arrange
+        var result = Json($$$"""
+            {"_vs_textEditFormat":{{{format}}},"_vs_textEdit":{"range":{"start":{"line":3,"character":7},"end":{"line":3,"character":7}},"newText":" <summary>\n    /// $0\n    /// </summary>"}}
+            """);
+
+        // Act
+        var edit = LspLanguageMapper.ToAutoInsert(result);
+
+        // Assert
+        edit.ShouldNotBeNull().IsSnippet.ShouldBe(isSnippet);
+        edit.Range.Start.ShouldBe(new TextPosition(3, 7));
+        edit.NewText.ShouldStartWith(" <summary>");
+    }
+
+    [Fact(DisplayName = "Não deve inserir nada quando o onAutoInsert responde nulo")]
+    [Trait("Category", "Failed")]
+    public void ToAutoInsert_Null_ShouldReturnNull()
+    {
+        // Act
+        var edit = LspLanguageMapper.ToAutoInsert(Json("null"));
+
+        // Assert
+        edit.ShouldBeNull();
+    }
 }
