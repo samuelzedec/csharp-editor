@@ -1,6 +1,26 @@
 # Relatório — Fase 1D (Atalhos e barra lateral)
 
-> Em andamento. Preenchido etapa por etapa. Spec: [`07-fase-1d-atalhos.md`](../specs/07-fase-1d-atalhos.md).
+Spec: [`07-fase-1d-atalhos.md`](../specs/07-fase-1d-atalhos.md).
+
+## Resultado
+
+Atalhos configuráveis de ponta a ponta e barra lateral reordenável:
+
+- `keymap.json` do usuário por cima de um preset, com recarga ao salvar;
+- presets Rider, VS Code e Visual Studio, com variante de macOS;
+- importação de keymaps do VS Code, Rider/IntelliJ e Visual Studio, com relatório antes de aplicar;
+- editor de atalhos nas configurações, com busca pela tecla e conflitos;
+- command palette, Search Everywhere com Shift duplo e arquivos recentes;
+- ícones da barra lateral arrastáveis, com a ordem salva.
+
+Fechamento: 1352 testes (1266 unitários e 79 de integração passando, 7 de integração pulados), zero
+warnings, publish NativeAOT sem warnings de trim/AOT. Nenhum pacote novo e nenhum ADR novo: tudo
+cabe no ADR-0009.
+
+Etapas: [E1](#e1--keymap-do-usuário) · [E2](#e2--presets) · [E3](#e3--importar-keymap) ·
+[E4](#e4--editor-de-atalhos) · [E5](#e5--command-palette-search-everywhere-e-arquivos-recentes) ·
+[E6](#e6--barra-lateral-reordenável) · [critérios](#critérios-de-aceite) ·
+[recomendações](#recomendações-para-as-próximas-fases)
 
 ## E1 — Keymap do usuário
 
@@ -231,3 +251,67 @@ Testes: ordem padrão, correção da ordem salva, mover dentro do grupo (subindo
 grupos e para grupo vazio, id desconhecido, soltar e gravar, soltar sem arrasto e depois do `Esc`,
 soltar no fim com ferramenta sem ícone, restaurar o padrão e ida e volta pelo `layout.json`. O arrasto
 em si (ponteiro e indicador) não tem teste automático nem foi visto na tela.
+
+## Critérios de aceite
+
+Legenda: **auto** = coberto por teste automatizado; **smoke** = conferido no binário AOT sem olhar a
+tela (log e arquivos); **pendente** = falta conferir na tela.
+
+| Critério | Situação |
+| --- | --- |
+| format, build e test verdes, zero warnings | auto (1352 testes no fechamento) |
+| Publish NativeAOT sem warnings de trim/AOT | auto (sem `IL*`) + smoke (o pacote `.app` sobe com 73 atalhos e nenhum problema no keymap) |
+| Trocar para o preset VS Code muda os atalhos na hora (menu, tooltips e roteador) e sobrevive a reabrir | auto + smoke (troca com o app aberto recompôs o keymap) + **pendente** (seção Atalhos na tela) |
+| Importar `keybindings.json`, keymap do Rider e `.vssettings` reais mostra o relatório; aplicar funciona e cancelar não muda nada | auto (fixtures dos três formatos, comando de ponta a ponta) + **pendente** (arquivos reais do autor e as duas janelas na tela) |
+| O editor de atalhos acha o comando pela tecla e aponta conflito ao gravar tecla já usada no mesmo contexto | auto + **pendente** (na tela) |
+| `Mod+Shift+P` executa qualquer comando pelo título; Shift duplo acha arquivo, classe e ação sem travar a UI | auto (palette, abas, símbolos cancelados a cada tecla) + **pendente** (na tela) |
+| Arrastar o Terminal para cima de Problemas muda a ordem, que se mantém ao reabrir | auto (ordem, gravação e ida e volta pelo `layout.json`) + **pendente** (o arrasto com o mouse) |
+| Nenhum atalho novo rouba tecla do terminal | auto (`KeymapTerminalTests` e a regra do `Keymap.Resolve`, que no terminal ignora atalho global de tecla de controle do programa; o Shift duplo não dispara no terminal) |
+
+## Divergências em relação à spec
+
+- **Comentários dentro das listas do `keymap.json` se perdem** quando o editor de atalhos regrava o
+  arquivo; os do topo ficam. Combinado no plano da E4.
+- **Presets só com teclas documentadas.** Comando sem atalho confirmado na documentação oficial
+  ficou sem tecla no preset VS Code ou Visual Studio, em vez de uma tecla adivinhada (lista na E2).
+- **Visual Studio no macOS:** o produto não existe para Mac, então o preset usa `Mod` = `Cmd`. A
+  palette fica em `⇧⌘P`, porque `⌘Q` é sair.
+- **Shift duplo** (`DoubleShift`) pode ser removido ou trocado no editor de atalhos, mas não gravado
+  pelo gravador, que ignora modificador sozinho.
+- **Exceção ao ADR-0009:** o `ShortcutRecorder` usa `KeyDown` só para capturar a tecla. Está na lista
+  do teste de arquitetura com a justificativa.
+- **Barra lateral com as ferramentas do banco:** o módulo de banco chegou da `main` durante a E6.
+  Banco e Resultados entraram na ordem padrão, e a ordem salva guarda as duas mesmo quando os ícones
+  não aparecem.
+
+## ADRs da fase
+
+Nenhum novo. A fase segue o ADR-0009 (comandos e keymaps).
+
+## Pacotes adicionados
+
+Nenhum. Os importadores usam só o .NET (`JsonDocument`, `XDocument` sem DTD, `ZipArchive`).
+
+## Pendências
+
+1. **Conferência na tela** de tudo que tem interface: a seção Atalhos e o gravador, as janelas de
+   importação, a janela flutuante de busca e o arrasto da barra lateral. A ferramenta de clique não
+   alcança a IDE nesta máquina.
+2. **Menu nativo do macOS × gravador:** teclas que também são atalho do menu (`Cmd+W`, `Cmd+,`) podem
+   ser consumidas pelo menu antes de chegar ao gravador.
+3. **Importar arquivos reais** do autor (os testes usam fixtures escritas à mão).
+4. **Queda do app em Debug** de 2026-12-21 18:34. Deixada para depois por decisão do autor.
+5. **Testes instáveis sob a carga da suíte inteira:** `ErrorUnderlineFlowTests` (debounce),
+   `FileWatchingTests` (integração, timeout), os dois do `ClaudeSessionTests` e a recarga do explorer.
+   Todos passaram isolados e na rodada seguinte.
+6. **Windows e Linux:** nada rodado fora do macOS arm64. As variantes de tecla por sistema têm teste,
+   mas o roteador e o Shift duplo não foram vistos lá.
+
+## Recomendações para as próximas fases
+
+1. **Fase 1E (executar e depurar):** registrar os comandos novos com id estável desde o começo e pôr
+   as teclas nos três presets e nas tabelas dos importadores, com os ids de ação conferidos na fonte de
+   cada IDE como na E3.
+2. **Corrigir os testes instáveis** antes de a suíte crescer de novo: a suíte passou de 997 para 1352
+   testes com o módulo de banco.
+3. **Uma rodada de conferência na tela** com o autor ao fim da 1E, cobrindo as pendências acima.
