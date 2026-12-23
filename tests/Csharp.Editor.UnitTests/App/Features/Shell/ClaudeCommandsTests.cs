@@ -30,6 +30,25 @@ public sealed class ClaudeCommandsTests
         shell.Claude.SolutionName.ShouldNotBeNull();
     }
 
+    [Fact(DisplayName = "Deve esconder o painel pelo botão de fechar")]
+    [Trait("Category", "Success")]
+    public async Task Close_PanelVisible_ShouldHidePanel()
+    {
+        // Arrange
+        await using var harness = new ShellHarness();
+        var shell = harness.CreateViewModel();
+        await shell.OpenAsync(harness.Solution);
+        await harness.Commands.ExecuteAsync(CommandIds.ClaudeToggle);
+        var visibleBefore = shell.ToolWindows.IsClaudeVisible;
+
+        // Act
+        shell.Claude.CloseCommand!.Execute(null);
+
+        // Assert
+        visibleBefore.ShouldBeTrue();
+        shell.ToolWindows.IsClaudeVisible.ShouldBeFalse();
+    }
+
     [Fact(DisplayName = "Deve abrir o Claude numa aba nova do terminal, digitando o comando uma vez só")]
     [Trait("Category", "Success")]
     public async Task OpenInTerminal_SolutionOpen_ShouldTypeClaudeOnce()

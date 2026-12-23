@@ -328,4 +328,104 @@ public sealed class TableTabViewModelTests
         await Should.NotThrowAsync(loading);
         await _client.DidNotReceiveWithAnyArgs().TablePageAsync(default!, default!, default, default, TestContext.Current.CancellationToken);
     }
+
+    [Fact(DisplayName = "Deve mostrar o carregamento desde a leitura da estrutura até chegarem as linhas")]
+    [Trait("Category", "Success")]
+    public async Task BugFix_Opening_ShouldShowLoadingUntilRowsArrive()
+    {
+        // Arrange
+        var details = new TaskCompletionSource<Result<TableDetails>>();
+        var page = new TaskCompletionSource<Result<TablePage>>();
+        _client.TableAsync("c1", "loja", "cliente", Arg.Any<CancellationToken>()).Returns(details.Task);
+        _client.TablePageAsync("c1", Arg.Any<TableQuery>(), Arg.Any<int>(), Arg.Any<int>(), Arg.Any<CancellationToken>()).Returns(page.Task);
+        var tab = new TableTabViewModel(_client, _connection, _table);
+
+        // Act
+        var loading = tab.LoadAsync();
+        var duringDetails = tab.Placeholder;
+        details.SetResult(Details);
+        await Task.Yield();
+        var duringPageIsLoading = tab.IsLoading;
+        page.SetResult(TablePageFaker.Customers(3));
+        await loading;
+
+        // Assert
+        duringDetails.ShouldNotBeNull().IsLoading.ShouldBeTrue();
+        duringDetails.Title.ShouldBe("Lendo a estrutura de cliente…");
+        duringPageIsLoading.ShouldBeTrue();
+        tab.Placeholder.ShouldBeNull();
+        tab.IsLoading.ShouldBeFalse();
+    }
+
+    [Theory(DisplayName = "Deve dizer que não há linhas e oferecer limpar os filtros só quando houver filtro")]
+    [Trait("Category", "Success")]
+    [InlineData(false, "Nenhuma linha")]
+    [InlineData(true, "Nenhuma linha com esses filtros")]
+    public async Task Placeholder_NoRows_ShouldExplain(bool filtered, string title)
+    {
+        // Arrange
+        _client.TablePageAsync("c1", Arg.Any<TableQuery>(), Arg.Any<int>(), Arg.Any<int>(), Arg.Any<CancellationToken>())
+            .Returns(Task.FromResult<Result<TablePage>>(TablePageFaker.Customers(0)));
+
+        // Act
+        var tab = await LoadedAsync(filtered ? [new ColumnFilter("nome", FilterOperator.Equals, ["x"])] : null);
+
+        // Assert
+        var placeholder = tab.Placeholder.ShouldNotBeNull();
+        placeholder.Kind.ShouldBe(PlaceholderKind.Empty);
+        placeholder.Title.ShouldBe(title);
+        placeholder.CanClearFilters.ShouldBe(filtered);
+    }
+
+    [Fact(DisplayName = "Deve mostrar a falha ao abrir no centro, sem repetir na faixa, e carregar ao tentar de novo")]
+    [Trait("Category", "Failed")]
+    public async Task ReloadAsync_AfterOpenFailed_ShouldLoadEverything()
+    {
+        // Arrange
+        _client.TableAsync("c1", "loja", "cliente", Arg.Any<CancellationToken>()).Returns(
+            Task.FromResult<Result<TableDetails>>(Error.Failure("ORA-03113", DataCodes.QueryFailed)),
+            Task.FromResult<Result<TableDetails>>(Details));
+        _client.TablePageAsync("c1", Arg.Any<TableQuery>(), Arg.Any<int>(), Arg.Any<int>(), Arg.Any<CancellationToken>()).Returns(
+            Task.FromResult<Result<TablePage>>(Error.Failure("ORA-03114", DataCodes.QueryFailed)),
+            Task.FromResult<Result<TablePage>>(TablePageFaker.Customers(3)));
+        var tab = await LoadedAsync();
+        var failed = tab.Placeholder;
+        var bannerWhenFailed = tab.ShowsError;
+        tab.Section = tab.Sections[1];
+        var structure = tab.Placeholder;
+
+        // Act
+        await tab.ReloadAsync();
+
+        // Assert
+        failed.ShouldNotBeNull().IsFailed.ShouldBeTrue();
+        failed.Detail.ShouldBe("ORA-03114");
+        bannerWhenFailed.ShouldBeFalse();
+        structure.ShouldNotBeNull().Detail.ShouldBe("ORA-03113");
+        tab.Placeholder.ShouldBeNull();
+        tab.Grid.Rows.Count.ShouldBe(3);
+    }
+
+    [Fact(DisplayName = "Deve mostrar a falha do DDL como erro, e não como código, e buscar ao tentar de novo")]
+    [Trait("Category", "Failed")]
+    public async Task ReloadAsync_AfterDdlFailed_ShouldLoadDdl()
+    {
+        // Arrange
+        _client.DdlAsync("c1", _table, Arg.Any<CancellationToken>()).Returns(
+            Task.FromResult<Result<string>>(Error.Failure("ORA-31603", DataCodes.QueryFailed)),
+            Task.FromResult<Result<string>>("CREATE TABLE cliente"));
+        var tab = await LoadedAsync();
+        tab.Section = tab.Sections[^1];
+        var failed = tab.Placeholder;
+        var codeWhenFailed = tab.ShowsDdl;
+
+        // Act
+        await tab.ReloadAsync();
+
+        // Assert
+        failed.ShouldNotBeNull().Detail.ShouldBe("ORA-31603");
+        codeWhenFailed.ShouldBeFalse();
+        tab.Ddl.ShouldBe("CREATE TABLE cliente");
+        tab.ShowsDdl.ShouldBeTrue();
+    }
 }

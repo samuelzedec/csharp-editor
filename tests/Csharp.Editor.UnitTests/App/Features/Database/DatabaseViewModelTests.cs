@@ -93,7 +93,7 @@ public sealed class DatabaseViewModelTests : IDisposable
         // Assert
         connection.ShouldNotBeNull().Profile.ShouldBe(_profile);
         await _client.Received(1).UnlockAsync(_profile.Id, password, true, Arg.Any<CancellationToken>());
-        viewModel.Notice.ShouldBeNull();
+        viewModel.Toasts.Items.ShouldBeEmpty();
     }
 
     [Fact(DisplayName = "Deve perguntar de novo dizendo o motivo quando a senha estiver errada")]
@@ -146,12 +146,12 @@ public sealed class DatabaseViewModelTests : IDisposable
         await viewModel.ConnectAsync(viewModel.Nodes[0], TestContext.Current.CancellationToken);
 
         // Assert
-        viewModel.Notice.ShouldBe("O cofre do sistema não guardou a senha; ela vale até fechar a IDE.");
+        viewModel.Toasts.Items[^1].Message.ShouldBe("O cofre do sistema não guardou a senha; ela vale até fechar a IDE.");
     }
 
     [Fact(DisplayName = "Deve mostrar o erro e marcar a conexão como falha quando o banco recusar")]
     [Trait("Category", "Failed")]
-    public async Task ConnectAsync_ConnectFailed_ShouldShowNotice()
+    public async Task ConnectAsync_ConnectFailed_ShouldShowToast()
     {
         // Arrange
         OpensWith(Error.Unavailable("host não responde", DataCodes.ConnectFailed));
@@ -162,7 +162,10 @@ public sealed class DatabaseViewModelTests : IDisposable
 
         // Assert
         viewModel.Nodes[0].State.ShouldBe(ConnectionState.Failed);
-        viewModel.Notice.ShouldBe($"{_profile.Name}: host não responde");
+        var toast = viewModel.Toasts.Items.ShouldHaveSingleItem();
+        toast.IsError.ShouldBeTrue();
+        toast.Title.ShouldBe($"{_profile.Name}: não foi possível conectar");
+        toast.Message.ShouldBe("host não responde");
         viewModel.Nodes.ShouldHaveSingleItem();
     }
 
@@ -333,7 +336,7 @@ public sealed class DatabaseViewModelTests : IDisposable
         // Assert
         added.ShouldBe(0);
         viewModel.Profiles.Select(profile => profile.Name).ShouldBe([_profile.Name, "Produção", "Teste"]);
-        viewModel.Notice.ShouldBe("As conexões do OraView já estão aqui.");
+        viewModel.Toasts.Items[^1].Message.ShouldBe("As conexões do OraView já estão aqui.");
     }
 
     [Fact(DisplayName = "Deve avisar quando o arquivo do OraView não puder ser lido")]
@@ -351,7 +354,7 @@ public sealed class DatabaseViewModelTests : IDisposable
 
         // Assert
         added.ShouldBe(0);
-        viewModel.Notice.ShouldBe("Não consegui ler as conexões do OraView.");
+        viewModel.Toasts.Items[^1].Message.ShouldBe("Não consegui ler as conexões do OraView.");
     }
 
     [Fact(DisplayName = "Deve oferecer só as connection strings da solução que ainda não viraram conexão")]
@@ -437,7 +440,7 @@ public sealed class DatabaseViewModelTests : IDisposable
 
     [Fact(DisplayName = "Deve avisar que falta conexão quando não há nenhuma para o SQL do código")]
     [Trait("Category", "Failed")]
-    public async Task ChooseForCodeAsync_NoProfiles_ShouldShowNotice()
+    public async Task ChooseForCodeAsync_NoProfiles_ShouldShowToast()
     {
         // Arrange
         _store.LoadAsync(Arg.Any<CancellationToken>()).Returns(ConnectionList.Empty);
@@ -448,6 +451,58 @@ public sealed class DatabaseViewModelTests : IDisposable
 
         // Assert
         connection.ShouldBeNull();
-        viewModel.Notice.ShouldBe("Crie uma conexão no painel Banco de dados para usar o SQL do código.");
+        viewModel.Toasts.Items[^1].Message.ShouldBe("Crie uma conexão no painel Banco de dados para usar o SQL do código.");
+    }
+
+    [Fact(DisplayName = "Deve mostrar a falha ao listar num aviso flutuante, sem pôr o erro na árvore, e listar ao tentar de novo")]
+    [Trait("Category", "Failed")]
+    public async Task ToggleAsync_ObjectsFailed_ShouldShowToastAndAllowRetry()
+    {
+        // Arrange
+        OpensWith(OpenResultFaker.Of("loja").Generate());
+        var viewModel = await LoadedAsync();
+        await viewModel.ActivateAsync(viewModel.Nodes[0], TestContext.Current.CancellationToken);
+        var tables = viewModel.Nodes.First(node => node.Name == "Tabelas");
+        var objects = SchemaObjectFaker.Of("loja", ObjectKind.Table).Generate(2);
+        _client.ObjectsAsync(Arg.Any<string>(), "loja", ObjectKind.Table, Arg.Any<CancellationToken>()).Returns(
+            Task.FromResult<Result<IReadOnlyList<SchemaObject>>>(Error.Failure("ORA-00942", DataCodes.QueryFailed)),
+            Task.FromResult<Result<IReadOnlyList<SchemaObject>>>(objects));
+
+        // Act
+        await viewModel.ToggleAsync(tables, TestContext.Current.CancellationToken);
+        var expandedAfterFailure = tables.IsExpanded;
+        var messagesAfterFailure = viewModel.Nodes.Count(node => node.Kind == DatabaseNodeKind.Message);
+        await viewModel.ToggleAsync(tables, TestContext.Current.CancellationToken);
+
+        // Assert
+        viewModel.Toasts.Items.ShouldHaveSingleItem().Message.ShouldBe("ORA-00942");
+        expandedAfterFailure.ShouldBeFalse();
+        messagesAfterFailure.ShouldBe(0);
+        tables.IsExpanded.ShouldBeTrue();
+        viewModel.Nodes.Count(node => node.Kind == DatabaseNodeKind.Object).ShouldBe(2);
+    }
+
+    [Fact(DisplayName = "Deve ler os schemas de novo na conexão já aberta quando a primeira leitura falhou")]
+    [Trait("Category", "Failed")]
+    public async Task ToggleAsync_SchemasFailed_ShouldAllowRetryWithoutReconnecting()
+    {
+        // Arrange
+        OpensWith(OpenResultFaker.Of("loja").Generate());
+        _client.SchemasAsync(Arg.Any<string>(), Arg.Any<CancellationToken>()).Returns(
+            Task.FromResult<Result<IReadOnlyList<string>>>(Error.Failure("ORA-01013", DataCodes.QueryFailed)),
+            Task.FromResult<Result<IReadOnlyList<string>>>(new List<string> { "loja" }));
+        var viewModel = await LoadedAsync();
+        var root = viewModel.Nodes[0];
+
+        // Act
+        await viewModel.ToggleAsync(root, TestContext.Current.CancellationToken);
+        var expandedAfterFailure = root.IsExpanded;
+        await viewModel.ToggleAsync(root, TestContext.Current.CancellationToken);
+
+        // Assert
+        expandedAfterFailure.ShouldBeFalse();
+        viewModel.Toasts.Items.ShouldHaveSingleItem().Message.ShouldBe("ORA-01013");
+        viewModel.Nodes.ShouldContain(node => node.Kind == DatabaseNodeKind.Schema && node.Name == "loja");
+        await _client.Received(1).OpenAsync(_profile, Arg.Any<CancellationToken>());
     }
 }
