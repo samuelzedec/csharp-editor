@@ -1,0 +1,16 @@
+<keymap version="1" name="Base" parent="Mac OS X 10.5+">
+  <action id="ReformatCode">
+    <keyboard-shortcut first-keystroke="meta alt L" />
+  </action>
+  <action id="CommentByLineComment">
+    <keyboard-shortcut first-keystroke="meta SLASH" />
+    <keyboard-shortcut first-keystroke="control K" second-keystroke="control C" />
+  </action>
+  <action id="Rerun">
+    <keyboard-shortcut first-keystroke="control F5" />
+  </action>
+  <action id="ActivateTerminalToolWindow">
+    <keyboard-shortcut first-keystroke="alt F12" />
+    <mouse-shortcut keystroke="ctrl button1" />
+  </action>
+</keymap>

@@ -22,11 +22,14 @@ public sealed class ShortcutArchitectureTests
         // bytes do PTY), não como atalho: o roteador roda antes, na fase túnel (ADR-0014).
         // ResultGrid usa o KeyDown só para mover a célula com setas, Page Up/Down, Home e End sem
         // modificador, como um ListBox faz; atalhos da grade (copiar, seguir a chave) vêm do keymap.
+        // ShortcutRecorder grava a tecla pressionada no editor de atalhos (E4 da Fase 1D): só registra
+        // a tecla no view model, nenhuma ação roda dali.
         var allowed = new Dictionary<string, string>(StringComparer.Ordinal)
         {
             [Path.Combine("Features", "Database", "ResultGrid.cs")] = "KeyDown",
             [Path.Combine("Features", "Menu", "MenuBuilder.cs")] = "KeyGesture",
             [Path.Combine("Features", "Terminal", "TerminalView.cs")] = "KeyDown",
+            [Path.Combine("Features", "Settings", "ShortcutRecorder.cs")] = "KeyDown",
         };
 
         // Act

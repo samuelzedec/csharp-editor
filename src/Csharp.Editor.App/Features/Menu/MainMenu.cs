@@ -61,11 +61,11 @@ internal static class MainMenu
         ];
 
         if (!isMacOS)
-            file.AddRange([separator, Item(CommandIds.SettingsOpen), separator, Item(CommandIds.AppQuit)]);
+            file.AddRange([separator, Item(CommandIds.SettingsOpen), Item(CommandIds.KeymapOpenUserFile), Item(CommandIds.KeymapImport), separator, Item(CommandIds.AppQuit)]);
 
         List<MenuGroup> groups = [];
         if (isMacOS)
-            groups.Add(new MenuGroup("App", [Item(CommandIds.AppAbout), separator, Item(CommandIds.SettingsOpen), separator, Item(CommandIds.AppQuit)]));
+            groups.Add(new MenuGroup("App", [Item(CommandIds.AppAbout), separator, Item(CommandIds.SettingsOpen), Item(CommandIds.KeymapOpenUserFile), Item(CommandIds.KeymapImport), separator, Item(CommandIds.AppQuit)]));
 
         groups.AddRange(
         [
@@ -90,6 +90,15 @@ internal static class MainMenu
                 separator,
                 Item(CommandIds.CodeFormatDocument),
                 Item(CommandIds.CodeFormatSelection),
+            ]),
+            new MenuGroup("Navegar",
+            [
+                Item(CommandIds.CommandsPalette),
+                Item(CommandIds.SearchEverywhere),
+                separator,
+                Item(CommandIds.SearchFiles),
+                Item(CommandIds.SearchSymbols),
+                Item(CommandIds.FilesRecent),
             ]),
             new MenuGroup("Exibir",
             [

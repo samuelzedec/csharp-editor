@@ -93,7 +93,7 @@ Como ficou na entrega:
   | `Mod+Enter` | executa a seleção, ou a instrução do cursor |
   | `Mod+Shift+Enter` | executa o script, parando na primeira instrução que falhar |
   | `Mod+E` | mostra o plano |
-  | `Esc` | cancela a execução |
+  | `Mod+F2` | cancela a execução (`Esc` na grade de resultados) |
 
   O completar continua no `Ctrl+Space` e ao digitar.
 - **Resultados** é a terceira visão do painel de baixo, ao lado de Problemas, Terminal e Testes (`Mod+9`; o `Mod+8` é dos Testes).
@@ -179,7 +179,7 @@ Como ficou na entrega:
     por isso não depende do `GENERIC_PLAN` do 16+.
 - **Comandos.**
   - `database.openTableInCode` e `database.explainInCode` ficam no menu **Banco de dados**.
-    `Mod+E` no editor C# vê o plano, como no console.
+    `Mod+Alt+E` no editor C# vê o plano (o `Mod+E` ali é Arquivos recentes, da Fase 1D).
   - No menu de ações rápidas (Alt+Enter), "Abrir a tabela do SQL" e "Ver o plano do SQL" aparecem
     depois das ações do Roslyn quando o cursor está numa string com SQL. O editor não tem menu de
     botão direito; o Alt+Enter faz esse papel, como no Rider.
@@ -196,7 +196,7 @@ Como ficou na entrega:
 ## Comandos e atalhos
 
 Toda ação é um comando (ADR-0009), no menu **Banco de dados**. Atalhos de partida, no contexto do
-console: Mod+Enter executa, Mod+Shift+Enter executa o script, Mod+E mostra o plano, Esc cancela.
+console: Mod+Enter executa, Mod+Shift+Enter executa o script, Mod+E mostra o plano, Mod+F2 cancela.
 
 ## Fora de escopo
 

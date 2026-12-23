@@ -11,6 +11,7 @@
         xmlns:layout="using:Csharp.Editor.App.Features.Layout"
         xmlns:terminal="using:Csharp.Editor.App.Features.Terminal"
         xmlns:tests="using:Csharp.Editor.App.Features.Tests"
+        xmlns:search="using:Csharp.Editor.App.Features.Search"
         x:Class="Csharp.Editor.App.Features.Shell.MainWindow"
         x:DataType="shell:MainWindowViewModel"
         x:CompileBindings="True"
@@ -95,6 +96,8 @@
         <Panel IsVisible="{Binding !IsSolutionOpen}">
           <welcome:WelcomeView DataContext="{Binding Welcome}" />
         </Panel>
+
+        <search:QuickPickView DataContext="{Binding QuickPick}" />
       </Panel>
     </ContentControl>
 

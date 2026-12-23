@@ -1,0 +1,6 @@
+<keymap version="1" name="Minha Rider" parent="Base">
+  <action id="ReformatCode">
+    <keyboard-shortcut first-keystroke="meta shift F" />
+  </action>
+  <action id="GotoDeclaration" />
+</keymap>

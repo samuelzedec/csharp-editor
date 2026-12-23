@@ -9,6 +9,7 @@ internal enum SettingsSection
 {
     General,
     Editor,
+    Shortcuts,
 }
 
 /// <summary>Opção de ComboBox: o texto exibido vem de <see cref="ToString"/>.</summary>
@@ -25,13 +26,24 @@ internal sealed partial class SettingsViewModel : ObservableObject
 {
     private readonly SettingsService _settings;
     private readonly EditorWorkspaceViewModel? _editor;
+    private readonly Commands.KeymapProvider? _keymaps;
     private bool _loading;
 
-    public SettingsViewModel(SettingsService settings, EditorWorkspaceViewModel? editor = null)
+    public SettingsViewModel(
+        SettingsService settings,
+        EditorWorkspaceViewModel? editor = null,
+        Commands.KeymapProvider? keymaps = null,
+        Commands.CommandRegistry? commands = null,
+        Infrastructure.IUiDispatcher? ui = null)
     {
+        if (keymaps is not null && commands is not null && ui is not null)
+            Shortcuts = new ShortcutsEditorViewModel(keymaps, commands, ui);
+
         _settings = settings;
         _editor = editor;
+        _keymaps = keymaps;
         Load(settings.Current);
+        SyncKeymapPreset();
         settings.Changed += Load;
         if (editor is not null)
             editor.PropertyChanged += (_, e) =>
@@ -62,6 +74,17 @@ internal sealed partial class SettingsViewModel : ObservableObject
 
     [ObservableProperty]
     public partial Choice<StartupBehavior>? OnStartup { get; set; }
+
+    public IReadOnlyList<Commands.KeymapPreset> KeymapPresets => Commands.KeymapProvider.Presets;
+
+    /// <summary>Preset de atalhos: gravado no <c>keymap.json</c>, não no <c>settings.json</c>.</summary>
+    [ObservableProperty]
+    public partial Commands.KeymapPreset? SelectedKeymapPreset { get; set; }
+
+    public string? KeymapFilePath => _keymaps?.UserFilePath;
+
+    /// <summary>Editor de atalhos (nulo sem keymap, como em testes que não precisam dele).</summary>
+    public ShortcutsEditorViewModel? Shortcuts { get; }
 
     [ObservableProperty]
     public partial bool InsertSpaces { get; set; }
@@ -130,6 +153,8 @@ internal sealed partial class SettingsViewModel : ObservableObject
 
     public void RequestSection(SettingsSection section)
     {
+        SyncKeymapPreset();
+        Shortcuts?.Rebuild();
         PendingSection = section;
         SectionRequested?.Invoke(section);
     }
@@ -164,6 +189,23 @@ internal sealed partial class SettingsViewModel : ObservableObject
         OnPropertyChanged(nameof(IndentationNotice));
     }
 
+    /// <summary>Lê o preset em uso (o <c>keymap.json</c> pode ter mudado à mão desde a última vez).</summary>
+    private void SyncKeymapPreset()
+    {
+        if (_keymaps is null)
+            return;
+
+        _loading = true;
+        try
+        {
+            SelectedKeymapPreset = KeymapPresets.FirstOrDefault(preset => preset.Name == _keymaps.PresetName);
+        }
+        finally
+        {
+            _loading = false;
+        }
+    }
+
     /// <summary>Monta as configurações a partir dos campos atuais.</summary>
     public UserSettings ToSettings(UserSettings current) => current with
     {
@@ -191,6 +233,14 @@ internal sealed partial class SettingsViewModel : ObservableObject
         base.OnPropertyChanged(e);
         if (_loading || e.PropertyName is nameof(IndentationNotice) or nameof(Saving) or nameof(RootDirectory))
             return;
+
+        if (e.PropertyName == nameof(SelectedKeymapPreset))
+        {
+            if (_keymaps is not null && SelectedKeymapPreset is { } preset && preset.Name != _keymaps.PresetName)
+                Saving = _keymaps.SetPresetAsync(preset.Name, CancellationToken.None);
+
+            return;
+        }
 
         Saving = _settings.UpdateAsync(ToSettings, CancellationToken.None);
     }

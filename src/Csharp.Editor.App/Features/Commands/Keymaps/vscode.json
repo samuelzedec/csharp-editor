@@ -1,0 +1,26 @@
+{
+  "$comment": "Preset VS Code, por cima de common.json. Só teclas confirmadas em code.visualstudio.com/docs/reference/default-keybindings (2026-12-22); ações sem atalho documentado ficam sem atalho. 'key' é a tecla de Windows/Linux e 'mac' a do macOS.",
+  "bindings": [
+    { "key": "Ctrl+O", "mac": "Cmd+O", "command": "solution.open" },
+    { "key": "Ctrl+,", "mac": "Cmd+,", "command": "settings.open" },
+    { "key": "Ctrl+Shift+C", "mac": "Cmd+Shift+C", "command": "terminal.openExternal" },
+    { "key": "Ctrl+K P", "mac": "Cmd+K P", "command": "explorer.copyPath", "when": "explorerFocus" },
+    { "key": "F12", "command": "editor.goToDefinition", "when": "editorFocus" },
+    { "key": "Ctrl+F4", "mac": "Cmd+W", "command": "editor.closeTab" },
+    { "key": "Ctrl+K S", "mac": "Cmd+Alt+S", "command": "editor.saveAll" },
+    { "mac": "Cmd+Q", "command": "app.quit" },
+    { "key": "Ctrl+Y", "mac": "Cmd+Shift+Z", "command": "edit.redo" },
+    { "key": "Ctrl+/", "mac": "Cmd+/", "command": "editor.toggleComment", "when": "editorFocus" },
+    { "key": "Shift+Alt+F", "command": "code.formatDocument", "when": "editorFocus" },
+    { "key": "Ctrl+K Ctrl+F", "mac": "Cmd+K Cmd+F", "command": "code.formatSelection", "when": "editorFocus" },
+    { "key": "Ctrl+.", "mac": "Cmd+.", "command": "code.quickActions", "when": "editorFocus" },
+    { "key": "F2", "command": "code.rename", "when": "editorFocus" },
+    { "key": "Ctrl+Shift+V", "mac": "Cmd+Shift+V", "command": "markdown.togglePreview" },
+    { "key": "Ctrl+Shift+E", "mac": "Cmd+Shift+E", "command": "view.toggleExplorer" },
+    { "key": "Ctrl+Shift+M", "mac": "Cmd+Shift+M", "command": "view.toggleProblems" },
+    { "key": "Ctrl+`", "command": "view.toggleTerminal" },
+    { "key": "Ctrl+Shift+P", "mac": "Cmd+Shift+P", "command": "commands.palette" },
+    { "key": "Ctrl+P", "mac": "Cmd+P", "command": "search.files" },
+    { "key": "Ctrl+T", "mac": "Cmd+T", "command": "search.symbols" }
+  ]
+}

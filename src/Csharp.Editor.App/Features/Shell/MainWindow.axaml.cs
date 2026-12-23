@@ -39,6 +39,7 @@ internal sealed partial class MainWindow : Window
         BottomSplitter.DragCompleted += (_, _) => viewModel.ToolWindows.ResizeBottom(CenterArea.RowDefinitions[BottomRow].ActualHeight);
         ApplyLayout(viewModel.ToolWindows);
         viewModel.Welcome.RecentsChanged += () => BuildMenus(menus);
+        viewModel.KeymapChanged += () => BuildMenus(menus);
         Opened += async (_, _) =>
         {
             RequestAnimationFrame(_ => metrics.RecordElapsed("startup.window_visible", Infrastructure.Metrics.MetricsLog.ProcessStart));

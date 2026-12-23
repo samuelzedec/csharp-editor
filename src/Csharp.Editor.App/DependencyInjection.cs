@@ -68,6 +68,7 @@ internal static class DependencyInjection
             services.AddSingleton<RenameViewModel>();
             services.AddSingleton<SettingsViewModel>();
             services.AddSingleton<IExplorerStateStore, ExplorerStateStore>();
+            services.AddSingleton<Features.Search.ISearchHistoryStore, Features.Search.SearchHistoryStore>();
             services.AddSingleton<IFileTrash, SystemFileTrash>();
             services.AddSingleton<ExplorerViewModel>();
             services.AddSingleton<Features.Layout.ILayoutStore, Features.Layout.LayoutStore>();

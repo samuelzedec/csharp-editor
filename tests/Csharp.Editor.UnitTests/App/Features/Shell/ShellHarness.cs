@@ -42,6 +42,7 @@ internal sealed class ShellHarness : IAsyncDisposable
         Settings = new SettingsService(new JsonFileStore(NullLogger<JsonFileStore>.Instance), paths);
         _diagnostics = new DiagnosticsFeature(_sync);
         _metrics = new MetricsLog(paths);
+        Keymaps = new KeymapProvider(NullLogger<KeymapProvider>.Instance, Path.Combine(paths.UserDataDirectory, KeymapProvider.UserFileName), Commands, TimeSpan.FromMilliseconds(50));
         Host.OpenAsync(Arg.Any<string>(), Arg.Any<CancellationToken>()).Returns(Result.Success());
         Host.Target.Returns(new SolutionTarget(Root, Solution, []));
     }
@@ -68,7 +69,7 @@ internal sealed class ShellHarness : IAsyncDisposable
 
     public InMemoryClaudeStore ClaudeStates { get; } = new();
 
-    public KeymapProvider Keymaps { get; } = new(NullLogger<KeymapProvider>.Instance);
+    public KeymapProvider Keymaps { get; }
 
     public FakeTerminalLauncher Terminals { get; } = new();
 
@@ -99,7 +100,7 @@ internal sealed class ShellHarness : IAsyncDisposable
             Settings,
             _diagnostics,
             _metrics,
-            new SettingsViewModel(Settings, editor),
+            new SettingsViewModel(Settings, editor, Keymaps, Commands, new InlineDispatcher()),
             new WelcomeViewModel(Recents),
             editor,
             new ExplorerViewModel(new InlineDispatcher(), trash: Trash),
@@ -116,6 +117,7 @@ internal sealed class ShellHarness : IAsyncDisposable
 
     public async ValueTask DisposeAsync()
     {
+        Keymaps.Dispose();
         await _metrics.DisposeAsync();
         await _diagnostics.DisposeAsync();
         await _sync.DisposeAsync();
@@ -186,6 +188,20 @@ internal sealed class ShellHarness : IAsyncDisposable
         public void ShowSettings(SettingsViewModel settings) => SettingsShown = settings;
 
         public Task ShowAboutAsync() => Task.CompletedTask;
+
+        public string? KeymapSource { get; set; }
+
+        public bool ApplyKeymapImport { get; set; } = true;
+
+        public Csharp.Editor.App.Features.Commands.Import.KeymapImportPreview? KeymapPreview { get; private set; }
+
+        public Task<string?> PickKeymapSourceAsync(IReadOnlyList<Csharp.Editor.App.Features.Commands.Import.KeymapSource> found) => Task.FromResult(KeymapSource);
+
+        public Task<Csharp.Editor.App.Features.Commands.Import.KeymapImportReport?> ConfirmKeymapImportAsync(Csharp.Editor.App.Features.Commands.Import.KeymapImportPreview preview)
+        {
+            KeymapPreview = preview;
+            return Task.FromResult(ApplyKeymapImport ? preview.Converted ?? preview.Original : null);
+        }
     }
 
     internal sealed class InlineDispatcher : IUiDispatcher

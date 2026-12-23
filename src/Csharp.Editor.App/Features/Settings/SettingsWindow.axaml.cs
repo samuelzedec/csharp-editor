@@ -26,7 +26,12 @@ internal sealed partial class SettingsWindow : Window
 
     private void ShowSection(SettingsSection section)
     {
-        Control target = section == SettingsSection.Editor ? EditorSection : GeneralSection;
+        Control target = section switch
+        {
+            SettingsSection.Editor => EditorSection,
+            SettingsSection.Shortcuts => ShortcutsSection,
+            _ => GeneralSection,
+        };
         target.BringIntoView();
     }
 }

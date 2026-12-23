@@ -12,6 +12,19 @@ internal static class CommandIds
     public const string SolutionOpenFolder = "solution.openFolder";
     public const string SolutionClose = "solution.close";
     public const string SettingsOpen = "settings.open";
+    public const string KeymapOpenUserFile = "keymap.openUserFile";
+    public const string KeymapImport = "keymap.import";
+    public const string CommandsPalette = "commands.palette";
+    public const string SearchEverywhere = "search.everywhere";
+    public const string SearchFiles = "search.files";
+    public const string SearchSymbols = "search.symbols";
+    public const string FilesRecent = "files.recent";
+    public const string QuickPickNext = "quickPick.next";
+    public const string QuickPickPrevious = "quickPick.previous";
+    public const string QuickPickAccept = "quickPick.accept";
+    public const string QuickPickClose = "quickPick.close";
+    public const string QuickPickNextTab = "quickPick.nextTab";
+    public const string QuickPickPreviousTab = "quickPick.previousTab";
     public const string TerminalOpenExternal = "terminal.openExternal";
     public const string TerminalCopy = "terminal.copy";
     public const string TerminalPaste = "terminal.paste";
@@ -142,4 +155,6 @@ internal static class CommandContexts
     public const string ClaudeInput = "claudeInput";
     public const string ReviewComment = "reviewComment";
     public const string Tests = "testsFocus";
+
+    public const string QuickPick = "quickPick";
 }

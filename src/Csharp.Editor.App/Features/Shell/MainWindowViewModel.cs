@@ -68,8 +68,19 @@ internal sealed partial class MainWindowViewModel : ObservableObject
         Infrastructure.ShellEnvironment? shellEnvironment = null,
         DatabaseViewModel? database = null,
         SqlConsoles? consoles = null,
-        Database.Agent.AgentDatabases? agentDatabases = null)
+        Database.Agent.AgentDatabases? agentDatabases = null,
+        Search.ISearchHistoryStore? searchHistory = null)
     {
+        QuickPick = new Search.QuickPickViewModel(
+            commands,
+            keymaps,
+            searchHistory ?? new Search.InMemorySearchHistoryStore(),
+            ui,
+            new Search.QuickPickSources(
+                () => IsSolutionOpen ? Explorer?.Target : null,
+                () => Editor?.ActiveTab?.FilePath,
+                (query, cancellationToken) => Editor!.SymbolsAsync(query, cancellationToken),
+                async (path, position) => await Editor!.OpenAsync(path, position)));
         _testMarkers = testMarkers;
         _shellEnvironment = shellEnvironment;
         (_restore, _urls) = (restore, urls);
@@ -93,7 +104,13 @@ internal sealed partial class MainWindowViewModel : ObservableObject
         (_commands, _keymaps, _terminal) = (commands, keymaps, terminal);
         (_settings, _settingsPanel) = (settings, settingsPanel);
         settings.Changed += ApplySettings;
+        keymaps.Changed += () => _ui.Post(OnKeymapChanged);
         (Welcome, Editor, Explorer, Problems, StatusBar) = (welcome, editor, explorer, problems, statusBar);
+        editor.PropertyChanged += (_, e) =>
+        {
+            if (e.PropertyName == nameof(EditorWorkspaceViewModel.ActiveTab) && editor.ActiveTab is { } tab)
+                QuickPick.RecordFile(tab.FilePath);
+        };
 
         _metrics = metrics;
         _host.StatusChanged += status => _ui.Post(() => StatusBar.Status = status);
@@ -446,8 +463,77 @@ internal sealed partial class MainWindowViewModel : ObservableObject
         Tests.CancelTip = TipOf(CommandIds.TestsCancel, _commands.TitleOf(CommandIds.TestsCancel) ?? Tests.CancelTip);
     }
 
+    /// <summary>O keymap mudou (arquivo do usuário salvo): menus, tooltips e aviso dos atalhos ignorados.</summary>
+    public event Action? KeymapChanged;
+
+    private const string KeymapNoticePrefix = "Keymap: ";
+
+    private void OnKeymapChanged()
+    {
+        BuildSideBar();
+        var problems = _keymaps.Problems;
+        if (problems.Count > 0)
+        {
+            var notice = $"{KeymapNoticePrefix}{problems.Count} aviso(s). {string.Join(" ", problems.Take(3))}";
+            Editor.Notice = notice;
+            if (!IsSolutionOpen)
+                Welcome.Notification = notice;
+        }
+        else if (Editor.Notice?.StartsWith(KeymapNoticePrefix, StringComparison.Ordinal) == true)
+        {
+            Editor.Notice = null;
+        }
+
+        KeymapChanged?.Invoke();
+    }
+
+    private async Task OpenUserKeymapAsync()
+    {
+        if (await _keymaps.EnsureUserFileAsync(CancellationToken.None) is { } path)
+            await Editor.OpenAsync(path);
+    }
+
+    /// <summary>Importa o keymap de outra IDE: escolhe a origem, mostra o relatório e só grava se confirmado.</summary>
+    private async Task ImportKeymapAsync()
+    {
+        var found = await Task.Run(() => Commands.Import.KeymapSources.Detect(Commands.Import.KeymapSources.ConfigRoot()));
+        if (await _dialogs.PickKeymapSourceAsync(found) is not { } path)
+            return;
+
+        var isMacOS = OperatingSystem.IsMacOS();
+        var read = await Task.Run(() => Commands.Import.KeymapSources.Read(path));
+        if (read.IsFailure)
+        {
+            ShowKeymapNotice($"Importar keymap: {read.Error.Message}");
+            return;
+        }
+
+        var preview = await Task.Run(() => Commands.Import.KeymapImporter.Preview(read.Value, isMacOS));
+        if (await _dialogs.ConfirmKeymapImportAsync(preview) is not { } report)
+            return;
+
+        await _keymaps.ImportAsync(report, CancellationToken.None);
+        ShowKeymapNotice($"Keymap importado de {report.Source}: {report.File.Add?.Count ?? 0} atalho(s) somado(s) e {report.File.Remove?.Count ?? 0} removido(s) do preset.");
+    }
+
+    private static Task Run(Action action)
+    {
+        action();
+        return Task.CompletedTask;
+    }
+
+    private void ShowKeymapNotice(string notice)
+    {
+        Editor.Notice = notice;
+        if (!IsSolutionOpen)
+            Welcome.Notification = notice;
+    }
+
     /// <summary>Texto com o atalho efetivo entre parênteses, quando o comando tem um.</summary>
     private string TipOf(string commandId, string text) => _keymaps.Current?.GestureFor(commandId) is [var stroke] ? $"{text} ({stroke.ToDisplayString(OperatingSystem.IsMacOS())})" : text;
+
+    /// <summary>Command palette, Search Everywhere e arquivos recentes (janela flutuante única).</summary>
+    public Search.QuickPickViewModel QuickPick { get; }
 
     /// <summary>Engrenagem no canto superior direito da barra de título.</summary>
     [ObservableProperty]
@@ -721,6 +807,19 @@ internal sealed partial class MainWindowViewModel : ObservableObject
             _dialogs.ShowSettings(_settingsPanel);
             return Task.CompletedTask;
         });
+        _commands.Register(CommandIds.CommandsPalette, "Mostrar todas as ações…", _ => QuickPick.OpenAsync(Search.QuickPickMode.Palette));
+        _commands.Register(CommandIds.SearchEverywhere, "Buscar em tudo…", _ => QuickPick.OpenAsync(Search.QuickPickMode.Everywhere), _ => IsSolutionOpen);
+        _commands.Register(CommandIds.SearchFiles, "Buscar arquivo…", _ => QuickPick.OpenAsync(Search.QuickPickMode.Everywhere, Search.QuickPickTab.Files), _ => IsSolutionOpen);
+        _commands.Register(CommandIds.SearchSymbols, "Buscar símbolo…", _ => QuickPick.OpenAsync(Search.QuickPickMode.Everywhere, Search.QuickPickTab.Symbols), _ => IsSolutionOpen);
+        _commands.Register(CommandIds.FilesRecent, "Arquivos recentes…", _ => QuickPick.OpenAsync(Search.QuickPickMode.RecentFiles), _ => IsSolutionOpen);
+        _commands.Register(CommandIds.QuickPickNext, "Próximo resultado", _ => Run(() => QuickPick.Move(1)), _ => QuickPick.IsOpen);
+        _commands.Register(CommandIds.QuickPickPrevious, "Resultado anterior", _ => Run(() => QuickPick.Move(-1)), _ => QuickPick.IsOpen);
+        _commands.Register(CommandIds.QuickPickAccept, "Abrir resultado", _ => QuickPick.AcceptAsync(), _ => QuickPick.IsOpen);
+        _commands.Register(CommandIds.QuickPickClose, "Fechar busca", _ => Run(QuickPick.Close), _ => QuickPick.IsOpen);
+        _commands.Register(CommandIds.QuickPickNextTab, "Próxima aba da busca", _ => Run(() => QuickPick.MoveTab(1)), _ => QuickPick.IsOpen);
+        _commands.Register(CommandIds.QuickPickPreviousTab, "Aba anterior da busca", _ => Run(() => QuickPick.MoveTab(-1)), _ => QuickPick.IsOpen);
+        _commands.Register(CommandIds.KeymapImport, "Importar keymap…", _ => ImportKeymapAsync(), _ => _keymaps.UserFilePath is not null);
+        _commands.Register(CommandIds.KeymapOpenUserFile, "Abrir keymap do usuário", _ => OpenUserKeymapAsync(), _ => IsSolutionOpen && _keymaps.UserFilePath is not null);
         _commands.Register(CommandIds.ViewToggleWhitespace, "Alternar espaços em branco (nunca, sempre, seleção)", _ => ToggleWhitespaceAsync());
         _commands.Register(CommandIds.SolutionOpen, "Abrir solução…", _ => OpenSolutionDialogAsync());
         _commands.Register(CommandIds.SolutionOpenFolder, "Abrir pasta…", _ => OpenFolderDialogAsync());
