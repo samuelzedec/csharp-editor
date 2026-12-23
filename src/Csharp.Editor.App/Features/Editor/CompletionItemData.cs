@@ -46,8 +46,42 @@ internal sealed class CompletionItemData(
         }
     }
 
-    public void Complete(TextArea textArea, ISegment completionSegment, EventArgs insertionRequestEventArgs) =>
-        textArea.Document.Replace(completionSegment, Entry.EffectiveInsertText);
+    /// <summary>
+    /// Insere o texto do item e, quando o servidor só calcula a edição ao aceitar (tag de comentário de
+    /// documentação, <c>override</c>), aplica a edição do resolve: na hora se já veio, senão quando chegar.
+    /// </summary>
+    public void Complete(TextArea textArea, ISegment completionSegment, EventArgs insertionRequestEventArgs)
+    {
+        var start = completionSegment.Offset;
+        var text = Entry.EffectiveInsertText;
+        textArea.Document.Replace(completionSegment, text);
+        var end = start + text.Length;
+        if (Entry.Edit is { } edit)
+            textArea.Caret.Offset = ServerEdits.ApplyAccepted(textArea.Document, edit, start, end);
+        else if (Entry.ResolveHandle is not null)
+            _ = ApplyWhenResolvedAsync(textArea, start, end);
+    }
+
+    private async Task ApplyWhenResolvedAsync(TextArea textArea, int start, int end)
+    {
+        var (document, length) = (textArea.Document, textArea.Document.TextLength);
+        try
+        {
+            var resolved = await resolve(Entry, cancellationToken);
+            if (resolved.IsFailure || resolved.Value.Edit is not { } edit)
+                return;
+
+            Entry = resolved.Value;
+            Dispatcher.UIThread.Post(() =>
+            {
+                if (ReferenceEquals(textArea.Document, document) && document.TextLength == length && textArea.Caret.Offset == end)
+                    textArea.Caret.Offset = ServerEdits.ApplyAccepted(document, edit, start, end);
+            });
+        }
+        catch (OperationCanceledException)
+        {
+        }
+    }
 
     private async Task ResolveAsync(TextBlock target)
     {

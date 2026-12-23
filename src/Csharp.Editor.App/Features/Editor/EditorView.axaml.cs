@@ -243,6 +243,12 @@ internal sealed partial class EditorView : UserControl
             topLevel.RequestAnimationFrame(_ => metrics.AddKeystroke(System.Diagnostics.Stopwatch.GetElapsedTime(typedAt).TotalMilliseconds));
         }
 
+        if (AutoInsertTrigger(e.Text) is { } trigger)
+        {
+            _ = AutoInsertAsync(trigger);
+            return;
+        }
+
         if (e.Text is not { Length: 1 } text || _completionWindow is not null)
             return;
 
@@ -257,6 +263,39 @@ internal sealed partial class EditorView : UserControl
         var previous = offset >= 2 ? Editor.Document.GetCharAt(offset - 2) : ' ';
         if ((char.IsLetter(typed) || typed == '_') && !IsIdentifierChar(previous))
             _ = ShowCompletionAsync(trigger: null);
+    }
+
+    /// <summary>
+    /// <c>/</c> que fecha um <c>///</c> sozinho na linha, ou Enter depois de uma linha <c>///</c>: o Roslyn
+    /// devolve o modelo do comentário de documentação ou a continuação com <c>///</c>.
+    /// </summary>
+    private char? AutoInsertTrigger(string? text)
+    {
+        var caret = Editor.TextArea.Caret;
+        var line = Editor.Document.GetLineByNumber(caret.Line);
+        if (text == "/")
+            return Editor.Document.GetText(line.Offset, caret.Offset - line.Offset).TrimStart() == "///" ? '/' : null;
+
+        if (text is not ("\n" or "\r\n" or "\r") || line.PreviousLine is not { } previous)
+            return null;
+
+        return Editor.Document.GetText(previous).TrimStart().StartsWith("///", StringComparison.Ordinal) ? '\n' : null;
+    }
+
+    /// <summary>Aplica o que o servidor inserir, se o texto e o cursor não mudaram enquanto ele respondia.</summary>
+    private async Task AutoInsertAsync(char typed)
+    {
+        if (_viewModel is null || _shownDocument is not { } document)
+            return;
+
+        var caret = Editor.TextArea.Caret;
+        var (offset, length) = (caret.Offset, Editor.Document.TextLength);
+        var result = await _viewModel.AutoInsertAsync(document, new TextPosition(caret.Line - 1, caret.Column - 1), typed, CancellationToken.None);
+        if (result.IsFailure || result.Value is not { } edit || !ReferenceEquals(document, _shownDocument)
+            || caret.Offset != offset || Editor.Document.TextLength != length)
+            return;
+
+        caret.Offset = ServerEdits.Apply(Editor.Document, edit);
     }
 
     private static bool IsIdentifierChar(char value) => char.IsLetterOrDigit(value) || value == '_';

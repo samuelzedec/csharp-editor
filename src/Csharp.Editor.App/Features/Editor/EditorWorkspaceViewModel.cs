@@ -106,6 +106,12 @@ internal sealed partial class EditorWorkspaceViewModel : ObservableObject
             : await _language.CompletionAsync(document.Uri, position, trigger, cancellationToken);
     }
 
+    /// <summary>Texto que o servidor insere depois de <c>///</c> ou de Enter num comentário de documentação.</summary>
+    public Task<Result<TextEditAtCaret?>> AutoInsertAsync(EditorDocumentViewModel document, TextPosition position, char typed, CancellationToken cancellationToken) =>
+        _language is null || document.LanguageId is null
+            ? Task.FromResult(Result<TextEditAtCaret?>.Success(null))
+            : _language.AutoInsertAsync(document.Uri, position, typed, document.Indentation.InsertSpaces, document.Indentation.InsertSpaces ? document.Indentation.Size : document.Indentation.TabWidth, cancellationToken);
+
     public Task<Result<CompletionEntry>> ResolveAsync(CompletionEntry entry, CancellationToken cancellationToken) =>
         _language is null ? Task.FromResult(Result<CompletionEntry>.Success(entry)) : _language.ResolveAsync(entry, cancellationToken);
 
