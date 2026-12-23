@@ -22,8 +22,8 @@
     <Setter Property="Opacity" Value="0.4" />
   </Style>
   <Style Selector="Button.DbTool PathIcon">
-    <Setter Property="Width" Value="13" />
-    <Setter Property="Height" Value="13" />
+    <Setter Property="Width" Value="11" />
+    <Setter Property="Height" Value="11" />
   </Style>
 
   <Style Selector="TextBox.DbFilter">
@@ -33,20 +33,9 @@
     <Setter Property="Padding" Value="8,3" />
   </Style>
 
-  <Style Selector="Border.DbNotice">
-    <Setter Property="Margin" Value="8,0,8,6" />
-    <Setter Property="Padding" Value="8,6" />
-    <Setter Property="CornerRadius" Value="4" />
-    <Setter Property="Background" Value="{DynamicResource Editor.Background.Raised}" />
-  </Style>
-  <Style Selector="Border.DbNotice TextBlock">
-    <Setter Property="FontSize" Value="12" />
-    <Setter Property="TextWrapping" Value="Wrap" />
-  </Style>
-
   <Style Selector="PathIcon.DbNodeIcon">
-    <Setter Property="Width" Value="13" />
-    <Setter Property="Height" Value="13" />
+    <Setter Property="Width" Value="12" />
+    <Setter Property="Height" Value="12" />
     <Setter Property="Foreground" Value="{DynamicResource Editor.Foreground.Muted}" />
   </Style>
   <Style Selector="PathIcon.DbNodeIcon.Connection">
@@ -165,6 +154,28 @@
     <Setter Property="BorderBrush" Value="{DynamicResource Editor.Error}" />
     <Setter Property="BorderThickness" Value="2,0,0,0" />
     <Setter Property="Padding" Value="10,6" />
+  </Style>
+  <Style Selector="StackPanel.DbPlaceholder">
+    <Setter Property="Spacing" Value="10" />
+    <Setter Property="MaxWidth" Value="460" />
+    <Setter Property="Margin" Value="24" />
+    <Setter Property="HorizontalAlignment" Value="Center" />
+    <Setter Property="VerticalAlignment" Value="Center" />
+  </Style>
+  <Style Selector="StackPanel.DbPlaceholder TextBlock, StackPanel.DbPlaceholder SelectableTextBlock">
+    <Setter Property="TextWrapping" Value="Wrap" />
+    <Setter Property="TextAlignment" Value="Center" />
+    <Setter Property="HorizontalAlignment" Value="Center" />
+  </Style>
+  <Style Selector="StackPanel.DbPlaceholder SelectableTextBlock">
+    <Setter Property="FontSize" Value="12" />
+    <Setter Property="Foreground" Value="{DynamicResource Editor.Foreground.Muted}" />
+  </Style>
+  <Style Selector="ProgressBar.DbLoading">
+    <Setter Property="Height" Value="3" />
+    <Setter Property="MinHeight" Value="3" />
+    <Setter Property="Foreground" Value="{DynamicResource Editor.Accent}" />
+    <Setter Property="Background" Value="{DynamicResource Editor.Border}" />
   </Style>
   <Style Selector="Border.ValuePanel">
     <Setter Property="Background" Value="{DynamicResource Editor.Background.Panel}" />

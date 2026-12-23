@@ -49,6 +49,9 @@ internal sealed class ResultGrid : Control
 {
     public static readonly StyledProperty<GridData?> DataProperty = AvaloniaProperty.Register<ResultGrid, GridData?>(nameof(Data));
 
+    /// <summary>Falso quando quem usa a grade já mostra o próprio aviso de vazio.</summary>
+    public static readonly StyledProperty<bool> ShowsEmptyTextProperty = AvaloniaProperty.Register<ResultGrid, bool>(nameof(ShowsEmptyText), defaultValue: true);
+
     private const double RowHeight = 22;
     private const double HeaderHeight = 26;
     private const double CellPadding = 8;
@@ -77,7 +80,7 @@ internal sealed class ResultGrid : Control
     {
         FocusableProperty.OverrideDefaultValue<ResultGrid>(true);
         ClipToBoundsProperty.OverrideDefaultValue<ResultGrid>(true);
-        AffectsRender<ResultGrid>(DataProperty);
+        AffectsRender<ResultGrid>(DataProperty, ShowsEmptyTextProperty);
     }
 
     public ResultGrid()
@@ -88,6 +91,12 @@ internal sealed class ResultGrid : Control
         LogicalChildren.Add(_horizontal);
         _vertical.PropertyChanged += OnBarChanged;
         _horizontal.PropertyChanged += OnBarChanged;
+    }
+
+    public bool ShowsEmptyText
+    {
+        get => GetValue(ShowsEmptyTextProperty);
+        set => SetValue(ShowsEmptyTextProperty, value);
     }
 
     public GridData? Data
@@ -485,7 +494,7 @@ internal sealed class ResultGrid : Control
         }
 
         context.DrawLine(border, new Point(0, HeaderHeight - 0.5), new Point(size.Width, HeaderHeight - 0.5));
-        if (data.Columns.Count > 0 && data.Rows.Count == 0)
+        if (ShowsEmptyText && data.Columns.Count > 0 && data.Rows.Count == 0)
         {
             var empty = Text("Nenhuma linha", new Typeface(FontFamily.Default), muted);
             context.DrawText(empty, new Point(_numbersWidth + CellPadding, HeaderHeight + CellPadding));

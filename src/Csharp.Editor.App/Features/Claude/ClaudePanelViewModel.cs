@@ -111,6 +111,9 @@ internal sealed partial class ClaudePanelViewModel : ObservableObject
 
     public ICommand? SendCommand { get; set; }
     public ICommand? StopCommand { get; set; }
+
+    /// <summary>Esconde o painel; as conversas continuam abertas.</summary>
+    public ICommand? CloseCommand { get; set; }
     public ICommand? NewSessionCommand { get; set; }
 
     /// <summary>Abre o Claude Code no terminal integrado (botão do aviso de conta não conectada).</summary>

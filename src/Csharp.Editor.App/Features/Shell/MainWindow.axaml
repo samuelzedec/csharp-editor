@@ -11,6 +11,7 @@
         xmlns:layout="using:Csharp.Editor.App.Features.Layout"
         xmlns:terminal="using:Csharp.Editor.App.Features.Terminal"
         xmlns:tests="using:Csharp.Editor.App.Features.Tests"
+        xmlns:toasts="using:Csharp.Editor.App.Features.Toasts"
         xmlns:search="using:Csharp.Editor.App.Features.Search"
         x:Class="Csharp.Editor.App.Features.Shell.MainWindow"
         x:DataType="shell:MainWindowViewModel"
@@ -27,7 +28,7 @@
   <Window.Resources>
     <DataTemplate x:Key="SideBarButton" x:DataType="layout:SideBarItem">
       <Button Classes="SideBarButton" Classes.Active="{Binding IsActive}" Command="{Binding Command}" ToolTip.Tip="{Binding ToolTip}" ToolTip.Placement="Right">
-        <Image Width="18" Height="18" Source="{Binding Icon, Converter={x:Static explorer:FileIconConverter.Instance}}" />
+        <Image Width="16" Height="16" Source="{Binding Icon, Converter={x:Static explorer:FileIconConverter.Instance}}" />
       </Button>
     </DataTemplate>
   </Window.Resources>
@@ -87,6 +88,7 @@
               </Panel>
             </Border>
           </Grid>
+          <toasts:ToastsView Grid.Column="3" Margin="16" DataContext="{Binding Toasts}" />
           <GridSplitter Name="ClaudeSplitter" Grid.Column="4" Classes="Splitter" ResizeDirection="Columns" />
           <Border Name="ClaudePane" Grid.Column="5" Classes="SidePanel">
             <claude:ClaudePanelView DataContext="{Binding Claude}" />

@@ -23,12 +23,6 @@
       </StackPanel>
     </Grid>
     <TextBox DockPanel.Dock="Top" Classes="DbFilter" Text="{Binding Filter}" PlaceholderText="Filtrar objetos carregados" IsVisible="{Binding !IsEmpty}" />
-    <Border DockPanel.Dock="Top" Classes="DbNotice" IsVisible="{Binding HasNotice}">
-      <DockPanel>
-        <Button DockPanel.Dock="Right" Classes="TabClose" Content="×" ToolTip.Tip="Dispensar" Click="OnDismissNotice" VerticalAlignment="Top" />
-        <TextBlock Text="{Binding Notice}" />
-      </DockPanel>
-    </Border>
     <Border DockPanel.Dock="Bottom" Classes="DbFound" IsVisible="{Binding HasFound}">
       <StackPanel>
         <TextBlock Classes="DbFoundHeader" Text="Na solução" />

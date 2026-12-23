@@ -87,7 +87,7 @@
       </StackPanel>
     </Border>
 
-    <Border DockPanel.Dock="Top" Classes="DbError" IsVisible="{Binding HasError}">
+    <Border DockPanel.Dock="Top" Classes="DbError" IsVisible="{Binding ShowsError}">
       <SelectableTextBlock Text="{Binding Error}" TextWrapping="Wrap" FontSize="12" />
     </Border>
 
@@ -105,9 +105,9 @@
             </ScrollViewer>
           </DockPanel>
         </Border>
-        <database:ResultGrid Name="DataGrid" Data="{Binding Grid}" commands:CommandScope.Context="databaseGrid" />
+        <database:ResultGrid Name="DataGrid" Data="{Binding Grid}" ShowsEmptyText="False" commands:CommandScope.Context="databaseGrid" />
       </DockPanel>
-      <database:ResultGrid Name="DetailGrid" Data="{Binding DetailGrid}" IsVisible="{Binding IsDetailSection}" commands:CommandScope.Context="databaseGrid" />
+      <database:ResultGrid Name="DetailGrid" Data="{Binding DetailGrid}" ShowsEmptyText="False" IsVisible="{Binding IsDetailSection}" commands:CommandScope.Context="databaseGrid" />
       <ae:TextEditor Name="DdlEditor"
                      Classes="CodeEditor"
                      IsReadOnly="True"
@@ -116,8 +116,29 @@
                      FontSize="13"
                      HorizontalScrollBarVisibility="Auto"
                      VerticalScrollBarVisibility="Auto"
-                     IsVisible="{Binding IsDdlSection}" />
-      <TextBlock Classes="DbStatus" Text="carregando…" HorizontalAlignment="Center" VerticalAlignment="Top" Margin="0,40,0,0" IsVisible="{Binding IsLoading}" />
+                     IsVisible="{Binding ShowsDdl}" />
+      <ProgressBar Classes="DbLoading" IsIndeterminate="True" VerticalAlignment="Top" IsVisible="{Binding IsRefreshing}" />
+      <ContentControl Content="{Binding Placeholder}" IsVisible="{Binding Placeholder, Converter={x:Static ObjectConverters.IsNotNull}}">
+        <ContentControl.ContentTemplate>
+          <DataTemplate x:DataType="database:TablePlaceholder">
+            <StackPanel Classes="DbPlaceholder">
+              <ProgressBar Classes="DbLoading" IsIndeterminate="True" Width="180" IsVisible="{Binding IsLoading}" />
+              <TextBlock Text="{Binding Title}" FontWeight="SemiBold" />
+              <SelectableTextBlock Text="{Binding Detail}" IsVisible="{Binding Detail, Converter={x:Static ObjectConverters.IsNotNull}}" />
+              <Button Classes="Agent"
+                      HorizontalAlignment="Center"
+                      Content="Tentar de novo"
+                      IsVisible="{Binding IsFailed}"
+                      Command="{Binding $parent[UserControl].((database:TableTabViewModel)DataContext).Commands.Reload, FallbackValue={x:Null}}" />
+              <Button Classes="Agent"
+                      HorizontalAlignment="Center"
+                      Content="Limpar filtros"
+                      IsVisible="{Binding CanClearFilters}"
+                      Command="{Binding $parent[UserControl].((database:TableTabViewModel)DataContext).Commands.ClearFilters, FallbackValue={x:Null}}" />
+            </StackPanel>
+          </DataTemplate>
+        </ContentControl.ContentTemplate>
+      </ContentControl>
     </Panel>
   </DockPanel>
 </UserControl>

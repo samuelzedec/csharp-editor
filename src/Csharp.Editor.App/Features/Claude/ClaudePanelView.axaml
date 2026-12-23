@@ -138,6 +138,9 @@
   <Grid RowDefinitions="Auto,Auto,*,Auto">
     <Border Grid.Row="0" Classes="ClaudeHeader">
       <DockPanel>
+        <Button DockPanel.Dock="Right" Name="ClosePanel" Classes="PanelClose" Margin="4,0,0,0" ToolTip.Tip="Fechar o painel" Command="{Binding CloseCommand}">
+          <Path Data="M0,0 L8,8 M8,0 L0,8" />
+        </Button>
         <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" Spacing="2" IsVisible="{Binding IsReady}">
           <Button Name="AccountButton"
                   Classes="Agent Ghost AccountPicker"

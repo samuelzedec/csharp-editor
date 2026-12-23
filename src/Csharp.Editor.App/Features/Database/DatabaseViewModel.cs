@@ -3,6 +3,7 @@ using System.Collections.ObjectModel;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 
+using Csharp.Editor.App.Features.Toasts;
 using Csharp.Editor.App.Infrastructure;
 using Csharp.Editor.Core.Common;
 using Csharp.Editor.Core.Data;
@@ -19,6 +20,8 @@ namespace Csharp.Editor.App.Features.Database;
 /// </summary>
 internal sealed partial class DatabaseViewModel : ObservableObject
 {
+    private const string ImportTitle = "Importar do OraView";
+
     private readonly IDataClient _client;
     private readonly IConnectionStore _store;
     private readonly IDatabaseDialogs _dialogs;
@@ -32,12 +35,14 @@ internal sealed partial class DatabaseViewModel : ObservableObject
         IConnectionStore store,
         IDatabaseDialogs dialogs,
         IDialogService? confirm = null,
+        ToastCenter? toasts = null,
         ILogger<DatabaseViewModel>? logger = null)
     {
         _client = client;
         _store = store;
         _dialogs = dialogs;
         _confirm = confirm;
+        Toasts = toasts ?? new ToastCenter();
         _logger = logger ?? NullLogger<DatabaseViewModel>.Instance;
         if (client is DataServerClient server)
             server.Restarted += () => Dispatch(OnServerRestarted);
@@ -98,11 +103,13 @@ internal sealed partial class DatabaseViewModel : ObservableObject
     [ObservableProperty]
     public partial DatabaseNode? SelectedNode { get; set; }
 
-    [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(HasNotice))]
-    public partial string? Notice { get; set; }
+    /// <summary>Onde saem os erros e avisos do painel: flutuantes, nunca no meio da árvore.</summary>
+    public ToastCenter Toasts { get; }
 
-    public bool HasNotice => Notice is not null;
+    private static string ConnectTitle(string name) => $"{name}: não foi possível conectar";
+
+    private void WarnVault() =>
+        Toasts.Warning("Senha não guardada", "O cofre do sistema não guardou a senha; ela vale até fechar a IDE.");
 
     public bool IsEmpty => _roots.Count == 0;
 
@@ -230,7 +237,12 @@ internal sealed partial class DatabaseViewModel : ObservableObject
         switch (node.Kind)
         {
             case DatabaseNodeKind.Connection:
-                return await ConnectAsync(node, cancellationToken) is not null;
+                if (node.Connection is { } open)
+                    await LoadSchemasAsync(node, open, cancellationToken);
+                else
+                    await ConnectAsync(node, cancellationToken);
+
+                return node.IsLoaded;
             case DatabaseNodeKind.Schema:
                 if (node.ConnectionNode.Connection is not { } connection)
                     return false;
@@ -259,29 +271,30 @@ internal sealed partial class DatabaseViewModel : ObservableObject
         group.Children.Clear();
         if (objects.IsFailure)
         {
-            group.Children.Add(Message(group, objects.Error.Message));
+            group.IsLoaded = false;
+            group.IsExpanded = false;
+            Toasts.Error($"Não foi possível listar {group.Name} de {schema}", objects.Error.Message);
+            return false;
         }
-        else
+
+        foreach (var target in objects.Value!)
         {
-            foreach (var target in objects.Value!)
+            group.Children.Add(new DatabaseNode(DatabaseNodeKind.Object, target.Name, group.Depth + 1, group)
             {
-                group.Children.Add(new DatabaseNode(DatabaseNodeKind.Object, target.Name, group.Depth + 1, group)
-                {
-                    Schema = target.Schema,
-                    ObjectKind = target.Kind,
-                    Target = target,
-                    IsInvalid = !target.IsValid,
-                    Detail = target.IsValid ? null : "inválido",
-                });
-            }
-
-            if (objects.Value!.Count == 0)
-                group.Children.Add(Message(group, "Nenhum objeto"));
-            else
-                group.Detail = objects.Value.Count.ToString(System.Globalization.CultureInfo.InvariantCulture);
+                Schema = target.Schema,
+                ObjectKind = target.Kind,
+                Target = target,
+                IsInvalid = !target.IsValid,
+                Detail = target.IsValid ? null : "inválido",
+            });
         }
 
-        group.IsLoaded = objects.IsSuccess;
+        if (objects.Value!.Count == 0)
+            group.Children.Add(Message(group, "Nenhum objeto"));
+        else
+            group.Detail = objects.Value.Count.ToString(System.Globalization.CultureInfo.InvariantCulture);
+
+        group.IsLoaded = true;
         return true;
     }
 
@@ -305,7 +318,7 @@ internal sealed partial class DatabaseViewModel : ObservableObject
 
         node.State = ConnectionState.Connecting;
         node.Detail = "conectando…";
-        Notice = null;
+        Toasts.Dismiss(ConnectTitle(node.Name));
         try
         {
             var result = await _client.OpenAsync(profile, cancellationToken);
@@ -326,7 +339,7 @@ internal sealed partial class DatabaseViewModel : ObservableObject
                 }
 
                 if (answer.Remember && !unlocked.Value)
-                    Notice = "O cofre do sistema não guardou a senha; ela vale até fechar a IDE.";
+                    WarnVault();
 
                 result = await _client.OpenAsync(profile, cancellationToken);
                 problem = result.IsFailure && result.Error.Code == DataCodes.NeedsPassword ? result.Error.Message : null;
@@ -359,8 +372,9 @@ internal sealed partial class DatabaseViewModel : ObservableObject
         node.Children.Clear();
         if (schemas.IsFailure)
         {
-            node.Children.Add(Message(node, schemas.Error.Message));
-            node.IsLoaded = true;
+            node.IsLoaded = false;
+            node.IsExpanded = false;
+            Toasts.Error($"{node.Name}: não foi possível ler os schemas", schemas.Error.Message);
             return;
         }
 
@@ -398,7 +412,7 @@ internal sealed partial class DatabaseViewModel : ObservableObject
         node.State = ConnectionState.Failed;
         node.Connection = null;
         node.Detail = node.Profile is { } profile ? Describe(profile) : null;
-        Notice = $"{node.Name}: {error.Message}";
+        Toasts.Error(ConnectTitle(node.Name), error.Message);
         LogConnectFailed(_logger, node.Name, error.Code ?? error.Type.ToString());
     }
 
@@ -423,7 +437,7 @@ internal sealed partial class DatabaseViewModel : ObservableObject
 
         var closed = await _client.CloseAsync(connection.ConnectionId, cancellationToken);
         if (closed.IsFailure)
-            Notice = closed.Error.Message;
+            Toasts.Error($"{node.Name}: não foi possível desconectar", closed.Error.Message);
 
         Disconnected(node);
         node.Children.Clear();
@@ -467,7 +481,7 @@ internal sealed partial class DatabaseViewModel : ObservableObject
             root.IsExpanded = false;
         }
 
-        Notice = "O servidor de dados reiniciou; abra as conexões de novo.";
+        Toasts.Warning("O servidor de dados reiniciou", "Abra as conexões de novo.");
         Rebuild();
     }
 
@@ -485,7 +499,7 @@ internal sealed partial class DatabaseViewModel : ObservableObject
         var candidates = open.Count > 0 ? open : [.. _list.Profiles];
         if (candidates.Count == 0)
         {
-            Notice = "Crie uma conexão no painel Banco de dados para usar o SQL do código.";
+            Toasts.Warning("Nenhuma conexão", "Crie uma conexão no painel Banco de dados para usar o SQL do código.");
             return null;
         }
 
@@ -533,7 +547,7 @@ internal sealed partial class DatabaseViewModel : ObservableObject
         var built = editor.Build();
         if (built.IsFailure)
         {
-            Notice = built.Error.Message;
+            Toasts.Error("Conexão não salva", built.Error.Message);
             return;
         }
 
@@ -542,9 +556,9 @@ internal sealed partial class DatabaseViewModel : ObservableObject
         {
             var unlocked = await _client.UnlockAsync(profile.Id, editor.Password, editor.Remember, cancellationToken);
             if (unlocked.IsFailure)
-                Notice = unlocked.Error.Message;
+                Toasts.Error("Não foi possível usar a senha", unlocked.Error.Message);
             else if (editor.Remember && !unlocked.Value)
-                Notice = "O cofre do sistema não guardou a senha; ela vale até fechar a IDE.";
+                WarnVault();
         }
 
         SetList(_list.Save(profile));
@@ -583,7 +597,7 @@ internal sealed partial class DatabaseViewModel : ObservableObject
 
         var forgotten = await _client.ForgetAsync(profile.Id, cancellationToken);
         if (forgotten.IsFailure)
-            Notice = forgotten.Error.Message;
+            Toasts.Error("Não foi possível esquecer a senha", forgotten.Error.Message);
 
         SetList(_list.Remove(profile.Id));
         await _store.SaveAsync(_list, cancellationToken);
@@ -598,7 +612,10 @@ internal sealed partial class DatabaseViewModel : ObservableObject
             return;
 
         var forgotten = await _client.ForgetAsync(profile.Id, cancellationToken);
-        Notice = forgotten.IsFailure ? forgotten.Error.Message : $"Senha de {profile.Name} esquecida.";
+        if (forgotten.IsFailure)
+            Toasts.Error("Não foi possível esquecer a senha", forgotten.Error.Message);
+        else
+            Toasts.Info($"Senha de {profile.Name} esquecida");
     }
 
     /// <summary>Traz os perfis do OraView que ainda não existem aqui. Só perfis: a senha é pedida ao conectar.</summary>
@@ -607,7 +624,7 @@ internal sealed partial class DatabaseViewModel : ObservableObject
         path ??= OraViewProfiles.Locate();
         if (path is null)
         {
-            Notice = "Não encontrei as conexões do OraView neste computador.";
+            Toasts.Warning(ImportTitle, "Não encontrei as conexões do OraView neste computador.");
             return 0;
         }
 
@@ -619,7 +636,7 @@ internal sealed partial class DatabaseViewModel : ObservableObject
         catch (Exception exception) when (exception is IOException or UnauthorizedAccessException or System.Text.Json.JsonException)
         {
             LogImportFailed(_logger, path, exception);
-            Notice = "Não consegui ler as conexões do OraView.";
+            Toasts.Error(ImportTitle, "Não consegui ler as conexões do OraView.");
             return 0;
         }
 
@@ -633,13 +650,13 @@ internal sealed partial class DatabaseViewModel : ObservableObject
         if (added.Count > 0)
             await _store.SaveAsync(_list, cancellationToken);
 
-        Notice = added.Count switch
+        Toasts.Info(ImportTitle, added.Count switch
         {
             0 when found.Count > 0 => "As conexões do OraView já estão aqui.",
             0 => "O OraView não tem conexões salvas.",
             1 => "1 conexão importada do OraView. A senha é pedida na primeira vez que conectar.",
             _ => $"{added.Count} conexões importadas do OraView. A senha é pedida na primeira vez que conectar.",
-        };
+        });
         Rebuild();
         return added.Count;
     }
@@ -653,8 +670,6 @@ internal sealed partial class DatabaseViewModel : ObservableObject
         foreach (var root in _roots.Where(root => root.Connection is not null).ToList())
             await DisconnectAsync(root, confirm: false, cancellationToken);
     }
-
-    public void DismissNotice() => Notice = null;
 
     [LoggerMessage(Level = LogLevel.Warning, Message = "Conexão {Name} não abriu ({Code})")]
     private static partial void LogConnectFailed(ILogger logger, string name, string code);

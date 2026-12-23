@@ -26,6 +26,9 @@ internal sealed partial class MainWindowViewModel
 
     public DatabaseViewModel? Database { get; }
 
+    /// <summary>Avisos flutuantes sobre a área do editor.</summary>
+    public Toasts.ToastCenter Toasts { get; }
+
     public SqlConsoles? Consoles { get; }
 
     public ResultsViewModel? Results => Consoles?.Results;
@@ -63,7 +66,7 @@ internal sealed partial class MainWindowViewModel
         RegisterPanel(CommandIds.DatabaseRefresh, "Recarregar o banco de dados", database => database.RefreshAsync(null, CancellationToken.None), _ => SelectedConnection is { IsConnected: true });
         RegisterPanel(CommandIds.DatabaseActivate, "Abrir item do banco de dados", database => database.ActivateAsync(null, CancellationToken.None), database => database.SelectedNode is not null);
 
-        RegisterTable(CommandIds.DatabaseReloadTable, "Recarregar a tabela", table => table.ReloadAsync(), table => table.HasData);
+        RegisterTable(CommandIds.DatabaseReloadTable, "Recarregar a tabela", table => table.ReloadAsync(), _ => true);
         RegisterTable(CommandIds.DatabaseCountRows, "Contar linhas", table => table.CountAsync(), table => table.HasData);
         RegisterTable(CommandIds.DatabaseNextPage, "Próxima página", table => table.NextPageAsync(), table => table.CanNext && !table.IsLoading);
         RegisterTable(CommandIds.DatabasePreviousPage, "Página anterior", table => table.PreviousPageAsync(), table => table.CanPrevious && !table.IsLoading);

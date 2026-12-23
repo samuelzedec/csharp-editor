@@ -3,7 +3,6 @@ using System.Globalization;
 using Avalonia.Controls;
 using Avalonia.Data.Converters;
 using Avalonia.Input;
-using Avalonia.Interactivity;
 
 namespace Csharp.Editor.App.Features.Database;
 
@@ -28,8 +27,6 @@ internal sealed partial class DatabaseView : UserControl
         if (DataContext is DatabaseViewModel viewModel && e.Source is Control { DataContext: DatabaseNode node })
             await viewModel.ActivateAsync(node, CancellationToken.None);
     }
-
-    private void OnDismissNotice(object? sender, RoutedEventArgs e) => (DataContext as DatabaseViewModel)?.DismissNotice();
 }
 
 /// <summary>Compara o texto com uma constante, para ligar classes de estilo (cor da conexão) sem reflection.</summary>

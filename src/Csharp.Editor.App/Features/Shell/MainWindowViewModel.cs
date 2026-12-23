@@ -69,7 +69,8 @@ internal sealed partial class MainWindowViewModel : ObservableObject
         DatabaseViewModel? database = null,
         SqlConsoles? consoles = null,
         Database.Agent.AgentDatabases? agentDatabases = null,
-        Search.ISearchHistoryStore? searchHistory = null)
+        Search.ISearchHistoryStore? searchHistory = null,
+        Toasts.ToastCenter? toasts = null)
     {
         QuickPick = new Search.QuickPickViewModel(
             commands,
@@ -81,6 +82,7 @@ internal sealed partial class MainWindowViewModel : ObservableObject
                 () => Editor?.ActiveTab?.FilePath,
                 (query, cancellationToken) => Editor!.SymbolsAsync(query, cancellationToken),
                 async (path, position) => await Editor!.OpenAsync(path, position)));
+        Toasts = toasts ?? new Toasts.ToastCenter(ui);
         _testMarkers = testMarkers;
         _shellEnvironment = shellEnvironment;
         (_restore, _urls) = (restore, urls);
@@ -133,6 +135,7 @@ internal sealed partial class MainWindowViewModel : ObservableObject
         WireAgentDatabases(agentDatabases);
         claude.AvailabilityChanged += _commands.RefreshAvailability;
         claude.SendCommand = _commands.Command(CommandIds.ClaudeSend);
+        claude.CloseCommand = _commands.Command(CommandIds.ClaudeToggle);
         claude.StopCommand = _commands.Command(CommandIds.ClaudeStop);
         claude.NewSessionCommand = _commands.Command(CommandIds.ClaudeNewSession);
         claude.OpenInTerminalCommand = _commands.Command(CommandIds.ClaudeOpenInTerminal);

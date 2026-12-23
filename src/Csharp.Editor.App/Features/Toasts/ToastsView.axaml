@@ -1,0 +1,34 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:toasts="using:Csharp.Editor.App.Features.Toasts"
+             x:Class="Csharp.Editor.App.Features.Toasts.ToastsView"
+             x:DataType="toasts:ToastCenter"
+             x:CompileBindings="True"
+             HorizontalAlignment="Right"
+             VerticalAlignment="Bottom">
+  <ItemsControl ItemsSource="{Binding Items}">
+    <ItemsControl.ItemTemplate>
+      <DataTemplate x:DataType="toasts:Toast">
+        <Border Classes="Toast"
+                Classes.Error="{Binding IsError}"
+                Classes.Warning="{Binding IsWarning}"
+                AutomationProperties.LiveSetting="Assertive"
+                PointerEntered="OnPointerEntered"
+                PointerExited="OnPointerExited">
+          <DockPanel>
+            <Border DockPanel.Dock="Left" Classes="ToastBar" />
+            <Button DockPanel.Dock="Right" Classes="PanelClose" Margin="8,0,0,0" VerticalAlignment="Top" ToolTip.Tip="Dispensar" Command="{Binding DismissCommand}">
+              <Path Data="M0,0 L7,7 M7,0 L0,7" />
+            </Button>
+            <StackPanel Spacing="3" VerticalAlignment="Center">
+              <TextBlock Classes="ToastTitle" Text="{Binding Title}" />
+              <ScrollViewer MaxHeight="140" IsVisible="{Binding Message, Converter={x:Static ObjectConverters.IsNotNull}}">
+                <SelectableTextBlock Classes="ToastMessage" Text="{Binding Message}" />
+              </ScrollViewer>
+            </StackPanel>
+          </DockPanel>
+        </Border>
+      </DataTemplate>
+    </ItemsControl.ItemTemplate>
+  </ItemsControl>
+</UserControl>

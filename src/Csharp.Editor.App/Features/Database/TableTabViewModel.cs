@@ -30,6 +30,21 @@ internal sealed record TableCommands(
     System.Windows.Input.ICommand ApplyFilter,
     System.Windows.Input.ICommand CancelFilter);
 
+internal enum PlaceholderKind
+{
+    Loading,
+    Empty,
+    Failed,
+}
+
+/// <summary>O que aparece no lugar do conteúdo de uma seção: carregando, vazio ou erro.</summary>
+internal sealed record TablePlaceholder(PlaceholderKind Kind, string Title, string? Detail = null, bool CanClearFilters = false)
+{
+    public bool IsLoading => Kind == PlaceholderKind.Loading;
+
+    public bool IsFailed => Kind == PlaceholderKind.Failed;
+}
+
 /// <summary>Filtro aplicado, como etiqueta removível acima da grade.</summary>
 internal sealed record FilterChip(ColumnFilter Filter, string Text);
 
@@ -49,6 +64,10 @@ internal sealed partial class TableTabViewModel : ContentTab
     private ResultPage? _page;
     private IReadOnlyList<ResultColumn> _columns = [];
     private bool _ddlLoaded;
+    private bool _ddlLoading;
+    private bool _opening;
+    private string? _ddlError;
+    private string? _detailsError;
 
     public TableTabViewModel(IDataClient client, OpenConnection connection, SchemaObject target, IReadOnlyList<ColumnFilter>? filters = null)
     {
@@ -95,6 +114,7 @@ internal sealed partial class TableTabViewModel : ContentTab
 
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(IsDataSection), nameof(IsDdlSection), nameof(IsDetailSection), nameof(DetailGrid), nameof(IsRelationsSection))]
+    [NotifyPropertyChangedFor(nameof(Placeholder), nameof(ShowsDdl), nameof(ShowsError), nameof(IsRefreshing))]
     public partial Option<TableSection> Section { get; set; }
 
     public bool IsDataSection => Section.Value == TableSection.Data;
@@ -112,6 +132,7 @@ internal sealed partial class TableTabViewModel : ContentTab
     }
 
     [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(Placeholder), nameof(ShowsError), nameof(IsRefreshing))]
     public partial GridData Grid { get; private set; } = GridData.Empty;
 
     /// <summary>Grade da seção Colunas, Índices ou Relações, conforme a seção escolhida.</summary>
@@ -135,13 +156,60 @@ internal sealed partial class TableTabViewModel : ContentTab
     public partial string? Ddl { get; private set; }
 
     [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(HasError))]
+    [NotifyPropertyChangedFor(nameof(Placeholder), nameof(ShowsError))]
     public partial string? Error { get; private set; }
 
-    public bool HasError => Error is not null;
+    /// <summary>Erro em faixa, acima do que já está na tela; sem nada na tela, o erro vai no <see cref="Placeholder"/>.</summary>
+    public bool ShowsError => Error is not null && Placeholder is not { IsFailed: true };
 
     [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(Placeholder), nameof(ShowsError), nameof(IsRefreshing))]
     public partial bool IsLoading { get; private set; }
+
+    /// <summary>Buscando outra página com a atual ainda na tela.</summary>
+    public bool IsRefreshing => IsLoading && IsDataSection && Grid.Columns.Count > 0;
+
+    public bool ShowsDdl => IsDdlSection && Placeholder is null;
+
+    /// <summary>Estado da seção à vista quando não há conteúdo para mostrar; nulo com conteúdo.</summary>
+    public TablePlaceholder? Placeholder => Section.Value switch
+    {
+        TableSection.Data => DataPlaceholder(),
+        TableSection.Ddl when _ddlLoading => new(PlaceholderKind.Loading, $"Buscando o código de {Target.Name}…"),
+        TableSection.Ddl when _ddlError is not null => new(PlaceholderKind.Failed, $"Não foi possível ler o código de {Target.Name}", _ddlError),
+        TableSection.Ddl => null,
+        _ when Details is null && _opening => new(PlaceholderKind.Loading, $"Lendo a estrutura de {Target.Name}…"),
+        _ when Details is null && _detailsError is not null => new(PlaceholderKind.Failed, $"Não foi possível ler a estrutura de {Target.Name}", _detailsError),
+        _ when Details is null || DetailGrid.Rows.Count > 0 => null,
+        TableSection.Indexes => new(PlaceholderKind.Empty, "Nenhum índice"),
+        TableSection.Relations => new(PlaceholderKind.Empty, "Nenhuma relação", "Nenhuma chave estrangeira sai desta tabela nem chega nela."),
+        _ => new(PlaceholderKind.Empty, "Nenhuma coluna"),
+    };
+
+    private TablePlaceholder? DataPlaceholder()
+    {
+        if (Grid.Columns.Count == 0)
+        {
+            if (IsLoading)
+                return new(PlaceholderKind.Loading, _opening && Details is null && _detailsError is null ? $"Lendo a estrutura de {Target.Name}…" : $"Buscando as linhas de {Target.Name}…");
+
+            return Error is null ? null : new(PlaceholderKind.Failed, $"Não foi possível abrir {Target.Name}", Error);
+        }
+
+        if (Grid.Rows.Count > 0 || IsLoading || Error is not null)
+            return null;
+
+        return HasFilters
+            ? new(PlaceholderKind.Empty, "Nenhuma linha com esses filtros", CanClearFilters: true)
+            : new(PlaceholderKind.Empty, "Nenhuma linha", $"{Target.Name} está vazia.");
+    }
+
+    private void RefreshPlaceholder()
+    {
+        OnPropertyChanged(nameof(Placeholder));
+        OnPropertyChanged(nameof(ShowsDdl));
+        OnPropertyChanged(nameof(ShowsError));
+    }
 
     [ObservableProperty]
     public partial int Offset { get; private set; }
@@ -239,14 +307,28 @@ internal sealed partial class TableTabViewModel : ContentTab
                 return;
             }
 
+            _opening = true;
+            _detailsError = null;
+            Error = null;
+            IsLoading = true;
+            RefreshPlaceholder();
             var details = await _client.TableAsync(Connection.ConnectionId, Target.Schema, Target.Name, cancellationToken);
             if (details.IsSuccess)
                 ApplyDetails(details.Value!);
+            else
+                _detailsError = details.Error.Message;
 
+            RefreshPlaceholder();
             await LoadPageAsync(0);
         }
         catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
         {
+            IsLoading = false;
+        }
+        finally
+        {
+            _opening = false;
+            RefreshPlaceholder();
         }
     }
 
@@ -348,7 +430,17 @@ internal sealed partial class TableTabViewModel : ContentTab
 
     public Task PreviousPageAsync() => Offset > 0 ? LoadPageAsync(Math.Max(0, Offset - PageSize)) : Task.CompletedTask;
 
-    public Task ReloadAsync() => LoadPageAsync(Offset);
+    /// <summary>Busca de novo o que está à vista; também é o "Tentar de novo" de uma carga que falhou.</summary>
+    public Task ReloadAsync()
+    {
+        if (_opening)
+            return Task.CompletedTask;
+
+        if (!HasData || (IsDdlSection && _ddlError is not null))
+            return LoadDdlAsync(_lifetime.Token);
+
+        return Details is null ? LoadAsync() : LoadPageAsync(Offset);
+    }
 
     public async Task CountAsync()
     {
@@ -373,11 +465,24 @@ internal sealed partial class TableTabViewModel : ContentTab
     private async Task LoadDdlAsync(CancellationToken cancellationToken)
     {
         _ddlLoaded = true;
-        Ddl = "-- carregando…";
-        var result = await _client.DdlAsync(Connection.ConnectionId, Target, cancellationToken);
-        Ddl = result.IsSuccess ? result.Value : $"-- {result.Error.Message}";
-        if (result.IsFailure)
-            _ddlLoaded = false;
+        _ddlLoading = true;
+        _ddlError = null;
+        RefreshPlaceholder();
+        try
+        {
+            var result = await _client.DdlAsync(Connection.ConnectionId, Target, cancellationToken);
+            Ddl = result.IsSuccess ? result.Value : null;
+            _ddlError = result.IsFailure ? result.Error.Message : null;
+            _ddlLoaded = result.IsSuccess;
+        }
+        catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
+        {
+        }
+        finally
+        {
+            _ddlLoading = false;
+            RefreshPlaceholder();
+        }
     }
 
     // ---- filtros ----
