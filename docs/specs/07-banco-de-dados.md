@@ -74,6 +74,15 @@ Como ficou na entrega:
   - `Mod+C` copia o valor;
   - `Alt+PageUp` e `Alt+PageDown` trocam de página.
 
+Ajustes de 2026-12-23, a pedido do autor:
+
+- **Avisos flutuantes.** Erros e avisos do painel saem num toast no canto da área do editor
+  (`Features/Toasts`), nunca no meio da árvore. Aviso some em 6 segundos e erro em 12; com o ponteiro em
+  cima, fica. Um grupo ou conexão que falhou ao listar continua fechado, e abrir de novo tenta outra vez.
+- **Estados da aba de tabela.** Cada seção mostra que está carregando (desde a leitura da estrutura), que
+  está vazia (com "Limpar filtros" quando há filtro) ou o erro com "Tentar de novo". Ao trocar de página,
+  a atual fica na tela com uma barra de progresso em cima.
+
 ### E3 — Console SQL
 - Consoles `.sql` por conexão no diretório de dados do usuário, no editor de texto existente.
 - Executar a instrução do cursor ou a seleção, o script inteiro e cancelar. Resultados na aba

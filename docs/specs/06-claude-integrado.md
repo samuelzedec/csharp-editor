@@ -34,7 +34,7 @@ App (Avalonia) ── stdin/stdout, 1 JSON por linha ──► claude -p
 
 | Ação | Atalho |
 | --- | --- |
-| Mostrar ou esconder o painel | `Mod+Shift+L` |
+| Mostrar ou esconder o painel (também no × do cabeçalho) | `Mod+Shift+L` |
 | Perguntar sobre a seleção | `Mod+I` |
 | Enviar / parar | `Enter` / `Esc`, na caixa de mensagem |
 | Aceitar / rejeitar a edição em revisão | `Mod+Enter` / `Esc` |
