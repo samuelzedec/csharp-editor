@@ -64,7 +64,24 @@ public sealed class LanguageFeatures(DocumentSyncFeature documents) : ILanguageS
         return response.IsFailure ? response.Error : Result<CompletionList>.Success(LspLanguageMapper.ToCompletionList(response.Value));
     }
 
-    /// <summary>Pede detalhe e documentação de um item (<c>completionItem/resolve</c>).</summary>
+    /// <summary>
+    /// Texto que o Roslyn insere depois de um caractere digitado (<c>/</c> do <c>///</c> ou Enter num
+    /// comentário de documentação); nulo quando não há nada a inserir.
+    /// </summary>
+    public async Task<Result<TextEditAtCaret?>> AutoInsertAsync(DocumentUri uri, TextPosition position, char typed, bool insertSpaces, int tabSize, CancellationToken cancellationToken)
+    {
+        var parameters = new JsonObject
+        {
+            ["_vs_textDocument"] = new JsonObject { ["uri"] = uri.Value },
+            ["_vs_position"] = new JsonObject { ["line"] = position.Line, ["character"] = position.Character },
+            ["_vs_ch"] = typed.ToString(),
+            ["_vs_options"] = new JsonObject { ["tabSize"] = tabSize, ["insertSpaces"] = insertSpaces },
+        };
+        var response = await RequestAsync(LspMethods.AutoInsert, JsonSerializer.SerializeToElement(parameters, LspJsonContext.Default.JsonNode), LspJsonContext.Default.JsonElement, cancellationToken);
+        return response.IsFailure ? response.Error : Result<TextEditAtCaret?>.Success(LspLanguageMapper.ToAutoInsert(response.Value));
+    }
+
+    /// <summary>Pede detalhe e documentação de um item (<c>completionItem/resolve</c>) e a edição de quando ele só se calcula ao aceitar.</summary>
     public async Task<Result<CompletionEntry>> ResolveAsync(CompletionEntry entry, CancellationToken cancellationToken)
     {
         if (entry.ResolveHandle is not JsonObject item)
@@ -79,6 +96,7 @@ public sealed class LanguageFeatures(DocumentSyncFeature documents) : ILanguageS
             {
                 Detail = LspLanguageMapper.String(resolved, "detail") ?? entry.Detail,
                 Documentation = LspLanguageMapper.Markup(resolved, "documentation") ?? entry.Documentation,
+                Edit = LspLanguageMapper.ComplexEdit(resolved) ?? entry.Edit,
             }
             : entry;
     }

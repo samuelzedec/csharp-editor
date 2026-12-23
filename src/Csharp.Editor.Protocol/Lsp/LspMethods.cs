@@ -21,6 +21,12 @@ public static class LspMethods
     public const string WorkspaceDiagnostic = "workspace/diagnostic";
     public const string Completion = "textDocument/completion";
     public const string CompletionResolve = "completionItem/resolve";
+
+    /// <summary>Extensão do Roslyn (a mesma da extensão C# do VS Code): texto a inserir ao digitar <c>///</c> ou Enter num comentário.</summary>
+    public const string AutoInsert = "textDocument/_vs_onAutoInsert";
+
+    /// <summary>Comando de cliente do Roslyn com a edição de um item de completion que só se calcula ao aceitar.</summary>
+    public const string CompletionComplexEditCommand = "roslyn.client.completionComplexEdit";
     public const string Hover = "textDocument/hover";
     public const string CodeLens = "textDocument/codeLens";
     public const string Definition = "textDocument/definition";

@@ -198,6 +198,41 @@ public static class LspLanguageMapper
         _ => null,
     };
 
+    /// <summary>
+    /// Edição do comando <c>roslyn.client.completionComplexEdit</c> que o resolve devolve: argumentos
+    /// documento, <c>TextEdit</c>, se é snippet e a posição final do cursor.
+    /// </summary>
+    public static TextEditAtCaret? ComplexEdit(JsonElement resolved)
+    {
+        if (!resolved.TryGetProperty("command", out var command) || command.ValueKind != JsonValueKind.Object
+            || String(command, "command") != LspMethods.CompletionComplexEditCommand
+            || !command.TryGetProperty("arguments", out var arguments) || arguments.ValueKind != JsonValueKind.Array
+            || arguments.GetArrayLength() < 2 || Edit(arguments[1]) is not { } edit)
+            return null;
+
+        var isSnippet = arguments.GetArrayLength() > 2 && arguments[2].ValueKind == JsonValueKind.True;
+        int? caret = arguments.GetArrayLength() > 3 && arguments[3].TryGetInt32(out var offset) ? offset : null;
+        return new TextEditAtCaret(edit.Range, edit.NewText, isSnippet, caret);
+    }
+
+    /// <summary>Resposta de <c>textDocument/_vs_onAutoInsert</c>: <c>_vs_textEdit</c> e o formato (2 = snippet).</summary>
+    public static TextEditAtCaret? ToAutoInsert(JsonElement result)
+    {
+        if (result.ValueKind != JsonValueKind.Object || !result.TryGetProperty("_vs_textEdit", out var textEdit) || Edit(textEdit) is not { } edit)
+            return null;
+
+        var isSnippet = result.TryGetProperty("_vs_textEditFormat", out var format) && format.TryGetInt32(out var kind) && kind == 2;
+        return new TextEditAtCaret(edit.Range, edit.NewText, isSnippet);
+    }
+
+    private static (TextRange Range, string NewText)? Edit(JsonElement edit) =>
+        edit.ValueKind == JsonValueKind.Object
+        && String(edit, "newText") is { } newText
+        && edit.TryGetProperty("range", out var range) && range.ValueKind == JsonValueKind.Object
+        && range.Deserialize(LspJsonContext.Default.LspRange)?.ToTextRange() is { } textRange
+            ? (textRange, newText)
+            : null;
+
     private static string? InsertText(JsonElement item)
     {
         if (String(item, "textEditText") is { } editText)
