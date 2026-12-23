@@ -9,9 +9,9 @@ rodando **fora do processo** da UI, com um engine de análise estilo ReSharper n
 - Funcionalidades aprovadas para fases futuras: [`docs/specs/backlog.md`](docs/specs/backlog.md)
 - Padrões de código com exemplos: [`docs/patterns/padroes-de-codigo.md`](docs/patterns/padroes-de-codigo.md)
 
-> **Fase atual: Fase 1D — Atalhos e barra lateral.** Spec: [`docs/specs/07-fase-1d-atalhos.md`](docs/specs/07-fase-1d-atalhos.md)
-> Próximas, já com spec aprovada: 1E (`08`), 1F (`09`, depois da 1E) e 1G (`10`, pode andar em paralelo à 1E).
-> Fases concluídas: 0, 1A, 1C e 1B (relatórios em `docs/reports/`).
+> **Fase atual: Fase 1E — Executar e depurar.** Spec: [`docs/specs/08-fase-1e-executar-depurar.md`](docs/specs/08-fase-1e-executar-depurar.md)
+> Próximas, já com spec aprovada: 1F (`09`, depois da 1E) e 1G (`10`, pode andar em paralelo à 1E).
+> Fases concluídas: 0, 1A, 1C, 1B e 1D (relatórios em `docs/reports/`).
 > Em paralelo: **Claude integrado**. Spec: [`docs/specs/06-claude-integrado.md`](docs/specs/06-claude-integrado.md)
 > Em paralelo: **Banco de dados**. Spec: [`docs/specs/07-banco-de-dados.md`](docs/specs/07-banco-de-dados.md)
 
