@@ -91,6 +91,9 @@ internal sealed partial class MainWindowViewModel : ObservableObject
         (Terminal, _clipboard) = (terminalPanel, clipboard);
         toolWindows.PropertyChanged += (_, e) =>
         {
+            if (e.PropertyName == nameof(Layout.ToolWindowsViewModel.SideBarOrder))
+                ApplySideBarOrder();
+
             SyncSideBar();
             if (e.PropertyName == nameof(Layout.ToolWindowsViewModel.IsTerminalVisible))
                 _commands?.RefreshAvailability();
@@ -436,29 +439,39 @@ internal sealed partial class MainWindowViewModel : ObservableObject
 
     private readonly Infrastructure.ShellEnvironment? _shellEnvironment;
 
-    /// <summary>Barra lateral: Explorer em cima; Problemas e Terminal embaixo (Fase 1C, E1).</summary>
+    /// <summary>Barra lateral: Explorer em cima; Problemas, Terminal, Testes e Claude embaixo, na ordem salva (Fase 1D, E6).</summary>
     public System.Collections.ObjectModel.ObservableCollection<Layout.SideBarItem> SideBarTop { get; } = [];
 
     public System.Collections.ObjectModel.ObservableCollection<Layout.SideBarItem> SideBarBottom { get; } = [];
+
+    private static readonly IReadOnlyDictionary<string, string> SideBarIcons = new Dictionary<string, string>(StringComparer.Ordinal)
+    {
+        [CommandIds.ViewToggleExplorer] = "folder",
+        [CommandIds.ViewToggleDatabase] = "database",
+        [CommandIds.ViewToggleProblems] = "tool-problems",
+        [CommandIds.ViewToggleTerminal] = "shell",
+        [CommandIds.ViewToggleTests] = "tool-tests",
+        [CommandIds.ViewToggleResults] = "csv",
+        [CommandIds.ClaudeToggle] = "tool-claude",
+    };
+
+    private Dictionary<string, Layout.SideBarItem> _sideBarItems = new(StringComparer.Ordinal);
 
     /// <summary>Monta a barra lateral depois do keymap, para o tooltip mostrar o atalho efetivo.</summary>
     private void BuildSideBar()
     {
         Layout.SideBarItem Item(string id, string icon) => new(id, icon, _commands.Command(id), TipOf(id, _commands.TitleOf(id) ?? id));
 
-        SideBarTop.Clear();
-        SideBarTop.Add(Item(CommandIds.ViewToggleExplorer, "folder"));
-        if (Database is not null)
-            SideBarTop.Add(Item(CommandIds.ViewToggleDatabase, "database"));
-        SideBarBottom.Clear();
-        SideBarBottom.Add(Item(CommandIds.ViewToggleProblems, "tool-problems"));
-        SideBarBottom.Add(Item(CommandIds.ViewToggleTerminal, "shell"));
-        SideBarBottom.Add(Item(CommandIds.ViewToggleTests, "tool-tests"));
-        if (Consoles is not null)
-            SideBarBottom.Add(Item(CommandIds.ViewToggleResults, "csv"));
-        SideBarBottom.Add(Item(CommandIds.ClaudeToggle, "tool-claude"));
+        _sideBarItems = SideBarIcons
+            .Where(pair => pair.Key switch
+            {
+                CommandIds.ViewToggleDatabase => Database is not null,
+                CommandIds.ViewToggleResults => Consoles is not null,
+                _ => true,
+            })
+            .ToDictionary(pair => pair.Key, pair => Item(pair.Key, pair.Value), StringComparer.Ordinal);
+        ApplySideBarOrder();
         TitleBarSettings = Item(CommandIds.SettingsOpen, "gear");
-        SyncSideBar();
         Tests.RunAllTip = TipOf(CommandIds.TestsRunAll, _commands.TitleOf(CommandIds.TestsRunAll) ?? Tests.RunAllTip);
         Tests.RunSelectedTip = TipOf(CommandIds.TestsRunSelected, _commands.TitleOf(CommandIds.TestsRunSelected) ?? Tests.RunSelectedTip);
         Tests.RunFailedTip = TipOf(CommandIds.TestsRunFailed, _commands.TitleOf(CommandIds.TestsRunFailed) ?? Tests.RunFailedTip);
@@ -541,6 +554,66 @@ internal sealed partial class MainWindowViewModel : ObservableObject
     /// <summary>Engrenagem no canto superior direito da barra de título.</summary>
     [ObservableProperty]
     public partial Layout.SideBarItem? TitleBarSettings { get; private set; }
+
+    private void ApplySideBarOrder()
+    {
+        void Fill(System.Collections.ObjectModel.ObservableCollection<Layout.SideBarItem> target, IReadOnlyList<string> ids)
+        {
+            target.Clear();
+            foreach (var id in ids)
+            {
+                if (_sideBarItems.TryGetValue(id, out var item))
+                    target.Add(item);
+            }
+        }
+
+        Fill(SideBarTop, ToolWindows.SideBarOrder.Top);
+        Fill(SideBarBottom, ToolWindows.SideBarOrder.Bottom);
+        SyncSideBar();
+    }
+
+    /// <summary>Item "Restaurar ordem padrão" do menu de contexto da barra lateral.</summary>
+    public System.Windows.Input.ICommand SideBarResetOrderCommand => _commands.Command(CommandIds.SideBarResetOrder);
+
+    /// <summary>Um ícone da barra lateral está sendo arrastado (o <c>Esc</c> cancela).</summary>
+    public bool IsSideBarDragging { get; private set; }
+
+    /// <summary>O arrasto foi cancelado pelo keymap; a view some com o indicador e devolve o foco.</summary>
+    public event Action? SideBarDragCanceled;
+
+    public void BeginSideBarDrag() => IsSideBarDragging = true;
+
+    /// <summary>Solta o ícone na fenda <paramref name="index"/> do grupo; a nova ordem é salva em <c>layout.json</c>.</summary>
+    public void DropSideBarItem(string commandId, Layout.SideBarGroup group, int index)
+    {
+        if (!IsSideBarDragging)
+            return;
+
+        IsSideBarDragging = false;
+        ToolWindows.MoveSideBarItem(commandId, group, OrderIndexOf(group, index));
+    }
+
+    /// <summary>
+    /// Fenda contada nos ícones visíveis para a posição na ordem salva, que também guarda ferramentas sem ícone
+    /// nesta execução (o banco sem o servidor de dados): soltar no fim fica depois do último ícone visível.
+    /// </summary>
+    private int OrderIndexOf(Layout.SideBarGroup group, int index)
+    {
+        var (visible, order) = (group == Layout.SideBarGroup.Top ? SideBarTop : SideBarBottom, ToolWindows.SideBarOrder[group]);
+        if (index >= 0 && index < visible.Count)
+            return order.ToList().IndexOf(visible[index].CommandId);
+
+        return visible.Count == 0 ? order.Count : order.ToList().IndexOf(visible[^1].CommandId) + 1;
+    }
+
+    public void CancelSideBarDrag()
+    {
+        if (!IsSideBarDragging)
+            return;
+
+        IsSideBarDragging = false;
+        SideBarDragCanceled?.Invoke();
+    }
 
     private void SyncSideBar()
     {
@@ -649,6 +722,8 @@ internal sealed partial class MainWindowViewModel : ObservableObject
             ToolWindows.ToggleProblems();
             return Task.CompletedTask;
         }, _ => IsSolutionOpen);
+        _commands.Register(CommandIds.SideBarResetOrder, "Restaurar ordem padrão da barra lateral", _ => Run(ToolWindows.ResetSideBarOrder), _ => IsSolutionOpen);
+        _commands.Register(CommandIds.SideBarCancelDrag, "Cancelar o arrasto do ícone da barra lateral", _ => Run(CancelSideBarDrag), _ => IsSideBarDragging);
         _commands.Register(CommandIds.ViewToggleTerminal, "Terminal", _ =>
         {
             ToolWindows.ToggleTerminal();

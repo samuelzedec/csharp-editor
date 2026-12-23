@@ -70,6 +70,13 @@
     <Setter Property="Opacity" Value="1" />
   </Style>
 
+  <Style Selector="Border.SideBarDropIndicator">
+    <Setter Property="Width" Value="28" />
+    <Setter Property="Height" Value="2" />
+    <Setter Property="CornerRadius" Value="1" />
+    <Setter Property="Background" Value="{DynamicResource Editor.Accent}" />
+  </Style>
+
   <Style Selector="Border.SidePanel, Border.BottomPanel">
     <Setter Property="Background" Value="{DynamicResource Editor.Background.Panel}" />
   </Style>

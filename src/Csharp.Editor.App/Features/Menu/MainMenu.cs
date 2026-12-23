@@ -37,6 +37,7 @@ internal static class MainMenu
         [CommandIds.TerminalSelect] = "clique no nome do terminal na barra de abas",
         [CommandIds.TestsOpenLocation] = "clique numa linha do stack trace no detalhe do painel Testes",
         [CommandIds.TestsRunMarker] = "menu Executar do ícone de teste na margem do editor",
+        [CommandIds.SideBarResetOrder] = "menu de contexto da barra lateral",
     };
 
     public static IReadOnlyList<MenuGroup> Build(bool isMacOS)

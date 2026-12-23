@@ -76,6 +76,8 @@ internal static class CommandIds
     public const string ViewToggleProblems = "view.toggleProblems";
     public const string ViewToggleTerminal = "view.toggleTerminal";
     public const string ViewToggleTests = "view.toggleTests";
+    public const string SideBarResetOrder = "view.sideBar.resetOrder";
+    public const string SideBarCancelDrag = "view.sideBar.cancelDrag";
     public const string TestsRunAll = "tests.runAll";
     public const string TestsRunSelected = "tests.runSelected";
     public const string TestsRunFailed = "tests.runFailed";
@@ -162,4 +164,7 @@ internal static class CommandContexts
     public const string ResultsGrid = "resultsGrid";
 
     public const string QuickPick = "quickPick";
+
+    /// <summary>Barra lateral; só recebe o foco durante o arrasto de um ícone.</summary>
+    public const string SideBar = "sideBar";
 }

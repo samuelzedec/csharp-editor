@@ -81,6 +81,7 @@ internal sealed partial class ShortcutsEditorViewModel : ObservableObject
         new(CommandContexts.TerminalRename, "Renomear terminal"),
         new(CommandContexts.Welcome, "Tela inicial"),
         new(CommandContexts.QuickPick, "Busca flutuante"),
+        new(CommandContexts.SideBar, "Barra lateral"),
     ];
 
     [ObservableProperty]

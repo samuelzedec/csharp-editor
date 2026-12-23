@@ -34,6 +34,14 @@ internal sealed partial class MainWindow : Window
         keyboard.Attach(this);
         viewModel.QuitRequested += Close;
         viewModel.ToolWindows.PropertyChanged += (_, _) => ApplyLayout(viewModel.ToolWindows);
+        var sideBarDrag = new Features.Layout.SideBarDragController(
+            SideBar,
+            SideBarSurface,
+            SideBarTopItems,
+            SideBarBottomItems,
+            SideBarDropIndicator,
+            new(viewModel.BeginSideBarDrag, viewModel.DropSideBarItem, viewModel.CancelSideBarDrag));
+        viewModel.SideBarDragCanceled += sideBarDrag.Cancel;
         ExplorerSplitter.DragCompleted += (_, _) => viewModel.ToolWindows.ResizeExplorer(Workbench.ColumnDefinitions[ExplorerColumn].ActualWidth);
         ClaudeSplitter.DragCompleted += (_, _) => viewModel.ToolWindows.ResizeClaude(Workbench.ColumnDefinitions[ClaudeColumn].ActualWidth);
         BottomSplitter.DragCompleted += (_, _) => viewModel.ToolWindows.ResizeBottom(CenterArea.RowDefinitions[BottomRow].ActualHeight);

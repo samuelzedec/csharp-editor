@@ -74,6 +74,7 @@ internal sealed partial class QuickPickViewModel : ObservableObject
         CommandIds.TestsOpenLocation,
         CommandIds.MarkdownSetMode,
         CommandIds.CommandsPalette,
+        CommandIds.SideBarCancelDrag,
     };
 
     private readonly CommandRegistry _commands;

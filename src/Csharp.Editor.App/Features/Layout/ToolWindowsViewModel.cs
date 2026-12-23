@@ -50,6 +50,10 @@ internal sealed partial class ToolWindowsViewModel(ILayoutStore store, TimeSpan?
     [ObservableProperty]
     public partial double ClaudeWidth { get; set; } = LayoutState.Default.ClaudeWidth;
 
+    /// <summary>Ordem dos ícones da barra lateral (Fase 1D, E6).</summary>
+    [ObservableProperty]
+    public partial SideBarOrder SideBarOrder { get; private set; } = SideBarOrder.Default;
+
     /// <summary>Última gravação agendada (os testes aguardam por ela).</summary>
     public Task Saving { get; private set; } = Task.CompletedTask;
 
@@ -61,6 +65,8 @@ internal sealed partial class ToolWindowsViewModel(ILayoutStore store, TimeSpan?
         BottomHeight = BottomHeight,
         ClaudeVisible = IsClaudeVisible,
         ClaudeWidth = ClaudeWidth,
+        SideBarTop = SideBarOrder.SameAs(SideBarOrder.Default) ? null : SideBarOrder.Top,
+        SideBarBottom = SideBarOrder.SameAs(SideBarOrder.Default) ? null : SideBarOrder.Bottom,
     }.Normalize();
 
     public async Task LoadAsync(CancellationToken cancellationToken)
@@ -72,6 +78,7 @@ internal sealed partial class ToolWindowsViewModel(ILayoutStore store, TimeSpan?
             (IsExplorerVisible, ExplorerWidth) = (state.ExplorerVisible, state.ExplorerWidth);
             (IsProblemsVisible, BottomHeight) = (state.ProblemsVisible, state.BottomHeight);
             (IsClaudeVisible, ClaudeWidth) = (state.ClaudeVisible, state.ClaudeWidth);
+            SideBarOrder = SideBarOrder.Resolve(state.SideBarTop, state.SideBarBottom);
         }
         finally
         {
@@ -156,6 +163,20 @@ internal sealed partial class ToolWindowsViewModel(ILayoutStore store, TimeSpan?
     {
         (IsProblemsVisible, IsTerminalVisible, IsTestsVisible) = (false, false, false);
         IsResultsVisible = true;
+    }
+
+    /// <summary>Solta o ícone arrastado na fenda <paramref name="index"/> do grupo (contada com o ícone no lugar antigo).</summary>
+    public void MoveSideBarItem(string commandId, SideBarGroup group, int index)
+    {
+        var moved = SideBarOrder.Move(commandId, group, index);
+        if (!moved.SameAs(SideBarOrder))
+            SideBarOrder = moved;
+    }
+
+    public void ResetSideBarOrder()
+    {
+        if (!SideBarOrder.SameAs(SideBarOrder.Default))
+            SideBarOrder = SideBarOrder.Default;
     }
 
     /// <summary>Tamanho vindo do divisor; ignorado se o painel estiver escondido ou o valor for inválido.</summary>

@@ -5,7 +5,7 @@ using Csharp.Editor.App.Infrastructure.Persistence;
 
 namespace Csharp.Editor.App.Features.Layout;
 
-/// <summary>Painéis de ferramenta abertos e seus tamanhos, persistidos em <c>layout.json</c>.</summary>
+/// <summary>Painéis de ferramenta abertos, seus tamanhos e a ordem da barra lateral, persistidos em <c>layout.json</c>.</summary>
 internal sealed record LayoutState
 {
     public const double MinExplorerWidth = 160;
@@ -23,6 +23,12 @@ internal sealed record LayoutState
     public double BottomHeight { get; init; } = 200;
     public bool ClaudeVisible { get; init; }
     public double ClaudeWidth { get; init; } = 420;
+
+    /// <summary>Ordem dos ícones de cima da barra lateral (ids de comando); <c>null</c> é a ordem padrão.</summary>
+    public IReadOnlyList<string>? SideBarTop { get; init; }
+
+    /// <summary>Ordem dos ícones de baixo da barra lateral; <c>null</c> é a ordem padrão.</summary>
+    public IReadOnlyList<string>? SideBarBottom { get; init; }
 
     /// <summary>Corrige tamanhos fora da faixa (arquivo editado à mão ou tela menor).</summary>
     public LayoutState Normalize() => this with

@@ -51,6 +51,7 @@
     { "key": "Enter", "command": "quickPick.accept", "when": "quickPick" },
     { "key": "Esc", "command": "quickPick.close", "when": "quickPick" },
     { "key": "Tab", "command": "quickPick.nextTab", "when": "quickPick" },
-    { "key": "Shift+Tab", "command": "quickPick.previousTab", "when": "quickPick" }
+    { "key": "Shift+Tab", "command": "quickPick.previousTab", "when": "quickPick" },
+    { "key": "Esc", "command": "view.sideBar.cancelDrag", "when": "sideBar" }
   ]
 }

@@ -13,6 +13,7 @@
         xmlns:tests="using:Csharp.Editor.App.Features.Tests"
         xmlns:toasts="using:Csharp.Editor.App.Features.Toasts"
         xmlns:search="using:Csharp.Editor.App.Features.Search"
+        xmlns:commands="using:Csharp.Editor.App.Features.Commands"
         x:Class="Csharp.Editor.App.Features.Shell.MainWindow"
         x:DataType="shell:MainWindowViewModel"
         x:CompileBindings="True"
@@ -51,11 +52,21 @@
     <ContentControl Grid.Row="1" Name="Body">
       <Panel>
         <Grid Name="Workbench" IsVisible="{Binding IsSolutionOpen}" ColumnDefinitions="40,280,4,*,4,420">
-          <Border Grid.Column="0" Classes="SideBar">
-            <DockPanel>
-              <ItemsControl DockPanel.Dock="Bottom" ItemsSource="{Binding SideBarBottom}" ItemTemplate="{StaticResource SideBarButton}" />
-              <ItemsControl ItemsSource="{Binding SideBarTop}" ItemTemplate="{StaticResource SideBarButton}" />
-            </DockPanel>
+          <Border Name="SideBar" Grid.Column="0" Classes="SideBar" commands:CommandScope.Context="sideBar">
+            <Border.ContextMenu>
+              <ContextMenu>
+                <MenuItem Header="Restaurar ordem padrão" Command="{Binding SideBarResetOrderCommand}" />
+              </ContextMenu>
+            </Border.ContextMenu>
+            <Panel Name="SideBarSurface">
+              <DockPanel>
+                <ItemsControl Name="SideBarBottomItems" DockPanel.Dock="Bottom" ItemsSource="{Binding SideBarBottom}" ItemTemplate="{StaticResource SideBarButton}" />
+                <ItemsControl Name="SideBarTopItems" ItemsSource="{Binding SideBarTop}" ItemTemplate="{StaticResource SideBarButton}" />
+              </DockPanel>
+              <Canvas IsHitTestVisible="False">
+                <Border Name="SideBarDropIndicator" Classes="SideBarDropIndicator" IsVisible="False" />
+              </Canvas>
+            </Panel>
           </Border>
           <Border Name="ExplorerPane" Grid.Column="1" Classes="SidePanel">
             <Panel>
