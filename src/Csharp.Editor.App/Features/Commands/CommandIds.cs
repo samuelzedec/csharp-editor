@@ -155,6 +155,11 @@ internal static class CommandContexts
     public const string ClaudeInput = "claudeInput";
     public const string ReviewComment = "reviewComment";
     public const string Tests = "testsFocus";
+    public const string Database = "databaseFocus";
+    public const string Table = "tableFocus";
+    public const string TableFilter = "tableFilterFocus";
+    public const string DatabaseGrid = "databaseGrid";
+    public const string ResultsGrid = "resultsGrid";
 
     public const string QuickPick = "quickPick";
 }
