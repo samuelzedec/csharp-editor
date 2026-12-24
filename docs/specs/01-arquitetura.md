@@ -13,7 +13,7 @@
                │ DAP (Fase 1+)                                             │ MSBuild / dotnet CLI
                ▼                                                           ▼
      ┌───────────────────┐                                     ┌───────────────────────┐
-     │ netcoredbg        │                                     │ SDK .NET do usuário   │
+     │ SharpDbg          │                                     │ SDK .NET do usuário   │
      └───────────────────┘                                     └───────────────────────┘
 ```
 
@@ -75,7 +75,7 @@ Status do servidor sempre visível na status bar: `Iniciando → Carregando proj
 
 | Componente | Fase | Base |
 | --- | --- | --- |
-| Debugger | 1 | netcoredbg via DAP ([ADR-0006](../adr/0006-debugger-netcoredbg.md)) |
+| Debugger | 1 | SharpDbg via DAP ([ADR-0025](../adr/0025-debugger-sharpdbg.md)) |
 | Decompilação | 1 (go-to-def) / 3 (IL, explorer) | ICSharpCode.Decompiler + Source Link ([ADR-0007](../adr/0007-decompilacao.md)) |
 | Engine próprio / índice | 2 | Roslyn Workspaces + `Microsoft.Build.Locator` |
 | Gerenciador NuGet | 2 | `NuGet.Protocol`, ciente de CPM |

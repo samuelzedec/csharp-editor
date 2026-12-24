@@ -90,8 +90,8 @@ de pacote de UI. Projetos novos (Backend/engine, Debugger, Decompiler, NuGet) s�
 - **Configuração e estado do usuário** (recentes, settings) em JSON no diretório de dados do usuário,
   com `System.Text.Json` source-generated e gravação atômica. Nunca segredo em arquivo.
 - **Roslyn só por APIs públicas.** Nada de reflection em tipos `internal`.
-- **Debugger só netcoredbg** (MIT). Nunca vsdbg — a licença proíbe uso fora de VS/VS Code
-  ([ADR-0006](docs/adr/0006-debugger-netcoredbg.md)).
+- **Debugger só SharpDbg** (MIT), por DAP e dentro do pacote do app. Nunca vsdbg — a licença proíbe
+  uso fora de VS/VS Code ([ADR-0025](docs/adr/0025-debugger-sharpdbg.md), que substitui a ADR-0006).
 
 ## Padrões de código (resumo)
 

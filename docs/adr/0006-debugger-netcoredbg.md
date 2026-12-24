@@ -1,6 +1,6 @@
 # ADR-0006 — Debugger: netcoredbg
 
-- **Status:** Aceita
+- **Status:** Substituída por [ADR-0025](0025-debugger-sharpdbg.md)
 - **Data:** 2026-12-20
 
 ## Contexto

@@ -1,6 +1,6 @@
 # ADR-0025 — Debugger: SharpDbg no lugar do netcoredbg
 
-- **Status:** Proposta
+- **Status:** Aceita
 - **Data:** 2026-12-23
 
 ## Contexto

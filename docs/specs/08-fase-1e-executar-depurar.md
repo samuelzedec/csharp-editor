@@ -39,6 +39,9 @@ Saída: resultado no relatório e **ADR** com a escolha, o formato do cliente DA
 JSON-RPC: só o enquadramento `Content-Length` é igual ao da ADR-0008) e onde o código fica
 (projeto novo `Csharp.Editor.Debugging`, sem UI, se o spike confirmar). Parar para decisão do autor.
 
+**Resultado (2026-12-23):** o netcoredbg falha no step sobre `await` com runtime-async; a escolha virou
+o **SharpDbg** ([ADR-0025](../adr/0025-debugger-sharpdbg.md)). Detalhes no relatório da fase.
+
 ### E1 — Configurações de execução e barra de execução
 
 - Projetos executáveis da solução descobertos pelo MSBuild (`OutputType`, `IsTestProject`,
