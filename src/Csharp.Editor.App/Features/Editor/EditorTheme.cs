@@ -28,6 +28,15 @@ internal sealed class EditorTheme : IRegistryOptions
         [".hcl"] = ("source.hcl", "hcl"),
     };
 
+    /// <summary>Extensões XML do .NET que o TextMateSharp não mapeia: extensão → id de linguagem.</summary>
+    private static readonly Dictionary<string, string> ExtensionAliases = new(StringComparer.OrdinalIgnoreCase)
+    {
+        [".slnx"] = "xml",
+        [".resx"] = "xml",
+        [".config"] = "xml",
+        [".runsettings"] = "xml",
+    };
+
     private readonly RegistryOptions _grammars = new(ThemeName.DarkPlus);
     private readonly IRawTheme _theme;
 
@@ -49,6 +58,7 @@ internal sealed class EditorTheme : IRegistryOptions
 
     public string? ScopeForExtension(string extension) =>
         ExtraGrammars.TryGetValue(extension, out var extra) ? extra.Scope
+        : ExtensionAliases.TryGetValue(extension, out var alias) ? _grammars.GetScopeByLanguageId(alias)
         : _grammars.GetLanguageByExtension(extension) is { } language ? _grammars.GetScopeByLanguageId(language.Id) : null;
 
     /// <summary>Gramática pelo id de linguagem (<c>csharp</c>, <c>json</c>…) ou, se não houver, pela extensão.</summary>
