@@ -48,7 +48,7 @@ public sealed class ToolWindowsTests : IAsyncDisposable
         // Assert
         viewModel.SideBarTop.Select(item => item.CommandId).ShouldBe([CommandIds.ViewToggleExplorer]);
         viewModel.SideBarBottom.Select(item => item.CommandId).ShouldBe([CommandIds.ViewToggleProblems, CommandIds.ViewToggleTerminal, CommandIds.ViewToggleTests, CommandIds.ClaudeToggle]);
-        viewModel.TitleBarSettings.ShouldNotBeNull().CommandId.ShouldBe(CommandIds.SettingsOpen);
+        viewModel.SideBarSettings.ShouldNotBeNull().CommandId.ShouldBe(CommandIds.SettingsOpen);
         viewModel.SideBarTop[0].ToolTip.ShouldStartWith("Explorer (");
         viewModel.SideBarBottom[0].ToolTip.ShouldEndWith("6)");
         viewModel.SideBarBottom[2].ToolTip.ShouldEndWith("8)");

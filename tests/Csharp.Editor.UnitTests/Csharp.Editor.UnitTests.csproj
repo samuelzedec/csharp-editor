@@ -6,6 +6,7 @@
     <ProjectReference Include="..\..\src\Csharp.Editor.App\Csharp.Editor.App.csproj" />
     <ProjectReference Include="..\..\src\Csharp.Editor.Terminal\Csharp.Editor.Terminal.csproj" />
     <ProjectReference Include="..\..\src\Csharp.Editor.Testing\Csharp.Editor.Testing.csproj" />
+    <ProjectReference Include="..\..\src\Csharp.Editor.Debugging\Csharp.Editor.Debugging.csproj" />
     <ProjectReference Include="..\..\src\Csharp.Editor.Data\Csharp.Editor.Data.csproj" />
   </ItemGroup>
 
