@@ -1,0 +1,9 @@
+<Project>
+  <!-- Propositalmente NÃO importa o Directory.Packages.props do repositório do Csharp.Editor. -->
+  <PropertyGroup>
+    <ManagePackageVersionsCentrally>true</ManagePackageVersionsCentrally>
+  </PropertyGroup>
+  <ItemGroup>
+    <PackageVersion Include="xunit.v3" Version="4.0.4" />
+  </ItemGroup>
+</Project>
