@@ -70,7 +70,8 @@ internal sealed partial class MainWindowViewModel : ObservableObject
         SqlConsoles? consoles = null,
         Database.Agent.AgentDatabases? agentDatabases = null,
         Search.ISearchHistoryStore? searchHistory = null,
-        Toasts.ToastCenter? toasts = null)
+        Toasts.ToastCenter? toasts = null,
+        Running.RunBarViewModel? runBar = null)
     {
         QuickPick = new Search.QuickPickViewModel(
             commands,
@@ -83,6 +84,7 @@ internal sealed partial class MainWindowViewModel : ObservableObject
                 (query, cancellationToken) => Editor!.SymbolsAsync(query, cancellationToken),
                 async (path, position) => await Editor!.OpenAsync(path, position)));
         Toasts = toasts ?? new Toasts.ToastCenter(ui);
+        RunBar = runBar ?? new Running.RunBarViewModel(new Running.NoRunnableProjects(), new Running.InMemoryRunSelectionStore());
         _testMarkers = testMarkers;
         _shellEnvironment = shellEnvironment;
         (_restore, _urls) = (restore, urls);
@@ -107,6 +109,11 @@ internal sealed partial class MainWindowViewModel : ObservableObject
         _focusedText = focusedText;
         (_host, _ui, _dialogs, _logger) = (host, ui, dialogs, logger);
         (_commands, _keymaps, _terminal) = (commands, keymaps, terminal);
+        RunBar.PropertyChanged += (_, e) =>
+        {
+            if (e.PropertyName == nameof(Running.RunBarViewModel.HasConfigurations))
+                _commands.RefreshAvailability();
+        };
         (_settings, _settingsPanel) = (settings, settingsPanel);
         settings.Changed += ApplySettings;
         keymaps.Changed += () => _ui.Post(OnKeymapChanged);
@@ -121,7 +128,11 @@ internal sealed partial class MainWindowViewModel : ObservableObject
         _host.StatusChanged += status => _ui.Post(() => StatusBar.Status = status);
         _host.ProjectsInitialized += elapsed =>
         {
-            _ui.Post(() => _testMarkers?.RefreshAll());
+            _ui.Post(() =>
+            {
+                _testMarkers?.RefreshAll();
+                ReloadRunBar();
+            });
             metrics.Record("solution.projects_initialized", elapsed.TotalMilliseconds, "ms");
             _ = SampleMemoryAsync();
         };
@@ -258,6 +269,9 @@ internal sealed partial class MainWindowViewModel : ObservableObject
     /// <summary>Painel Testes, no painel de baixo (Fase 1B, E3).</summary>
     public Tests.TestsPanelViewModel Tests { get; }
 
+    /// <summary>Barra de execução, no canto direito da barra de título (Fase 1E, E1).</summary>
+    public Running.RunBarViewModel RunBar { get; }
+
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(Title))]
     public partial string? SolutionName { get; private set; }
@@ -346,6 +360,18 @@ internal sealed partial class MainWindowViewModel : ObservableObject
             _restoring = false;
             _commands.RefreshAvailability();
         }
+
+        ReloadRunBar();
+    }
+
+    /// <summary>
+    /// Avalia de novo os executáveis: antes do restore, um projeto de teste parece um <c>Exe</c> comum,
+    /// porque é o pacote do framework de teste que define <c>IsTestProject</c>.
+    /// </summary>
+    private void ReloadRunBar()
+    {
+        if (IsSolutionOpen && _host.Target is { } target)
+            _ = RunBar.LoadAsync(target);
     }
 
     /// <summary>
@@ -471,7 +497,7 @@ internal sealed partial class MainWindowViewModel : ObservableObject
             })
             .ToDictionary(pair => pair.Key, pair => Item(pair.Key, pair.Value), StringComparer.Ordinal);
         ApplySideBarOrder();
-        TitleBarSettings = Item(CommandIds.SettingsOpen, "gear");
+        SideBarSettings = Item(CommandIds.SettingsOpen, "gear");
         Tests.RunAllTip = TipOf(CommandIds.TestsRunAll, _commands.TitleOf(CommandIds.TestsRunAll) ?? Tests.RunAllTip);
         Tests.RunSelectedTip = TipOf(CommandIds.TestsRunSelected, _commands.TitleOf(CommandIds.TestsRunSelected) ?? Tests.RunSelectedTip);
         Tests.RunFailedTip = TipOf(CommandIds.TestsRunFailed, _commands.TitleOf(CommandIds.TestsRunFailed) ?? Tests.RunFailedTip);
@@ -551,9 +577,9 @@ internal sealed partial class MainWindowViewModel : ObservableObject
     /// <summary>Command palette, Search Everywhere e arquivos recentes (janela flutuante única).</summary>
     public Search.QuickPickViewModel QuickPick { get; }
 
-    /// <summary>Engrenagem no canto superior direito da barra de título.</summary>
+    /// <summary>Engrenagem fixa no fim da barra lateral, fora da ordem que o usuário arrasta (Fase 1E, E1).</summary>
     [ObservableProperty]
-    public partial Layout.SideBarItem? TitleBarSettings { get; private set; }
+    public partial Layout.SideBarItem? SideBarSettings { get; private set; }
 
     private void ApplySideBarOrder()
     {
@@ -712,6 +738,7 @@ internal sealed partial class MainWindowViewModel : ObservableObject
     {
         RegisterExplorerCommands();
         RegisterTestCommands();
+        _commands.Register(CommandIds.RunSelectConfiguration, "Escolher configuração de execução…", _ => Run(RunBar.OpenSelector), _ => IsSolutionOpen && RunBar.HasConfigurations);
         _commands.Register(CommandIds.ViewToggleExplorer, "Explorer", _ =>
         {
             ToolWindows.ToggleExplorer();
@@ -1003,6 +1030,7 @@ internal sealed partial class MainWindowViewModel : ObservableObject
         IsSolutionOpen = true;
         Problems.SetRoot(target.RootDirectory);
         Tests.SetTarget(target);
+        _ = RunBar.LoadAsync(target);
         _settingsPanel.RootDirectory = target.RootDirectory;
         Terminal.WorkingDirectory = target.RootDirectory;
         await Welcome.RecordOpenedAsync(Path.GetFullPath(path), target.DisplayName, CancellationToken.None);
@@ -1049,6 +1077,7 @@ internal sealed partial class MainWindowViewModel : ObservableObject
         ToolWindows.IsTerminalVisible = false;
         ToolWindows.IsTestsVisible = false;
         Tests.SetTarget(null);
+        RunBar.Clear();
         await Terminal.CloseAllAsync();
         Terminal.WorkingDirectory = null;
         await Claude.CloseSolutionAsync();

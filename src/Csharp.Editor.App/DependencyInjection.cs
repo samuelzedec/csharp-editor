@@ -80,6 +80,10 @@ internal static class DependencyInjection
             services.AddSingleton<Csharp.Editor.Testing.Session.ITestSession>(provider => new Csharp.Editor.Testing.Session.TestSession(provider.GetRequiredService<ILoggerFactory>()));
             services.AddSingleton<Features.Tests.TestsPanelViewModel>();
             services.AddSingleton<Features.Tests.TestMarkersService>();
+            services.AddSingleton<Csharp.Editor.Debugging.Running.IRunnableProjectLocator>(provider =>
+                new Csharp.Editor.Debugging.Running.RunnableProjectLocator(provider.GetRequiredService<ILogger<Csharp.Editor.Debugging.Running.RunnableProjectLocator>>()));
+            services.AddSingleton<Features.Running.IRunSelectionStore, Features.Running.RunSelectionStore>();
+            services.AddSingleton<Features.Running.RunBarViewModel>();
             services.AddSingleton<Infrastructure.ShellEnvironment>();
             services.AddSingleton(new Csharp.Editor.Protocol.Data.DataServerOptions(paths.LogsDirectory, [AppContext.BaseDirectory, Environment.CurrentDirectory]));
             services.AddSingleton<Csharp.Editor.Protocol.Data.IDataClient>(provider => new Csharp.Editor.Protocol.Data.DataServerClient(

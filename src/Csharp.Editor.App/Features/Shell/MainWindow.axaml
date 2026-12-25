@@ -14,6 +14,7 @@
         xmlns:toasts="using:Csharp.Editor.App.Features.Toasts"
         xmlns:search="using:Csharp.Editor.App.Features.Search"
         xmlns:commands="using:Csharp.Editor.App.Features.Commands"
+        xmlns:running="using:Csharp.Editor.App.Features.Running"
         x:Class="Csharp.Editor.App.Features.Shell.MainWindow"
         x:DataType="shell:MainWindowViewModel"
         x:CompileBindings="True"
@@ -38,14 +39,9 @@
       <Grid ColumnDefinitions="Auto,*,Auto">
         <Menu Name="MenuBar" Grid.Column="0" Classes="TitleMenu" VerticalAlignment="Center" IsVisible="False" />
         <TextBlock Name="TitleText" Grid.Column="1" Classes="TitleText" Text="{Binding Title}" />
-        <Button Name="TitleSettings"
-                Grid.Column="2"
-                Classes="TitleBarButton"
-                Command="{Binding TitleBarSettings.Command, FallbackValue={x:Null}}"
-                ToolTip.Tip="{Binding TitleBarSettings.ToolTip, FallbackValue={x:Null}}"
-                IsVisible="{Binding TitleBarSettings, Converter={x:Static ObjectConverters.IsNotNull}}">
-          <Image Width="16" Height="16" Source="{Binding TitleBarSettings.Icon, Converter={x:Static explorer:FileIconConverter.Instance}, FallbackValue={x:Null}}" />
-        </Button>
+        <Panel Name="RunBar" Grid.Column="2" IsVisible="{Binding IsSolutionOpen}">
+          <running:RunBarView DataContext="{Binding RunBar}" />
+        </Panel>
       </Grid>
     </Border>
 
@@ -60,6 +56,7 @@
             </Border.ContextMenu>
             <Panel Name="SideBarSurface">
               <DockPanel>
+                <ContentControl Name="SideBarSettings" DockPanel.Dock="Bottom" Content="{Binding SideBarSettings}" ContentTemplate="{StaticResource SideBarButton}" IsVisible="{Binding SideBarSettings, Converter={x:Static ObjectConverters.IsNotNull}}" />
                 <ItemsControl Name="SideBarBottomItems" DockPanel.Dock="Bottom" ItemsSource="{Binding SideBarBottom}" ItemTemplate="{StaticResource SideBarButton}" />
                 <ItemsControl Name="SideBarTopItems" ItemsSource="{Binding SideBarTop}" ItemTemplate="{StaticResource SideBarButton}" />
               </DockPanel>

@@ -35,6 +35,28 @@
     <Setter Property="Opacity" Value="1" />
   </Style>
 
+  <Style Selector="ComboBox.RunConfiguration">
+    <Setter Property="MinWidth" Value="180" />
+    <Setter Property="MaxWidth" Value="320" />
+    <Setter Property="MinHeight" Value="24" />
+    <Setter Property="Padding" Value="8,0" />
+    <Setter Property="Margin" Value="0,0,4,0" />
+    <Setter Property="FontSize" Value="{StaticResource Font.Size.Small}" />
+    <Setter Property="VerticalAlignment" Value="Center" />
+  </Style>
+  <Style Selector="PathIcon.RunStart">
+    <Setter Property="Foreground" Value="{DynamicResource Editor.Success}" />
+  </Style>
+  <Style Selector="PathIcon.RunDebug">
+    <Setter Property="Foreground" Value="{DynamicResource Editor.Success}" />
+  </Style>
+  <Style Selector="PathIcon.RunStop">
+    <Setter Property="Foreground" Value="{DynamicResource Editor.Error}" />
+  </Style>
+  <Style Selector="Button.TitleBarButton:disabled">
+    <Setter Property="Opacity" Value="0.35" />
+  </Style>
+
   <Style Selector="Menu.TitleMenu">
     <Setter Property="Background" Value="Transparent" />
     <Setter Property="Height" Value="28" />

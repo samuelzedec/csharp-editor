@@ -87,6 +87,8 @@ internal static class CommandIds
     public const string TestsRunAtCursor = "tests.runAtCursor";
     public const string TestsRunMarker = "tests.runMarker";
 
+    public const string RunSelectConfiguration = "run.selectConfiguration";
+
     public const string ViewToggleDatabase = "view.toggleDatabase";
 
     public const string ViewToggleResults = "view.toggleResults";

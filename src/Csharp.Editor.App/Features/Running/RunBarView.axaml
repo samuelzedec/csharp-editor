@@ -1,0 +1,33 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:running="using:Csharp.Editor.App.Features.Running"
+             xmlns:core="using:Csharp.Editor.Core.Running"
+             x:Class="Csharp.Editor.App.Features.Running.RunBarView"
+             x:DataType="running:RunBarViewModel"
+             x:CompileBindings="True">
+  <StackPanel Orientation="Horizontal" Spacing="2" VerticalAlignment="Center">
+    <ComboBox Name="RunConfigurations"
+              Classes="RunConfiguration"
+              ItemsSource="{Binding Configurations}"
+              SelectedItem="{Binding Selected}"
+              IsDropDownOpen="{Binding IsSelectorOpen}"
+              IsEnabled="{Binding HasConfigurations}"
+              PlaceholderText="{Binding Placeholder}"
+              ToolTip.Tip="Configuração de execução">
+      <ComboBox.ItemTemplate>
+        <DataTemplate x:DataType="core:RunConfiguration">
+          <TextBlock Text="{Binding DisplayName}" TextTrimming="CharacterEllipsis" />
+        </DataTemplate>
+      </ComboBox.ItemTemplate>
+    </ComboBox>
+    <Button Name="RunStart" Classes="TitleBarButton" IsEnabled="False" ToolTip.Tip="Executar (chega na próxima etapa)">
+      <PathIcon Classes="RunStart" Width="12" Height="12" Data="M3,1.5v13l11,-6.5z" />
+    </Button>
+    <Button Name="RunDebug" Classes="TitleBarButton" IsEnabled="False" ToolTip.Tip="Depurar (chega numa próxima etapa)">
+      <PathIcon Classes="RunDebug" Width="13" Height="13" Data="M8,3a3,3 0 0 1 3,3v0.5h-6V6a3,3 0 0 1 3,-3zM4,7.5h8v3a4,4 0 0 1 -8,0zM1,8h2v1.5H1zM13,8h2v1.5h-2zM1.5,4l2,1.5l-0.8,1l-2,-1.5zM14.5,4l-2,1.5l0.8,1l2,-1.5zM1.5,13.5l2,-1.5l0.8,1l-2,1.5zM14.5,13.5l-2,-1.5l-0.8,1l2,1.5z" />
+    </Button>
+    <Button Name="RunStop" Classes="TitleBarButton" IsEnabled="False" ToolTip.Tip="Parar (chega na próxima etapa)">
+      <PathIcon Classes="RunStop" Width="11" Height="11" Data="M2,2h12v12H2z" />
+    </Button>
+  </StackPanel>
+</UserControl>

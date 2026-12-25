@@ -124,6 +124,7 @@ internal static class MainMenu
                 separator,
                 Item(CommandIds.TerminalClose),
             ]),
+            new MenuGroup("Executar", [Item(CommandIds.RunSelectConfiguration)]),
             new MenuGroup("Testes",
             [
                 Item(CommandIds.TestsRunAll),
