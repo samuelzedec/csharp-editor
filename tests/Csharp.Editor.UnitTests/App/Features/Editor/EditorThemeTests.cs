@@ -38,6 +38,22 @@ public sealed class EditorThemeTests
         grammar.GetScopeName().ShouldBe(scope);
     }
 
+    [Theory(DisplayName = "Deve colorir como XML as extensões XML do .NET que o TextMateSharp não conhece")]
+    [InlineData("RunSolution.slnx")]
+    [InlineData("Resources.resx")]
+    [InlineData("App.config")]
+    [InlineData("test.runsettings")]
+    [InlineData("App.csproj")]
+    [Trait("Category", "Success")]
+    public void ScopeForFile_DotnetXmlFiles_ShouldUseXmlGrammar(string fileName)
+    {
+        // Act
+        var scope = _theme.ScopeForFile(fileName);
+
+        // Assert
+        scope.ShouldBe("text.xml");
+    }
+
     [Fact(DisplayName = "Deve ficar sem gramática para nome desconhecido sem extensão")]
     [Trait("Category", "Failed")]
     public void ScopeForFile_UnknownName_ShouldReturnNull()
