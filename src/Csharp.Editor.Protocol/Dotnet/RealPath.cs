@@ -1,4 +1,4 @@
-namespace Csharp.Editor.Testing.Cli;
+namespace Csharp.Editor.Protocol.Dotnet;
 
 /// <summary>
 /// Caminho absoluto com os links simbólicos de cada pasta resolvidos. O MSBuild mistura o caminho
@@ -6,7 +6,7 @@ namespace Csharp.Editor.Testing.Cli;
 /// diferentes para o mesmo projeto, ele compila duas vezes e tira a referência de projeto do
 /// <c>deps.json</c>, e o teste não acha a DLL.
 /// </summary>
-internal static class RealPath
+public static class RealPath
 {
     private const int MaxDepth = 16;
 

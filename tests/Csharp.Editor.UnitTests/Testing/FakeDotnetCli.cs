@@ -1,4 +1,4 @@
-using Csharp.Editor.Testing.Cli;
+using Csharp.Editor.Protocol.Dotnet;
 
 namespace Csharp.Editor.UnitTests.Testing;
 

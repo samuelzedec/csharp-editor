@@ -6,6 +6,7 @@ using System.Text.Json;
 
 using Csharp.Editor.Core.Common;
 using Csharp.Editor.Core.Testing;
+using Csharp.Editor.Protocol.Dotnet;
 using Csharp.Editor.Protocol.JsonRpc;
 using Csharp.Editor.Testing.Cli;
 

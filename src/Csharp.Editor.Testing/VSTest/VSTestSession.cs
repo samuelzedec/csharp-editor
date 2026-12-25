@@ -6,6 +6,7 @@ using System.Text.Json;
 using System.Text.Json.Serialization.Metadata;
 
 using Csharp.Editor.Core.Common;
+using Csharp.Editor.Protocol.Dotnet;
 using Csharp.Editor.Testing.Cli;
 
 using Microsoft.Extensions.Logging;

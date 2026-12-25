@@ -1,12 +1,12 @@
 using System.Diagnostics;
 
-namespace Csharp.Editor.Testing.Cli;
+namespace Csharp.Editor.Protocol.Dotnet;
 
 /// <summary>Resultado de um comando <c>dotnet</c> já terminado.</summary>
-internal sealed record DotnetCommandResult(int ExitCode, IReadOnlyList<string> Output);
+public sealed record DotnetCommandResult(int ExitCode, IReadOnlyList<string> Output);
 
 /// <summary>Executa o <c>dotnet</c> em processo filho. Abstrai o processo para os testes.</summary>
-internal interface IDotnetCli
+public interface IDotnetCli
 {
     /// <summary>
     /// Roda <c>dotnet</c> com <paramref name="arguments"/>, entregando cada linha de stdout/stderr a
@@ -16,7 +16,7 @@ internal interface IDotnetCli
     Task<DotnetCommandResult> RunAsync(IReadOnlyList<string> arguments, string workingDirectory, Action<string>? onLine, CancellationToken cancellationToken);
 }
 
-internal sealed class DotnetCli(string executable = "dotnet") : IDotnetCli
+public sealed class DotnetCli(string executable = "dotnet") : IDotnetCli
 {
     public async Task<DotnetCommandResult> RunAsync(IReadOnlyList<string> arguments, string workingDirectory, Action<string>? onLine, CancellationToken cancellationToken)
     {

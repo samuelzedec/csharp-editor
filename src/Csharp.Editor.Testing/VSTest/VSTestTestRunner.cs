@@ -3,7 +3,7 @@ using System.Text.Json;
 
 using Csharp.Editor.Core.Common;
 using Csharp.Editor.Core.Testing;
-using Csharp.Editor.Testing.Cli;
+using Csharp.Editor.Protocol.Dotnet;
 using Csharp.Editor.Testing.Projects;
 
 using Microsoft.Extensions.Logging;

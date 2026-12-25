@@ -2,14 +2,13 @@ using System.Text.Json;
 using System.Text.Json.Serialization;
 
 using Csharp.Editor.Core.Common;
-using Csharp.Editor.Testing.Cli;
 
-namespace Csharp.Editor.Testing.Projects;
+namespace Csharp.Editor.Protocol.Dotnet;
 
 /// <summary>Propriedades avaliadas pelo MSBuild (<c>dotnet msbuild -getProperty</c>), nunca lidas do arquivo (ADR-0005).</summary>
-internal static class MsBuildProperties
+public static class MsBuildProperties
 {
-    public const string EvaluationFailedCode = "testing.evaluation-failed";
+    public const string EvaluationFailedCode = "dotnet.evaluation-failed";
 
     public static async Task<Result<Dictionary<string, string>>> QueryAsync(
         IDotnetCli cli,

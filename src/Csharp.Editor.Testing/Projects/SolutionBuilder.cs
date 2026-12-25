@@ -1,7 +1,7 @@
 using System.Text.RegularExpressions;
 
 using Csharp.Editor.Core.Common;
-using Csharp.Editor.Testing.Cli;
+using Csharp.Editor.Protocol.Dotnet;
 
 namespace Csharp.Editor.Testing.Projects;
 
