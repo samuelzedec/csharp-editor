@@ -73,7 +73,8 @@ internal sealed partial class MainWindowViewModel : ObservableObject
         Toasts.ToastCenter? toasts = null,
         Running.RunBarViewModel? runBar = null,
         Running.RunPanelViewModel? runPanel = null,
-        Running.BuildRunner? builds = null)
+        Running.BuildRunner? builds = null,
+        Debugging.DebugPanelViewModel? debugPanel = null)
     {
         QuickPick = new Search.QuickPickViewModel(
             commands,
@@ -89,6 +90,12 @@ internal sealed partial class MainWindowViewModel : ObservableObject
         RunBar = runBar ?? new Running.RunBarViewModel(new Running.NoRunnableProjects(), new Running.InMemoryRunSelectionStore());
         RunPanel = runPanel ?? new Running.RunPanelViewModel(new Csharp.Editor.Terminal.Sessions.PtyTerminalLauncher(), ui, Microsoft.Extensions.Logging.Abstractions.NullLogger<Running.RunPanelViewModel>.Instance);
         _builds = builds ?? new Running.BuildRunner(new Csharp.Editor.Protocol.Dotnet.SolutionBuilder(), ui);
+        DebugPanel = debugPanel ?? new Debugging.DebugPanelViewModel(
+            new Csharp.Editor.Debugging.Adapter.SharpDbgLauncher(),
+            new Csharp.Editor.Terminal.Sessions.PtyTerminalLauncher(),
+            new Debugging.BreakpointsViewModel(new Debugging.InMemoryBreakpointStore(), editor),
+            ui,
+            Microsoft.Extensions.Logging.Abstractions.NullLogger<Debugging.DebugPanelViewModel>.Instance);
         _testMarkers = testMarkers;
         _shellEnvironment = shellEnvironment;
         (_restore, _urls) = (restore, urls);
@@ -109,6 +116,9 @@ internal sealed partial class MainWindowViewModel : ObservableObject
 
             if (e.PropertyName == nameof(Layout.ToolWindowsViewModel.IsRunVisible) && toolWindows.IsRunVisible)
                 RunPanel.Show();
+
+            if (e.PropertyName == nameof(Layout.ToolWindowsViewModel.IsDebugVisible) && toolWindows.IsDebugVisible)
+                DebugPanel.Show();
 
             if (e.PropertyName == nameof(Layout.ToolWindowsViewModel.IsTestsVisible) && toolWindows.IsTestsVisible && !_showingTestsForRun)
                 _ = Tests.EnsureLoadedAsync();
@@ -194,6 +204,7 @@ internal sealed partial class MainWindowViewModel : ObservableObject
         WireExplorerCommands();
         WireTests();
         WireRunning();
+        WireDebugging();
         Problems.NavigateRequested += (uri, position) =>
         {
             if (uri.ToFilePath() is { IsSuccess: true } file)
@@ -322,6 +333,7 @@ internal sealed partial class MainWindowViewModel : ObservableObject
         _terminal.Application = settings.TerminalApplication;
         (Terminal.FontFamily, Terminal.FontSize) = (settings.FontFamily, settings.FontSize);
         (RunPanel.FontFamily, RunPanel.FontSize) = (settings.FontFamily, settings.FontSize);
+        (DebugPanel.FontFamily, DebugPanel.FontSize) = (settings.FontFamily, settings.FontSize);
         _ = Claude.ApplyAccountsAsync(settings.ClaudeAccounts);
     }
 
@@ -487,6 +499,7 @@ internal sealed partial class MainWindowViewModel : ObservableObject
         [CommandIds.ViewToggleTerminal] = "shell",
         [CommandIds.ViewToggleTests] = "tool-tests",
         [CommandIds.ViewToggleRun] = "tool-run",
+        [CommandIds.ViewToggleDebug] = "tool-debug",
         [CommandIds.ViewToggleResults] = "csv",
         [CommandIds.ClaudeToggle] = "tool-claude",
     };
@@ -664,6 +677,7 @@ internal sealed partial class MainWindowViewModel : ObservableObject
                 CommandIds.ViewToggleTests => ToolWindows.IsTestsVisible,
                 CommandIds.ViewToggleResults => ToolWindows.IsResultsVisible,
                 CommandIds.ViewToggleRun => ToolWindows.IsRunVisible,
+                CommandIds.ViewToggleDebug => ToolWindows.IsDebugVisible,
                 CommandIds.ClaudeToggle => ToolWindows.IsClaudeVisible,
                 _ => false,
             };
@@ -750,6 +764,7 @@ internal sealed partial class MainWindowViewModel : ObservableObject
         RegisterExplorerCommands();
         RegisterTestCommands();
         RegisterRunCommands();
+        RegisterDebugCommands();
         _commands.Register(CommandIds.RunSelectConfiguration, "Escolher configuração de execução…", _ => Run(RunBar.OpenSelector), _ => IsSolutionOpen && RunBar.HasConfigurations);
         _commands.Register(CommandIds.ViewToggleExplorer, "Explorer", _ =>
         {
@@ -1043,6 +1058,7 @@ internal sealed partial class MainWindowViewModel : ObservableObject
         Problems.SetRoot(target.RootDirectory);
         Tests.SetTarget(target);
         _ = RunBar.LoadAsync(target);
+        _ = Breakpoints.LoadAsync(target.SolutionPath ?? target.RootDirectory);
         _settingsPanel.RootDirectory = target.RootDirectory;
         Terminal.WorkingDirectory = target.RootDirectory;
         await Welcome.RecordOpenedAsync(Path.GetFullPath(path), target.DisplayName, CancellationToken.None);
@@ -1093,6 +1109,9 @@ internal sealed partial class MainWindowViewModel : ObservableObject
         _builds.Cancel();
         await RunPanel.CloseAllAsync();
         ToolWindows.IsRunVisible = false;
+        await DebugPanel.CloseAsync();
+        await Breakpoints.CloseAsync();
+        ToolWindows.IsDebugVisible = false;
         await Terminal.CloseAllAsync();
         Terminal.WorkingDirectory = null;
         await Claude.CloseSolutionAsync();
@@ -1132,7 +1151,7 @@ internal sealed partial class MainWindowViewModel : ObservableObject
     public async Task ShutdownAsync()
     {
         _builds.Cancel();
-        await Task.WhenAll(Terminal.CloseAllAsync(), RunPanel.CloseAllAsync(), Claude.ShutdownAsync(), _host.DisposeAsync().AsTask(), Tests.ShutdownAsync(), ShutdownDatabaseAsync());
+        await Task.WhenAll(Terminal.CloseAllAsync(), RunPanel.CloseAllAsync(), DebugPanel.CloseAsync(), Breakpoints.CloseAsync(), Claude.ShutdownAsync(), _host.DisposeAsync().AsTask(), Tests.ShutdownAsync(), ShutdownDatabaseAsync());
         await _metrics.DisposeAsync();
     }
 }

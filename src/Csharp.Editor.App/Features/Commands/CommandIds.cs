@@ -97,6 +97,17 @@ internal static class CommandIds
     public const string RunSelectTab = "run.selectTab";
     public const string RunCloseTab = "run.closeTab";
     public const string ViewToggleRun = "view.toggleRun";
+    public const string DebugContinue = "debug.continue";
+    public const string DebugStepOver = "debug.stepOver";
+    public const string DebugStepInto = "debug.stepInto";
+    public const string DebugStepOut = "debug.stepOut";
+    public const string DebugToggleBreakpoint = "debug.toggleBreakpoint";
+    public const string DebugRemoveBreakpoint = "debug.removeBreakpoint";
+    public const string DebugRemoveAllBreakpoints = "debug.removeAllBreakpoints";
+    public const string DebugAddWatch = "debug.addWatch";
+    public const string DebugRemoveWatch = "debug.removeWatch";
+    public const string DebugGoTo = "debug.goTo";
+    public const string ViewToggleDebug = "view.toggleDebug";
 
     public const string ViewToggleDatabase = "view.toggleDatabase";
 
@@ -166,6 +177,7 @@ internal static class CommandContexts
     public const string Terminal = "terminalFocus";
     public const string TerminalRename = "terminalRenameFocus";
     public const string Run = "runFocus";
+    public const string DebugWatchInput = "debugWatchInput";
     public const string ClaudeInput = "claudeInput";
     public const string ReviewComment = "reviewComment";
     public const string Tests = "testsFocus";

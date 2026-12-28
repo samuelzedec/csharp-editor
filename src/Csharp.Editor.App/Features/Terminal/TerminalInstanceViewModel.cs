@@ -119,6 +119,14 @@ internal sealed partial class TerminalInstanceViewModel(ITerminalLauncher launch
     /// <summary>Última abertura pedida (os testes aguardam por ela).</summary>
     public Task Starting { get; private set; } = Task.CompletedTask;
 
+    private TaskCompletionSource<ITerminalSession?> _started = new(TaskCreationOptions.RunContinuationsAsynchronously);
+
+    /// <summary>
+    /// Completa quando o processo abre (com a sessão) ou falha (com <c>null</c>). O debugger espera por ele
+    /// para anexar ao pid do programa que pediu para rodar no terminal.
+    /// </summary>
+    public Task<ITerminalSession?> WhenStarted => _started.Task;
+
     /// <summary>A view deve pegar o foco do teclado.</summary>
     public event Action? FocusRequested;
 
@@ -200,6 +208,7 @@ internal sealed partial class TerminalInstanceViewModel(ITerminalLauncher launch
             {
                 LogStartFailed(logger, directory, started.Error.Message);
                 Notice = started.Error.Message;
+                _started.TrySetResult(null);
                 ProcessExited?.Invoke(null);
                 return;
             }
@@ -215,6 +224,8 @@ internal sealed partial class TerminalInstanceViewModel(ITerminalLauncher launch
             Session = session;
             if (_viewport is { } current && current != (columns, rows))
                 session.Resize(current.Columns, current.Rows);
+
+            _started.TrySetResult(session);
         }
         finally
         {
@@ -248,6 +259,8 @@ internal sealed partial class TerminalInstanceViewModel(ITerminalLauncher launch
     {
         _wanted = false;
         await Starting;
+        _started.TrySetResult(null);
+        _started = new TaskCompletionSource<ITerminalSession?>(TaskCreationOptions.RunContinuationsAsynchronously);
         var session = Session;
         Session = null;
         Selection = null;

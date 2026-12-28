@@ -1,0 +1,169 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:debugging="using:Csharp.Editor.App.Features.Debugging"
+             xmlns:terminal="using:Csharp.Editor.App.Features.Terminal"
+             xmlns:commands="using:Csharp.Editor.App.Features.Commands"
+             xmlns:dbg="using:Csharp.Editor.Debugging.Debugging"
+             x:Class="Csharp.Editor.App.Features.Debugging.DebugPanelView"
+             x:DataType="debugging:DebugPanelViewModel"
+             x:CompileBindings="True">
+  <DockPanel>
+    <Border DockPanel.Dock="Top" Classes="TerminalTabBar">
+      <DockPanel>
+        <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" Spacing="2">
+          <Button Name="DebugContinue" Classes="TerminalBarButton" Command="{Binding ContinueCommand}" ToolTip.Tip="Continuar">
+            <PathIcon Classes="RunStart" Width="11" Height="11" Data="M3,1.5 L13,8 L3,14.5 Z" />
+          </Button>
+          <Button Name="DebugStepOver" Classes="TerminalBarButton" Command="{Binding StepOverCommand}" ToolTip.Tip="Step over">
+            <PathIcon Width="12" Height="12" Data="M2,9 a6,6 0 0 1 11,-3 l1.5,-1.5 v5 h-5 l1.8,-1.8 a3.8,3.8 0 0 0 -7.1,1.3 z M7,12 h2 v2 h-2 z" />
+          </Button>
+          <Button Name="DebugStepInto" Classes="TerminalBarButton" Command="{Binding StepIntoCommand}" ToolTip.Tip="Step into">
+            <PathIcon Width="12" Height="12" Data="M7,1 h2 v7 l2.5,-2.5 l1.4,1.4 l-4.9,4.9 l-4.9,-4.9 l1.4,-1.4 l2.5,2.5 z M7,13 h2 v2 h-2 z" />
+          </Button>
+          <Button Name="DebugStepOut" Classes="TerminalBarButton" Command="{Binding StepOutCommand}" ToolTip.Tip="Step out">
+            <PathIcon Width="12" Height="12" Data="M7,11 h2 v-7 l2.5,2.5 l1.4,-1.4 l-4.9,-4.9 l-4.9,4.9 l1.4,1.4 l2.5,-2.5 z M7,13 h2 v2 h-2 z" />
+          </Button>
+          <Button Name="DebugStop" Classes="TerminalBarButton" Command="{Binding StopCommand}" ToolTip.Tip="Parar">
+            <PathIcon Classes="RunStop" Width="10" Height="10" Data="M2,2h12v12H2z" />
+          </Button>
+        </StackPanel>
+        <StackPanel Orientation="Horizontal" Spacing="2" VerticalAlignment="Center">
+          <RadioButton Name="DebuggerSection" Classes="ProblemsSource" GroupName="DebugSection" Content="Depurador" IsChecked="{Binding IsDebuggerSelected}" />
+          <RadioButton Name="ConsoleSection" Classes="ProblemsSource" GroupName="DebugSection" Content="Console" IsChecked="{Binding IsConsoleSelected}" ToolTip.Tip="Saída e entrada do programa depurado" />
+          <RadioButton Name="OutputSection" Classes="ProblemsSource" GroupName="DebugSection" Content="Saída do depurador" IsChecked="{Binding IsOutputSelected}" />
+          <RadioButton Name="BreakpointsSection" Classes="ProblemsSource" GroupName="DebugSection" Content="Breakpoints" IsChecked="{Binding IsBreakpointsSelected}" />
+          <TextBlock Classes="Muted" Margin="12,0,0,0" VerticalAlignment="Center" Text="{Binding StatusText}" />
+        </StackPanel>
+      </DockPanel>
+    </Border>
+
+    <Panel>
+      <DockPanel IsVisible="{Binding IsDebuggerSelected}">
+        <Border DockPanel.Dock="Top" Classes="DebugException" IsVisible="{Binding HasException}">
+          <StackPanel Spacing="2">
+            <TextBlock Classes="DebugExceptionTitle" Text="{Binding Exception.Title, FallbackValue={x:Null}}" />
+            <TextBlock TextWrapping="Wrap" Text="{Binding Exception.Message, FallbackValue={x:Null}}" />
+            <Button Classes="Link" HorizontalAlignment="Left"
+                    IsVisible="{Binding Exception.HasSite, FallbackValue=False}"
+                    Content="{Binding Exception.SiteText, FallbackValue={x:Null}}"
+                    Command="{Binding GoToCommand}"
+                    CommandParameter="{Binding Exception.Site, FallbackValue={x:Null}}"
+                    ToolTip.Tip="Onde a exceção foi lançada" />
+          </StackPanel>
+        </Border>
+        <Grid ColumnDefinitions="*,4,*,4,*">
+          <DockPanel Grid.Column="0">
+            <ComboBox Name="Threads" DockPanel.Dock="Top" HorizontalAlignment="Stretch" Margin="6,4"
+                      ItemsSource="{Binding Threads}" SelectedItem="{Binding SelectedThread}"
+                      PlaceholderText="Threads">
+              <ComboBox.ItemTemplate>
+                <DataTemplate x:DataType="dbg:DebugThread">
+                  <TextBlock Text="{Binding Name}" />
+                </DataTemplate>
+              </ComboBox.ItemTemplate>
+            </ComboBox>
+            <ListBox Name="Frames" Classes="ProblemsList" ItemsSource="{Binding Frames}" SelectedItem="{Binding SelectedFrame}">
+              <ListBox.ItemTemplate>
+                <DataTemplate x:DataType="debugging:FrameItem">
+                  <StackPanel Orientation="Horizontal" Spacing="8" Opacity="{Binding HasSource, Converter={x:Static debugging:DebugConverters.SourceOpacity}}">
+                    <TextBlock Text="{Binding Name}" />
+                    <TextBlock Classes="Muted" Text="{Binding Location}" />
+                  </StackPanel>
+                </DataTemplate>
+              </ListBox.ItemTemplate>
+            </ListBox>
+          </DockPanel>
+          <GridSplitter Grid.Column="1" Classes="Splitter" ResizeDirection="Columns" />
+          <DockPanel Grid.Column="2">
+            <TextBlock DockPanel.Dock="Top" Classes="PanelHeader" Text="Variáveis" />
+            <TreeView Name="Variables" ItemsSource="{Binding Variables}">
+              <TreeView.Styles>
+                <Style Selector="TreeViewItem" x:DataType="debugging:VariableNode">
+                  <Setter Property="IsExpanded" Value="{Binding IsExpanded, Mode=TwoWay}" />
+                </Style>
+              </TreeView.Styles>
+              <TreeView.ItemTemplate>
+                <TreeDataTemplate x:DataType="debugging:VariableNode" ItemsSource="{Binding Children}">
+                  <StackPanel Orientation="Horizontal" Spacing="6">
+                    <TextBlock Classes="DebugName" Classes.Muted="{Binding IsPlaceholder}" Text="{Binding Name}" />
+                    <TextBlock Classes="Muted" Text="=" IsVisible="{Binding !IsPlaceholder}" />
+                    <TextBlock Classes="DebugValue" Text="{Binding Value}" />
+                    <TextBlock Classes="Muted" Text="{Binding TypeText}" />
+                  </StackPanel>
+                </TreeDataTemplate>
+              </TreeView.ItemTemplate>
+            </TreeView>
+          </DockPanel>
+          <GridSplitter Grid.Column="3" Classes="Splitter" ResizeDirection="Columns" />
+          <DockPanel Grid.Column="4">
+            <TextBlock DockPanel.Dock="Top" Classes="PanelHeader" Text="Expressões observadas" />
+            <DockPanel DockPanel.Dock="Top" Margin="6,0,6,4">
+              <Button DockPanel.Dock="Right" Name="AddWatch" Classes="TerminalBarButton" Content="+"
+                      Command="{Binding AddWatchCommand}" CommandParameter="{Binding NewWatch}" ToolTip.Tip="Observar a expressão" />
+              <TextBox Name="NewWatch" Text="{Binding NewWatch}" PlaceholderText="Expressão (ex.: value * 10)"
+                       commands:CommandScope.Context="debugWatchInput" />
+            </DockPanel>
+            <ListBox Name="Watches" Classes="ProblemsList" ItemsSource="{Binding Watches}">
+              <ListBox.ItemTemplate>
+                <DataTemplate x:DataType="debugging:WatchItem">
+                  <DockPanel>
+                    <Button DockPanel.Dock="Right" Classes="TerminalTabClose" Content="×"
+                            Command="{Binding Remove}" CommandParameter="{Binding}" ToolTip.Tip="Parar de observar" />
+                    <StackPanel Orientation="Horizontal" Spacing="6">
+                      <TextBlock Classes="DebugName" Text="{Binding Expression}" />
+                      <TextBlock Classes="Muted" Text="=" />
+                      <TextBlock Classes="DebugValue" Classes.Error="{Binding IsError}" Text="{Binding Value}" />
+                    </StackPanel>
+                  </DockPanel>
+                </DataTemplate>
+              </ListBox.ItemTemplate>
+            </ListBox>
+          </DockPanel>
+        </Grid>
+      </DockPanel>
+
+      <Panel IsVisible="{Binding IsConsoleSelected}">
+        <ContentControl Content="{Binding Console}">
+          <ContentControl.ContentTemplate>
+            <DataTemplate x:DataType="terminal:TerminalInstanceViewModel">
+              <terminal:TerminalInstanceView />
+            </DataTemplate>
+          </ContentControl.ContentTemplate>
+        </ContentControl>
+      </Panel>
+
+      <ListBox Name="Output" Classes="ProblemsList DebugOutput" IsVisible="{Binding IsOutputSelected}" ItemsSource="{Binding Output}">
+        <ListBox.ItemsPanel>
+          <ItemsPanelTemplate>
+            <VirtualizingStackPanel />
+          </ItemsPanelTemplate>
+        </ListBox.ItemsPanel>
+        <ListBox.ItemTemplate>
+          <DataTemplate x:DataType="x:String">
+            <SelectableTextBlock Text="{Binding}" />
+          </DataTemplate>
+        </ListBox.ItemTemplate>
+      </ListBox>
+
+      <ListBox Name="BreakpointList" Classes="ProblemsList" IsVisible="{Binding IsBreakpointsSelected}" ItemsSource="{Binding Breakpoints.All}">
+        <ListBox.ItemTemplate>
+          <DataTemplate x:DataType="debugging:Breakpoint">
+            <DockPanel>
+              <Button DockPanel.Dock="Right" Classes="TerminalTabClose" Content="×"
+                      Command="{Binding $parent[debugging:DebugPanelView].((debugging:DebugPanelViewModel)DataContext).RemoveBreakpointCommand}"
+                      CommandParameter="{Binding}" ToolTip.Tip="Remover o breakpoint" />
+              <StackPanel Orientation="Horizontal" Spacing="8">
+                <CheckBox IsChecked="{Binding IsEnabled}" ToolTip.Tip="Habilitado" />
+                <Button Classes="Link" Content="{Binding Location}"
+                        Command="{Binding $parent[debugging:DebugPanelView].((debugging:DebugPanelViewModel)DataContext).GoToCommand}"
+                        CommandParameter="{Binding}" ToolTip.Tip="{Binding FilePath}" />
+                <TextBox Width="260" Text="{Binding Condition, UpdateSourceTrigger=LostFocus}" PlaceholderText="Condição" />
+                <TextBlock Classes="Muted" VerticalAlignment="Center" Text="{Binding Message}" />
+              </StackPanel>
+            </DockPanel>
+          </DataTemplate>
+        </ListBox.ItemTemplate>
+      </ListBox>
+    </Panel>
+  </DockPanel>
+</UserControl>

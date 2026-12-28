@@ -28,6 +28,10 @@
     { "key": "F5", "command": "run.debug" },
     { "key": "Shift+F5", "command": "run.stop" },
     { "key": "Mod+Shift+F5", "command": "run.rerun" },
+    { "key": "F10", "command": "debug.stepOver" },
+    { "key": "F11", "command": "debug.stepInto" },
+    { "key": "Shift+F11", "command": "debug.stepOut" },
+    { "key": "F9", "command": "debug.toggleBreakpoint" },
     { "key": "Ctrl+Q", "mac": "Cmd+Shift+P", "command": "commands.palette" },
     { "key": "Mod+,", "command": "search.everywhere" }
   ]

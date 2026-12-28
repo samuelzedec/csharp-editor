@@ -1,5 +1,5 @@
 {
-  "$comment": "Preset Rider (padrão), por cima de common.json. Mod = Cmd no macOS e Ctrl nos demais; 'mac' troca a tecla só no macOS. 'when' restringe ao contexto de foco (editorFocus, explorerFocus, explorerEditFocus, welcome, renameFocus, terminalFocus, terminalRenameFocus, runFocus, claudeInput, reviewComment, testsFocus, databaseFocus, tableFocus, tableFilterFocus, databaseGrid, resultsGrid); sem 'when' vale em qualquer lugar.",
+  "$comment": "Preset Rider (padrão), por cima de common.json. Mod = Cmd no macOS e Ctrl nos demais; 'mac' troca a tecla só no macOS. 'when' restringe ao contexto de foco (editorFocus, explorerFocus, explorerEditFocus, welcome, renameFocus, terminalFocus, terminalRenameFocus, runFocus, debugWatchInput, claudeInput, reviewComment, testsFocus, databaseFocus, tableFocus, tableFilterFocus, databaseGrid, resultsGrid); sem 'when' vale em qualquer lugar.",
   "bindings": [
     { "key": "Mod+O", "command": "solution.open" },
     { "key": "Mod+Shift+O", "command": "solution.openFolder" },
@@ -43,6 +43,12 @@
     { "key": "Mod+F2", "command": "tests.cancel", "when": "testsFocus" },
     { "key": "Ctrl+F5", "mac": "Cmd+R", "command": "run.rerun" },
     { "key": "Mod+4", "command": "view.toggleRun" },
+    { "key": "F9", "command": "debug.continue" },
+    { "key": "F8", "command": "debug.stepOver" },
+    { "key": "F7", "command": "debug.stepInto" },
+    { "key": "Shift+F8", "command": "debug.stepOut" },
+    { "key": "Mod+F8", "command": "debug.toggleBreakpoint" },
+    { "key": "Mod+5", "command": "view.toggleDebug" },
     { "key": "Alt+F12", "command": "view.toggleTerminal" },
     { "key": "Mod+7", "command": "view.toggleDatabase" },
     { "key": "Mod+Backspace", "command": "database.deleteConnection", "when": "databaseFocus" },

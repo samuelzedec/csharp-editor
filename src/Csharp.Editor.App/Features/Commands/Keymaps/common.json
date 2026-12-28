@@ -18,6 +18,7 @@
     { "key": "Enter", "command": "terminal.renameConfirm", "when": "terminalRenameFocus" },
     { "key": "Escape", "command": "terminal.renameCancel", "when": "terminalRenameFocus" },
     { "key": "Enter", "command": "rename.confirm", "when": "renameFocus" },
+    { "key": "Enter", "command": "debug.addWatch", "when": "debugWatchInput" },
     { "key": "Escape", "command": "rename.cancel", "when": "renameFocus" },
     { "key": "Mod+Shift+L", "command": "claude.toggle" },
     { "key": "Mod+I", "command": "claude.askSelection" },

@@ -87,6 +87,12 @@ internal static class DependencyInjection
             services.AddSingleton<Features.Running.RunPanelViewModel>();
             services.AddSingleton(_ => new Csharp.Editor.Protocol.Dotnet.SolutionBuilder());
             services.AddSingleton<Features.Running.BuildRunner>();
+            services.AddSingleton<Features.Debugging.IBreakpointStore, Features.Debugging.BreakpointStore>();
+            services.AddSingleton(provider => new Features.Debugging.BreakpointsViewModel(
+                provider.GetRequiredService<Features.Debugging.IBreakpointStore>(),
+                provider.GetRequiredService<Features.Editor.EditorWorkspaceViewModel>()));
+            services.AddSingleton<Csharp.Editor.Debugging.Adapter.IDebugAdapterLauncher>(_ => new Csharp.Editor.Debugging.Adapter.SharpDbgLauncher());
+            services.AddSingleton<Features.Debugging.DebugPanelViewModel>();
             services.AddSingleton<Infrastructure.ShellEnvironment>();
             services.AddSingleton(new Csharp.Editor.Protocol.Data.DataServerOptions(paths.LogsDirectory, [AppContext.BaseDirectory, Environment.CurrentDirectory]));
             services.AddSingleton<Csharp.Editor.Protocol.Data.IDataClient>(provider => new Csharp.Editor.Protocol.Data.DataServerClient(

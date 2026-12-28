@@ -49,7 +49,7 @@ internal sealed partial class RunBarViewModel(IRunnableProjectLocator locator, I
     public partial string StartTip { get; set; } = "Executar";
 
     [ObservableProperty]
-    public partial string DebugTip { get; set; } = "Depurar (chega na próxima etapa)";
+    public partial string DebugTip { get; set; } = "Depurar";
 
     [ObservableProperty]
     public partial string StopTip { get; set; } = "Parar";

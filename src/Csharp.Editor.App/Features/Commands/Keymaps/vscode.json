@@ -24,6 +24,10 @@
     { "key": "F5", "command": "run.debug" },
     { "key": "Shift+F5", "command": "run.stop" },
     { "key": "Ctrl+Shift+F5", "mac": "Cmd+Shift+F5", "command": "run.rerun" },
+    { "key": "F10", "command": "debug.stepOver" },
+    { "key": "F11", "command": "debug.stepInto" },
+    { "key": "Shift+F11", "command": "debug.stepOut" },
+    { "key": "F9", "command": "debug.toggleBreakpoint" },
     { "key": "Ctrl+Shift+P", "mac": "Cmd+Shift+P", "command": "commands.palette" },
     { "key": "Ctrl+P", "mac": "Cmd+P", "command": "search.files" },
     { "key": "Ctrl+T", "mac": "Cmd+T", "command": "search.symbols" }

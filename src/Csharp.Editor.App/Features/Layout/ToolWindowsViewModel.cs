@@ -47,7 +47,11 @@ internal sealed partial class ToolWindowsViewModel(ILayoutStore store, TimeSpan?
     [ObservableProperty]
     public partial bool IsRunVisible { get; set; }
 
-    public bool IsBottomVisible => IsProblemsVisible || IsTerminalVisible || IsTestsVisible || IsResultsVisible || IsRunVisible;
+    /// <summary>Depurar no painel de baixo (Fase 1E, E3). Não é salvo: só faz sentido com uma sessão.</summary>
+    [ObservableProperty]
+    public partial bool IsDebugVisible { get; set; }
+
+    public bool IsBottomVisible => IsProblemsVisible || IsTerminalVisible || IsTestsVisible || IsResultsVisible || IsRunVisible || IsDebugVisible;
     [ObservableProperty]
     public partial bool IsClaudeVisible { get; set; } = LayoutState.Default.ClaudeVisible;
 
@@ -117,7 +121,7 @@ internal sealed partial class ToolWindowsViewModel(ILayoutStore store, TimeSpan?
             return;
         }
 
-        (IsTerminalVisible, IsTestsVisible, IsResultsVisible, IsRunVisible) = (false, false, false, false);
+        (IsTerminalVisible, IsTestsVisible, IsResultsVisible, IsRunVisible, IsDebugVisible) = (false, false, false, false, false);
         IsProblemsVisible = true;
     }
 
@@ -129,7 +133,7 @@ internal sealed partial class ToolWindowsViewModel(ILayoutStore store, TimeSpan?
             return;
         }
 
-        (IsProblemsVisible, IsTestsVisible, IsResultsVisible, IsRunVisible) = (false, false, false, false);
+        (IsProblemsVisible, IsTestsVisible, IsResultsVisible, IsRunVisible, IsDebugVisible) = (false, false, false, false, false);
         IsTerminalVisible = true;
     }
 
@@ -147,7 +151,7 @@ internal sealed partial class ToolWindowsViewModel(ILayoutStore store, TimeSpan?
     /// <summary>Mostra Testes (executar um teste com o painel fechado abre o painel).</summary>
     public void ShowTests()
     {
-        (IsProblemsVisible, IsTerminalVisible, IsResultsVisible, IsRunVisible) = (false, false, false, false);
+        (IsProblemsVisible, IsTerminalVisible, IsResultsVisible, IsRunVisible, IsDebugVisible) = (false, false, false, false, false);
         IsTestsVisible = true;
     }
 
@@ -165,7 +169,7 @@ internal sealed partial class ToolWindowsViewModel(ILayoutStore store, TimeSpan?
     /// <summary>Mostra os resultados sem alternar (ao executar uma instrução).</summary>
     public void ShowResults()
     {
-        (IsProblemsVisible, IsTerminalVisible, IsTestsVisible, IsRunVisible) = (false, false, false, false);
+        (IsProblemsVisible, IsTerminalVisible, IsTestsVisible, IsRunVisible, IsDebugVisible) = (false, false, false, false, false);
         IsResultsVisible = true;
     }
 
@@ -183,14 +187,32 @@ internal sealed partial class ToolWindowsViewModel(ILayoutStore store, TimeSpan?
     /// <summary>Mostra Executar sem alternar (ao executar uma configuração).</summary>
     public void ShowRun()
     {
-        (IsProblemsVisible, IsTerminalVisible, IsTestsVisible, IsResultsVisible) = (false, false, false, false);
+        (IsProblemsVisible, IsTerminalVisible, IsTestsVisible, IsResultsVisible, IsDebugVisible) = (false, false, false, false, false);
         IsRunVisible = true;
+    }
+
+    public void ToggleDebug()
+    {
+        if (IsDebugVisible)
+        {
+            IsDebugVisible = false;
+            return;
+        }
+
+        ShowDebug();
+    }
+
+    /// <summary>Mostra Depurar sem alternar (ao começar a depurar).</summary>
+    public void ShowDebug()
+    {
+        (IsProblemsVisible, IsTerminalVisible, IsTestsVisible, IsResultsVisible, IsRunVisible) = (false, false, false, false, false);
+        IsDebugVisible = true;
     }
 
     /// <summary>Mostra Problemas sem alternar (build com erro).</summary>
     public void ShowProblems()
     {
-        (IsTerminalVisible, IsTestsVisible, IsResultsVisible, IsRunVisible) = (false, false, false, false);
+        (IsTerminalVisible, IsTestsVisible, IsResultsVisible, IsRunVisible, IsDebugVisible) = (false, false, false, false, false);
         IsProblemsVisible = true;
     }
 
@@ -230,7 +252,7 @@ internal sealed partial class ToolWindowsViewModel(ILayoutStore store, TimeSpan?
     protected override void OnPropertyChanged(System.ComponentModel.PropertyChangedEventArgs e)
     {
         base.OnPropertyChanged(e);
-        if (_loading || e.PropertyName is nameof(Saving) or nameof(State) or nameof(IsTerminalVisible) or nameof(IsTestsVisible) or nameof(IsResultsVisible) or nameof(IsRunVisible) or nameof(IsDatabaseView))
+        if (_loading || e.PropertyName is nameof(Saving) or nameof(State) or nameof(IsTerminalVisible) or nameof(IsTestsVisible) or nameof(IsResultsVisible) or nameof(IsRunVisible) or nameof(IsDebugVisible) or nameof(IsDatabaseView))
             return;
 
         _pendingSave?.Cancel();

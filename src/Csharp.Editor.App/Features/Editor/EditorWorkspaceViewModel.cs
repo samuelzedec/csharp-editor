@@ -79,6 +79,15 @@ internal sealed partial class EditorWorkspaceViewModel : ObservableObject
     /// <summary>Executar os testes de um marcador da margem (comando <c>tests.runMarker</c>), ligado pelo shell.</summary>
     public System.Windows.Input.ICommand? RunTestMarker { get; set; }
 
+    /// <summary>Breakpoints da solução, para a margem (Fase 1E, E3).</summary>
+    public Debugging.BreakpointsViewModel? Breakpoints { get; set; }
+
+    /// <summary>Alterna o breakpoint de uma <see cref="Debugging.BreakpointLocation"/> (clique na margem).</summary>
+    public System.Windows.Input.ICommand? ToggleBreakpoint { get; set; }
+
+    /// <summary>Remove um <see cref="Debugging.Breakpoint"/> (menu do breakpoint na margem).</summary>
+    public System.Windows.Input.ICommand? RemoveBreakpoint { get; set; }
+
     /// <summary>Pedido para a view abrir o popup de completion (comando <c>editor.triggerCompletion</c>).</summary>
     public event Action? CompletionRequested;
 

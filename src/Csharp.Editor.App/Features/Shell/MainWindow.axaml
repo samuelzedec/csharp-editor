@@ -15,6 +15,7 @@
         xmlns:search="using:Csharp.Editor.App.Features.Search"
         xmlns:commands="using:Csharp.Editor.App.Features.Commands"
         xmlns:running="using:Csharp.Editor.App.Features.Running"
+        xmlns:debugging="using:Csharp.Editor.App.Features.Debugging"
         x:Class="Csharp.Editor.App.Features.Shell.MainWindow"
         x:DataType="shell:MainWindowViewModel"
         x:CompileBindings="True"
@@ -95,6 +96,9 @@
                 </Panel>
                 <Panel IsVisible="{Binding ToolWindows.IsRunVisible}">
                   <running:RunPanelView DataContext="{Binding RunPanel}" />
+                </Panel>
+                <Panel IsVisible="{Binding ToolWindows.IsDebugVisible}">
+                  <debugging:DebugPanelView DataContext="{Binding DebugPanel}" />
                 </Panel>
               </Panel>
             </Border>

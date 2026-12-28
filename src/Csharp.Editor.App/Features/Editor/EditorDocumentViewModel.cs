@@ -83,6 +83,10 @@ internal sealed partial class EditorDocumentViewModel : WorkspaceTab
     /// <summary>O estado de algum marcador mudou, sem a lista mudar: a margem redesenha.</summary>
     public void NotifyTestMarkersChanged() => OnPropertyChanged(nameof(TestMarkers));
 
+    /// <summary>Onde o programa depurado está parado neste arquivo (Fase 1E, E3), ou <see langword="null"/>.</summary>
+    [ObservableProperty]
+    public partial Debugging.ExecutionPoint? Execution { get; set; }
+
     /// <summary>Diagnostics atuais do servidor para este arquivo.</summary>
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(HasErrors))]

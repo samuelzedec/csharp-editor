@@ -1,4 +1,5 @@
 using Avalonia.Controls;
+using Avalonia.Layout;
 using Avalonia.Media;
 using Avalonia.Threading;
 
@@ -29,6 +30,9 @@ internal sealed partial class EditorView : UserControl
     private EditorDocumentViewModel? _shownDocument;
     private readonly LightbulbMargin _lightbulb = new();
     private readonly TestMargin _testMargin = new();
+    private readonly Debugging.BreakpointMargin _breakpointMargin = new();
+    private readonly Debugging.ExecutionLineRenderer _executionLine = new();
+    private Debugging.BreakpointsViewModel? _breakpoints;
     private ContextMenu? _quickActionsMenu;
     private QuickActionsViewModel? _quickActions;
     private RenameViewModel? _rename;
@@ -39,6 +43,7 @@ internal sealed partial class EditorView : UserControl
         InitializeComponent();
         _textMate = Editor.InstallTextMate(CodeTheme);
         _selectionWhitespace = new SelectionWhitespaceRenderer(Editor.TextArea);
+        Editor.TextArea.TextView.BackgroundRenderers.Add(_executionLine);
         Editor.TextArea.TextView.BackgroundRenderers.Add(_selectionWhitespace);
         Editor.TextArea.TextView.BackgroundRenderers.Add(_diagnostics);
         Editor.TextArea.TextView.BackgroundRenderers.Add(_diff);
@@ -66,6 +71,16 @@ internal sealed partial class EditorView : UserControl
             _ = _quickActions?.RequestAsync();
         };
         _testMargin.MarkerClicked += ShowTestMenu;
+        _breakpointMargin.LineClicked += line =>
+        {
+            if (_shownDocument is { } shown && _viewModel?.ToggleBreakpoint is { } toggle)
+            {
+                var location = new Debugging.BreakpointLocation(shown.FilePath, line);
+                if (toggle.CanExecute(location))
+                    toggle.Execute(location);
+            }
+        };
+        _breakpointMargin.BreakpointMenuRequested += ShowBreakpointMenu;
         Editor.TextArea.TextView.ScrollOffsetChanged += (_, _) => _quickActionsMenu?.Close();
         InitializeMarkdown();
         DataContextChanged += (_, _) => Attach(DataContext as EditorWorkspaceViewModel);
@@ -106,11 +121,13 @@ internal sealed partial class EditorView : UserControl
     private void PlaceLightbulb()
     {
         var margins = Editor.TextArea.LeftMargins;
+        margins.Remove(_breakpointMargin);
         margins.Remove(_lightbulb);
         margins.Remove(_testMargin);
         var index = Editor.ShowLineNumbers ? Math.Min(1, margins.Count) : 0;
-        margins.Insert(index, _lightbulb);
-        margins.Insert(index + 1, _testMargin);
+        margins.Insert(index, _breakpointMargin);
+        margins.Insert(index + 1, _lightbulb);
+        margins.Insert(index + 2, _testMargin);
     }
 
     /// <summary>Marcadores de teste do documento mostrado; na revisão de edição não há marcadores.</summary>
@@ -118,6 +135,55 @@ internal sealed partial class EditorView : UserControl
     {
         _testMargin.Markers = _shownDocument is { Review: null } shown ? shown.TestMarkers : [];
         _testMargin.InvalidateMeasure();
+    }
+
+    /// <summary>
+    /// Breakpoints e linha parada do documento mostrado. A margem só aparece em C#; na revisão de edição não
+    /// há breakpoints.
+    /// </summary>
+    private void ShowBreakpoints()
+    {
+        var shown = _shownDocument is { Review: null, LanguageId: not null } document ? document : null;
+        _breakpointMargin.IsVisible = shown is not null && _breakpoints is not null;
+        _breakpointMargin.Breakpoints = shown is not null && _breakpoints is { } breakpoints ? breakpoints.In(shown.FilePath) : [];
+        _breakpointMargin.ExecutionLine = shown?.Execution?.Line;
+        (_executionLine.Line, _executionLine.IsException) = (shown?.Execution?.Line, shown?.Execution?.IsException == true);
+        Editor.TextArea.TextView.InvalidateLayer(_executionLine.Layer);
+    }
+
+    private void OnBreakpointsChanged(string filePath)
+    {
+        if (_shownDocument is { } shown && Debugging.BreakpointsViewModel.SamePath(shown.FilePath, filePath))
+            ShowBreakpoints();
+    }
+
+    /// <summary>
+    /// Opções do breakpoint, como o popup do Rider: habilitado, condição e remover. A condição vale ao fechar
+    /// o popup, para o debugger não receber cada tecla.
+    /// </summary>
+    private void ShowBreakpointMenu(Debugging.Breakpoint breakpoint, Avalonia.Point point)
+    {
+        var enabled = new CheckBox { Content = "Habilitado", IsChecked = breakpoint.IsEnabled };
+        enabled.IsCheckedChanged += (_, _) => breakpoint.IsEnabled = enabled.IsChecked == true;
+        var condition = new TextBox { Text = breakpoint.Condition, PlaceholderText = "Condição (ex.: value == 2)", Width = 260 };
+        var remove = new Button { Content = "Remover", Command = _viewModel?.RemoveBreakpoint, CommandParameter = breakpoint, HorizontalAlignment = HorizontalAlignment.Right };
+        var panel = new StackPanel { Spacing = 8, Margin = new Avalonia.Thickness(4) };
+        panel.Children.Add(new TextBlock { Text = $"Breakpoint em {breakpoint.Location}", FontWeight = FontWeight.SemiBold });
+        panel.Children.Add(enabled);
+        panel.Children.Add(condition);
+        if (breakpoint.Message is { } message)
+            panel.Children.Add(new TextBlock { Text = message, TextWrapping = TextWrapping.Wrap, MaxWidth = 260, Opacity = 0.7 });
+
+        panel.Children.Add(remove);
+        var flyout = new Flyout { Content = panel, Placement = PlacementMode.Pointer };
+        remove.Click += (_, _) => flyout.Hide();
+        flyout.Closed += (_, _) =>
+        {
+            breakpoint.Condition = condition.Text;
+            Editor.Focus();
+        };
+        flyout.ShowAt(_breakpointMargin, showAtPointer: true);
+        Dispatcher.UIThread.Post(() => condition.Focus(), DispatcherPriority.Input);
     }
 
     /// <summary>Menu Executar do marcador: executar agora; depurar só na Fase 1E.</summary>
@@ -438,6 +504,13 @@ internal sealed partial class EditorView : UserControl
             _rename = null;
         }
 
+        if (_breakpoints is not null)
+            _breakpoints.FileChanged -= OnBreakpointsChanged;
+
+        _breakpoints = viewModel?.Breakpoints;
+        if (_breakpoints is not null)
+            _breakpoints.FileChanged += OnBreakpointsChanged;
+
         _viewModel = viewModel;
         if (viewModel is null)
             return;
@@ -479,6 +552,8 @@ internal sealed partial class EditorView : UserControl
             ShowDiagnostics();
         else if (e.PropertyName == nameof(EditorDocumentViewModel.TestMarkers))
             ShowTestMarkers();
+        else if (e.PropertyName == nameof(EditorDocumentViewModel.Execution))
+            ShowBreakpoints();
         else if (e.PropertyName == nameof(EditorDocumentViewModel.Review))
             ShowDocument(_shownDocument);
     }
@@ -505,6 +580,7 @@ internal sealed partial class EditorView : UserControl
         ShowLineNumbers();
         ShowLightbulb();
         ShowTestMarkers();
+        ShowBreakpoints();
         if (document?.Review is not null)
         {
             _rename?.Cancel();

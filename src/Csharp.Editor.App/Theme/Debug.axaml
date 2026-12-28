@@ -1,0 +1,43 @@
+<Styles xmlns="https://github.com/avaloniaui"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+  <!-- Painel Depurar (Fase 1E, E3). -->
+  <Style Selector="Border.DebugException">
+    <Setter Property="Padding" Value="12,6" />
+    <Setter Property="Background" Value="{DynamicResource Editor.Background.Hover}" />
+    <Setter Property="BorderBrush" Value="{DynamicResource Editor.Error}" />
+    <Setter Property="BorderThickness" Value="3,0,0,0" />
+  </Style>
+  <Style Selector="TextBlock.DebugExceptionTitle">
+    <Setter Property="FontWeight" Value="SemiBold" />
+    <Setter Property="Foreground" Value="{DynamicResource Editor.Error}" />
+  </Style>
+  <Style Selector="TextBlock.DebugName">
+    <Setter Property="FontFamily" Value="{StaticResource Font.Code}" />
+    <Setter Property="FontSize" Value="{StaticResource Font.Size.Small}" />
+  </Style>
+  <Style Selector="TextBlock.DebugValue">
+    <Setter Property="FontFamily" Value="{StaticResource Font.Code}" />
+    <Setter Property="FontSize" Value="{StaticResource Font.Size.Small}" />
+    <Setter Property="Foreground" Value="{DynamicResource Editor.Accent}" />
+  </Style>
+  <Style Selector="TextBlock.DebugValue.Error">
+    <Setter Property="Foreground" Value="{DynamicResource Editor.Error}" />
+  </Style>
+  <Style Selector="ListBox.DebugOutput SelectableTextBlock">
+    <Setter Property="FontFamily" Value="{StaticResource Font.Code}" />
+    <Setter Property="FontSize" Value="{StaticResource Font.Size.Small}" />
+  </Style>
+  <Style Selector="Button.Link">
+    <Setter Property="Background" Value="Transparent" />
+    <Setter Property="BorderThickness" Value="0" />
+    <Setter Property="Padding" Value="0" />
+    <Setter Property="VerticalAlignment" Value="Center" />
+    <Setter Property="FontFamily" Value="{StaticResource Font.Code}" />
+    <Setter Property="FontSize" Value="{StaticResource Font.Size.Small}" />
+    <Setter Property="Foreground" Value="{DynamicResource Editor.Accent}" />
+    <Setter Property="Cursor" Value="Hand" />
+  </Style>
+  <Style Selector="Button.Link:pointerover /template/ ContentPresenter">
+    <Setter Property="Background" Value="Transparent" />
+  </Style>
+</Styles>

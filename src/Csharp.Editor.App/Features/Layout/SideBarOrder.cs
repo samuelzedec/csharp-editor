@@ -17,7 +17,7 @@ internal sealed record SideBarOrder(IReadOnlyList<string> Top, IReadOnlyList<str
 {
     public static readonly SideBarOrder Default = new(
         [CommandIds.ViewToggleExplorer, CommandIds.ViewToggleDatabase],
-        [CommandIds.ViewToggleProblems, CommandIds.ViewToggleTerminal, CommandIds.ViewToggleTests, CommandIds.ViewToggleRun, CommandIds.ViewToggleResults, CommandIds.ClaudeToggle]);
+        [CommandIds.ViewToggleProblems, CommandIds.ViewToggleTerminal, CommandIds.ViewToggleTests, CommandIds.ViewToggleRun, CommandIds.ViewToggleDebug, CommandIds.ViewToggleResults, CommandIds.ClaudeToggle]);
 
     public IReadOnlyList<string> this[SideBarGroup group] => group == SideBarGroup.Top ? Top : Bottom;
 

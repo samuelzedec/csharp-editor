@@ -75,8 +75,8 @@ internal sealed partial class MainWindowViewModel
         Register(CommandIds.RunBuild, "Compilar a solução", BuildSolutionAsync, () => CanBuild && SolutionBuildTarget() is not null);
         Register(CommandIds.RunBuildProject, "Compilar o projeto selecionado", BuildSelectedProjectAsync, () => CanBuild && RunBar.Selected is not null);
         Register(CommandIds.RunStart, "Executar", StartSelectedAsync, () => CanBuild && RunBar.Selected is not null);
-        Register(CommandIds.RunDebug, "Depurar", () => Task.CompletedTask, () => false);
-        Register(CommandIds.RunStop, "Parar", StopAsync, () => _builds.IsBuilding || RunPanel.CanStop || Tests.CanCancel);
+        Register(CommandIds.RunDebug, "Depurar", DebugSelectedAsync, () => CanDebug);
+        Register(CommandIds.RunStop, "Parar", StopAsync, () => _builds.IsBuilding || DebugPanel.IsActive || RunPanel.CanStop || Tests.CanCancel);
         Register(CommandIds.RunRerun, "Executar de novo", RerunAsync, () => CanBuild && RunPanel.CanRerun);
         Register(CommandIds.ViewToggleRun, "Executar", () => Run(ToolWindows.ToggleRun), () => IsSolutionOpen);
         _commands.Register(
@@ -132,7 +132,10 @@ internal sealed partial class MainWindowViewModel
         await RunPanel.StartAsync(configuration);
     }
 
-    /// <summary>Parar, como no Rider: cancela o build; sem build, encerra o processo da aba; sem processo, os testes.</summary>
+    /// <summary>
+    /// Parar, como no Rider: cancela o build; sem build, encerra a depuração; sem ela, o processo da aba do
+    /// Executar; sem processo, os testes.
+    /// </summary>
     private Task StopAsync()
     {
         if (_builds.IsBuilding)
@@ -140,6 +143,9 @@ internal sealed partial class MainWindowViewModel
             _builds.Cancel();
             return Task.CompletedTask;
         }
+
+        if (DebugPanel.IsActive)
+            return DebugPanel.StopAsync();
 
         if (RunPanel.CanStop)
             return RunPanel.StopAsync();
@@ -150,7 +156,7 @@ internal sealed partial class MainWindowViewModel
 
     /// <summary>Terminal em que copiar e colar valem: o último focado, se ainda está aberto; senão o do painel Terminal.</summary>
     private TerminalInstanceViewModel? FocusedTerminal =>
-        _focusedTerminal is { } focused && (RunPanel.Tabs.Any(tab => ReferenceEquals(tab.Terminal, focused)) || Terminal.Tabs.Any(tab => tab.Panes.Contains(focused)))
+        _focusedTerminal is { } focused && (RunPanel.Tabs.Any(tab => ReferenceEquals(tab.Terminal, focused)) || ReferenceEquals(DebugPanel.Console, focused) || Terminal.Tabs.Any(tab => tab.Panes.Contains(focused)))
             ? focused
             : Terminal.Active;
 }
