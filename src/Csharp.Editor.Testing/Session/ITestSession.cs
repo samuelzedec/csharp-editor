@@ -15,6 +15,12 @@ public interface ITestSession : IDisposable
     /// <summary>Lote de resultados novos, só o último de cada teste. Chega em thread de fundo.</summary>
     event Action<IReadOnlyList<TestCaseResult>>? ResultsReceived;
 
+    /// <summary>
+    /// O build que vem antes de descobrir ou executar terminou (com ou sem erro, não cancelado): erros e
+    /// avisos da saída, para a fonte "Build" do painel Problemas. Chega em thread de fundo.
+    /// </summary>
+    event Action<IReadOnlyList<Csharp.Editor.Core.Diagnostics.EditorDiagnostic>>? BuildFinished;
+
     /// <summary>Uma árvore por projeto de teste, na ordem da solução.</summary>
     IReadOnlyList<TestNode> Trees { get; }
 

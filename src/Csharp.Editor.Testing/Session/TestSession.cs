@@ -1,5 +1,6 @@
 using Csharp.Editor.Core.Common;
 using Csharp.Editor.Core.Testing;
+using Csharp.Editor.Protocol.Dotnet;
 using Csharp.Editor.Testing.Mtp;
 using Csharp.Editor.Testing.Projects;
 using Csharp.Editor.Testing.VSTest;
@@ -86,6 +87,9 @@ public sealed partial class TestSession : ITestSession
 
     /// <summary>Lote de resultados novos, só o último de cada teste.</summary>
     public event Action<IReadOnlyList<TestCaseResult>>? ResultsReceived;
+
+    /// <inheritdoc />
+    public event Action<IReadOnlyList<Csharp.Editor.Core.Diagnostics.EditorDiagnostic>>? BuildFinished;
 
     /// <summary>Uma árvore por projeto de teste, na ordem da solução.</summary>
     public IReadOnlyList<TestNode> Trees
@@ -285,25 +289,35 @@ public sealed partial class TestSession : ITestSession
         Report(new TestSessionStatus(TestSessionActivity.Building, new BuildProgress(0, null)));
         IReadOnlyList<string> targets = _solutionPath is not null ? [_solutionPath] : _projectPaths;
         var completed = 0;
-        foreach (var target in targets)
+        List<Csharp.Editor.Core.Diagnostics.EditorDiagnostic> diagnostics = [];
+        try
         {
-            var offset = completed;
-            var last = 0;
-            var result = await _builder.BuildAsync(
-                target,
-                progress =>
-                {
-                    last = progress.CompletedProjects;
-                    Report(new TestSessionStatus(TestSessionActivity.Building, progress with { CompletedProjects = offset + progress.CompletedProjects }));
-                },
-                cancellationToken).ConfigureAwait(false);
-            if (result.IsFailure)
-                return result;
+            foreach (var target in targets)
+            {
+                var offset = completed;
+                var last = 0;
+                var report = await _builder.BuildAsync(
+                    target,
+                    progress =>
+                    {
+                        last = progress.CompletedProjects;
+                        Report(new TestSessionStatus(TestSessionActivity.Building, progress with { CompletedProjects = offset + progress.CompletedProjects }));
+                    },
+                    cancellationToken).ConfigureAwait(false);
+                diagnostics.AddRange(report.Diagnostics);
+                if (report.IsFailure)
+                    return report.Result;
 
-            completed += last;
+                completed += last;
+            }
+
+            return Result.Success();
         }
-
-        return Result.Success();
+        finally
+        {
+            if (!cancellationToken.IsCancellationRequested)
+                BuildFinished?.Invoke(diagnostics);
+        }
     }
 
     private async Task DiscoverAsync(IReadOnlyList<TestProject> projects, CancellationToken cancellationToken)
