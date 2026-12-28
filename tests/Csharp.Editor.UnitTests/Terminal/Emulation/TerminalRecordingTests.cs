@@ -128,22 +128,34 @@ public sealed class TerminalRecordingTests
         Row(terminal, 7).ShouldBe("Build FAILED.");
     }
 
-    [Fact(DisplayName = "Deve processar 1,5 MB de saída (seq 1 200000) em bem menos de um segundo")]
+    [Fact(DisplayName = "Deve processar saída grande em tempo linear: 1,5 MB custa perto de 10 vezes 150 KB, não 100")]
     [Trait("Category", "Success")]
-    public void Feed_LargeOutput_ShouldBeFast()
+    public void Feed_LargeOutput_ShouldScaleLinearly()
     {
         // Arrange
-        var bytes = System.Text.Encoding.ASCII.GetBytes(string.Concat(Enumerable.Range(1, 200_000).Select(n => $"{n}\r\n")));
+        var large = Lines(200_000);
+        var small = Lines(20_000);
 
         // Act
-        // Mede três vezes e fica com a melhor: o limite vale para o código, não para a carga da máquina
-        // quando a suíte inteira roda em paralelo.
-        var runs = Enumerable.Range(0, 3).Select(_ => FeedInChunks(bytes)).ToList();
+        // Tempo de relógio absoluto falha quando a suíte de integração roda ao mesmo tempo em outro processo.
+        // As duas medidas, intercaladas e com a melhor de cada, sofrem a mesma carga; a razão mostra o algoritmo.
+        List<(string LastLine, TimeSpan Elapsed)> largeRuns = [];
+        List<(string LastLine, TimeSpan Elapsed)> smallRuns = [];
+        for (var run = 0; run < 3; run++)
+        {
+            smallRuns.Add(FeedInChunks(small));
+            largeRuns.Add(FeedInChunks(large));
+        }
 
         // Assert
-        runs.ShouldAllBe(run => run.LastLine == "200000");
-        runs.Min(run => run.Elapsed).TotalMilliseconds.ShouldBeLessThan(500);
+        largeRuns.ShouldAllBe(run => run.LastLine == "200000");
+        smallRuns.ShouldAllBe(run => run.LastLine == "20000");
+        var ratio = largeRuns.Min(run => run.Elapsed).TotalMilliseconds / Math.Max(smallRuns.Min(run => run.Elapsed).TotalMilliseconds, 1);
+        ratio.ShouldBeLessThan(30, $"1,5 MB levou {ratio:F1} vezes o tempo de 150 KB");
     }
+
+    private static byte[] Lines(int count) =>
+        System.Text.Encoding.ASCII.GetBytes(string.Concat(Enumerable.Range(1, count).Select(n => $"{n}\r\n")));
 
     private static (string LastLine, TimeSpan Elapsed) FeedInChunks(byte[] bytes)
     {
