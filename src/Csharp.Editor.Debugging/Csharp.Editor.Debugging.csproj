@@ -10,6 +10,11 @@
   </ItemGroup>
 
   <ItemGroup>
+    <!-- Versão do SharpDbg (Directory.Packages.props) para achar o pacote no cache do NuGet fora do publish. -->
+    <AssemblyMetadata Include="SharpDbgVersion" Value="$(SharpDbgVersion)" />
+  </ItemGroup>
+
+  <ItemGroup>
     <InternalsVisibleTo Include="Csharp.Editor.UnitTests" />
     <InternalsVisibleTo Include="Csharp.Editor.IntegrationTests" />
   </ItemGroup>
