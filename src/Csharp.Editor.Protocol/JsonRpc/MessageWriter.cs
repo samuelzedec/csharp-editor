@@ -8,7 +8,7 @@ namespace Csharp.Editor.Protocol.JsonRpc;
 /// <summary>
 /// Escreve mensagens com o framing escolhido, uma por vez e na ordem de chamada.
 /// </summary>
-internal sealed class MessageWriter(PipeWriter writer, MessageFraming framing = MessageFraming.ContentLength) : IAsyncDisposable
+public sealed class MessageWriter(PipeWriter writer, MessageFraming framing = MessageFraming.ContentLength) : IAsyncDisposable
 {
     private readonly SemaphoreSlim _gate = new(1, 1);
 
