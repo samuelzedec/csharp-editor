@@ -5,7 +5,7 @@ Solução para a barra de execução e o executar/depurar da Fase 1E
 
 | Projeto | Tipo | Na barra de execução |
 | --- | --- | --- |
-| `src/Hello.Console` | `Exe`, `net11.0` | `Hello.Console`. Escreve uma linha verde e os argumentos; com `--ask`, lê um nome da entrada |
+| `src/Hello.Console` | `Exe`, `net11.0` | `Hello.Console`. Escreve uma linha verde e os argumentos; com `--ask`, lê um nome da entrada; com `--sum`, soma num método async (`Counter.cs`) para a depuração; com `--crash`, termina numa exceção não tratada |
 | `src/Hello.Web` | `Microsoft.NET.Sdk.Web`, `net11.0` | `Hello.Web: http` e `Hello.Web: https`. O perfil `IIS Express` fica de fora |
 | `src/Hello.Multi` | `Exe`, `net11.0;net10.0` | `Hello.Multi (net11.0)` e `Hello.Multi (net10.0)` |
 | `src/Hello.Lib` | biblioteca | não aparece |

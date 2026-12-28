@@ -10,3 +10,10 @@ if (args.Contains("--ask"))
     var typed = Console.ReadLine();
     Console.WriteLine(Greeting.For(string.IsNullOrWhiteSpace(typed) ? name : typed));
 }
+
+// Depuração (Fase 1E, E3): um método async com await num laço e uma exceção não tratada.
+if (args.Contains("--sum"))
+    Console.WriteLine($"Soma: {await Counter.SumAsync(3)}");
+
+if (args.Contains("--crash"))
+    throw new InvalidOperationException("Falha de propósito para o depurador.");
