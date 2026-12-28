@@ -88,6 +88,15 @@ internal static class CommandIds
     public const string TestsRunMarker = "tests.runMarker";
 
     public const string RunSelectConfiguration = "run.selectConfiguration";
+    public const string RunBuild = "run.build";
+    public const string RunBuildProject = "run.buildProject";
+    public const string RunStart = "run.start";
+    public const string RunDebug = "run.debug";
+    public const string RunStop = "run.stop";
+    public const string RunRerun = "run.rerun";
+    public const string RunSelectTab = "run.selectTab";
+    public const string RunCloseTab = "run.closeTab";
+    public const string ViewToggleRun = "view.toggleRun";
 
     public const string ViewToggleDatabase = "view.toggleDatabase";
 
@@ -156,6 +165,7 @@ internal static class CommandContexts
     public const string Welcome = "welcome";
     public const string Terminal = "terminalFocus";
     public const string TerminalRename = "terminalRenameFocus";
+    public const string Run = "runFocus";
     public const string ClaudeInput = "claudeInput";
     public const string ReviewComment = "reviewComment";
     public const string Tests = "testsFocus";

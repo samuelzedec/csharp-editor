@@ -13,7 +13,7 @@ namespace Csharp.Editor.App.Features.Running;
 
 /// <summary>
 /// Barra de execução: as configurações dos projetos executáveis da solução e a escolhida, salva por
-/// solução. Executar, depurar e parar ganham ação nas etapas seguintes da Fase 1E.
+/// solução, com os botões Executar, Depurar e Parar (comandos do registro, preenchidos pelo shell).
 /// </summary>
 internal sealed partial class RunBarViewModel(IRunnableProjectLocator locator, IRunSelectionStore store, ILogger<RunBarViewModel>? logger = null) : ObservableObject
 {
@@ -35,6 +35,24 @@ internal sealed partial class RunBarViewModel(IRunnableProjectLocator locator, I
     public partial bool IsSelectorOpen { get; set; }
 
     public bool HasConfigurations => Configurations.Count > 0;
+
+    [ObservableProperty]
+    public partial System.Windows.Input.ICommand? StartCommand { get; set; }
+
+    [ObservableProperty]
+    public partial System.Windows.Input.ICommand? DebugCommand { get; set; }
+
+    [ObservableProperty]
+    public partial System.Windows.Input.ICommand? StopCommand { get; set; }
+
+    [ObservableProperty]
+    public partial string StartTip { get; set; } = "Executar";
+
+    [ObservableProperty]
+    public partial string DebugTip { get; set; } = "Depurar (chega na próxima etapa)";
+
+    [ObservableProperty]
+    public partial string StopTip { get; set; } = "Parar";
 
     public string Placeholder => IsLoading ? "Procurando projetos…" : HasConfigurations ? string.Empty : "Nenhum projeto executável";
 

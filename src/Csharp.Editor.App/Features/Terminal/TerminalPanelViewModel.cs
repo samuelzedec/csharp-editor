@@ -204,8 +204,12 @@ internal sealed partial class TerminalPanelViewModel(ITerminalLauncher launcher,
         return instance;
     }
 
+    /// <summary>A view de um terminal ganhou o foco (copiar e colar valem para ele).</summary>
+    public event Action<TerminalInstanceViewModel>? PaneFocused;
+
     private void OnInstanceFocused(TerminalInstanceViewModel instance)
     {
+        PaneFocused?.Invoke(instance);
         if (TabOf(instance) is { } tab)
             Activate(tab, instance, focus: false);
     }

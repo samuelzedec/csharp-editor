@@ -164,6 +164,36 @@
     <Setter Property="FontSize" Value="{StaticResource Font.Size.Small}" />
   </Style>
 
+  <Style Selector="Ellipse.RunState">
+    <Setter Property="Fill" Value="{DynamicResource Editor.Foreground.Muted}" />
+    <Setter Property="Opacity" Value="0.5" />
+  </Style>
+  <Style Selector="Ellipse.RunState.Running">
+    <Setter Property="Fill" Value="{DynamicResource Editor.Success}" />
+    <Setter Property="Opacity" Value="1" />
+  </Style>
+  <Style Selector="Button.TerminalBarButton:disabled">
+    <Setter Property="Opacity" Value="0.35" />
+  </Style>
+  <Style Selector="RadioButton.ProblemsSource">
+    <Setter Property="Padding" Value="8,2" />
+    <Setter Property="FontSize" Value="{StaticResource Font.Size.Small}" />
+    <Setter Property="Foreground" Value="{DynamicResource Editor.Foreground.Muted}" />
+    <Setter Property="Background" Value="Transparent" />
+    <Setter Property="Cursor" Value="Hand" />
+    <Setter Property="Template">
+      <ControlTemplate>
+        <Border Background="{TemplateBinding Background}" CornerRadius="4" Padding="{TemplateBinding Padding}">
+          <ContentPresenter Content="{TemplateBinding Content}" Foreground="{TemplateBinding Foreground}" />
+        </Border>
+      </ControlTemplate>
+    </Setter>
+  </Style>
+  <Style Selector="RadioButton.ProblemsSource:checked">
+    <Setter Property="Background" Value="{DynamicResource Editor.Background.Hover}" />
+    <Setter Property="Foreground" Value="{DynamicResource Editor.Foreground}" />
+  </Style>
+
   <Style Selector="Border.TerminalNotice">
     <Setter Property="Padding" Value="12,4" />
     <Setter Property="Background" Value="{DynamicResource Editor.Background.Hover}" />

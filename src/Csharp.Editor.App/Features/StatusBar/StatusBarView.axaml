@@ -12,6 +12,10 @@
                    Classes.Busy="{Binding IsBusy}"
                    Text="{Binding StatusText}" />
         <TextBlock Classes="StatusItem Muted" Text="{Binding ProgressText}" />
+        <StackPanel Orientation="Horizontal" Spacing="4" IsVisible="{Binding BuildText, Converter={x:Static ObjectConverters.IsNotNull}}">
+          <TextBlock Name="BuildProgress" Classes="StatusItem Busy" Text="{Binding BuildText}" />
+          <Button Name="CancelBuild" Classes="StatusButton" Content="×" Command="{Binding CancelBuild}" ToolTip.Tip="Cancelar o build" />
+        </StackPanel>
       </StackPanel>
       <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" Spacing="16">
         <TextBlock Classes="StatusItem Pending"

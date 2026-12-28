@@ -93,6 +93,9 @@
                 <Panel IsVisible="{Binding ToolWindows.IsResultsVisible}">
                   <database:ResultsView DataContext="{Binding Results}" />
                 </Panel>
+                <Panel IsVisible="{Binding ToolWindows.IsRunVisible}">
+                  <running:RunPanelView DataContext="{Binding RunPanel}" />
+                </Panel>
               </Panel>
             </Border>
           </Grid>

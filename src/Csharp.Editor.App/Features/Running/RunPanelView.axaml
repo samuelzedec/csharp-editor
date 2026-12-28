@@ -1,0 +1,56 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:running="using:Csharp.Editor.App.Features.Running"
+             xmlns:terminal="using:Csharp.Editor.App.Features.Terminal"
+             x:Class="Csharp.Editor.App.Features.Running.RunPanelView"
+             x:DataType="running:RunPanelViewModel"
+             x:CompileBindings="True">
+  <DockPanel>
+    <Border DockPanel.Dock="Top" Classes="TerminalTabBar">
+      <DockPanel>
+        <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" Spacing="2">
+          <Button Name="RunRerun" Classes="TerminalBarButton" Command="{Binding RerunCommand}" ToolTip.Tip="Executar de novo">
+            <PathIcon Classes="RunStart" Width="11" Height="11" Data="M8,2a6,6 0 1 0 6,6h-1.6a4.4,4.4 0 1 1 -1.3,-3.1l-1.6,1.6h4.5v-4.5l-1.8,1.8a6,6 0 0 0 -4.2,-1.8z" />
+          </Button>
+          <Button Name="RunStop" Classes="TerminalBarButton" Command="{Binding StopCommand}" ToolTip.Tip="Parar">
+            <PathIcon Classes="RunStop" Width="10" Height="10" Data="M2,2h12v12H2z" />
+          </Button>
+        </StackPanel>
+        <ItemsControl Name="TabStrip" ItemsSource="{Binding Tabs}">
+          <ItemsControl.ItemsPanel>
+            <ItemsPanelTemplate>
+              <StackPanel Orientation="Horizontal" />
+            </ItemsPanelTemplate>
+          </ItemsControl.ItemsPanel>
+          <ItemsControl.ItemTemplate>
+            <DataTemplate x:DataType="running:RunTabViewModel">
+              <Border Classes="TerminalTab" Classes.Active="{Binding IsActive}">
+                <Border Classes="TerminalChip" Classes.Active="{Binding IsActive}">
+                  <StackPanel Orientation="Horizontal" Spacing="4">
+                    <Ellipse Classes="RunState" Classes.Running="{Binding IsRunning}" Width="7" Height="7" VerticalAlignment="Center" Margin="6,0,0,0" />
+                    <Button Classes="TerminalTabTitle"
+                            Content="{Binding Title}"
+                            Command="{Binding Select}"
+                            CommandParameter="{Binding}" />
+                    <Button Classes="TerminalTabClose"
+                            Content="×"
+                            Command="{Binding Close}"
+                            CommandParameter="{Binding}"
+                            ToolTip.Tip="Fechar esta aba e encerrar o processo" />
+                  </StackPanel>
+                </Border>
+              </Border>
+            </DataTemplate>
+          </ItemsControl.ItemTemplate>
+        </ItemsControl>
+      </DockPanel>
+    </Border>
+    <ContentControl Content="{Binding ActiveTab}">
+      <ContentControl.ContentTemplate>
+        <DataTemplate x:DataType="running:RunTabViewModel">
+          <terminal:TerminalInstanceView DataContext="{Binding Terminal}" />
+        </DataTemplate>
+      </ContentControl.ContentTemplate>
+    </ContentControl>
+  </DockPanel>
+</UserControl>

@@ -9,6 +9,9 @@ using Microsoft.Extensions.Logging;
 
 namespace Csharp.Editor.App.Features.Terminal;
 
+/// <summary>Programa aberto no PTY no lugar do shell: caminho, argumentos, variáveis somadas e nome curto.</summary>
+internal sealed record TerminalProgram(string Path, IReadOnlyList<string> Arguments, IReadOnlyDictionary<string, string>? Environment, string Name);
+
 /// <summary>
 /// Um terminal (Fase 1C, E3): um shell na raiz da solução. O shell só abre depois de
 /// <see cref="Show"/> e quando a view já informou o tamanho real (<see cref="ViewportChanged"/>),
@@ -94,6 +97,25 @@ internal sealed partial class TerminalInstanceViewModel(ITerminalLauncher launch
     /// <summary>Raiz da solução ou pasta aberta; o shell começa ali.</summary>
     public string? WorkingDirectory { get; set; }
 
+    /// <summary>
+    /// Programa no lugar do shell (o <c>dotnet run</c> do painel Executar); <c>null</c> abre o shell do
+    /// sistema.
+    /// </summary>
+    public TerminalProgram? Program { get; set; }
+
+    /// <summary>Contexto de atalhos da view (terminal ou painel Executar).</summary>
+    public string FocusContext { get; init; } = Commands.CommandContexts.Terminal;
+
+    /// <summary>Texto do botão do aviso de saída: reiniciar o shell ou repetir a execução.</summary>
+    [ObservableProperty]
+    public partial string RestartLabel { get; set; } = "Reiniciar";
+
+    /// <summary>O processo saiu (na UI thread), com o código quando conhecido.</summary>
+    public event Action<int?>? ProcessExited;
+
+    /// <summary>Encerra a árvore de processos e mantém a saída na tela (Parar do painel Executar).</summary>
+    public Task StopAsync() => Session is { HasExited: false } session ? session.TerminateAsync() : Task.CompletedTask;
+
     /// <summary>Última abertura pedida (os testes aguardam por ela).</summary>
     public Task Starting { get; private set; } = Task.CompletedTask;
 
@@ -163,11 +185,22 @@ internal sealed partial class TerminalInstanceViewModel(ITerminalLauncher launch
             var directory = WorkingDirectory is { } root && Directory.Exists(root)
                 ? root
                 : Environment.GetFolderPath(Environment.SpecialFolder.UserProfile);
-            var started = await launcher.StartAsync(new TerminalStartOptions { WorkingDirectory = directory, Columns = columns, Rows = rows }, CancellationToken.None);
+            var started = await launcher.StartAsync(
+                new TerminalStartOptions
+                {
+                    WorkingDirectory = directory,
+                    Columns = columns,
+                    Rows = rows,
+                    Shell = Program?.Path,
+                    Arguments = Program?.Arguments,
+                    Environment = Program?.Environment,
+                },
+                CancellationToken.None);
             if (started.IsFailure)
             {
                 LogStartFailed(logger, directory, started.Error.Message);
                 Notice = started.Error.Message;
+                ProcessExited?.Invoke(null);
                 return;
             }
 
@@ -175,10 +208,10 @@ internal sealed partial class TerminalInstanceViewModel(ITerminalLauncher launch
             session.Exited += code => ui.Post(() => OnExited(session, code));
             session.Emulator.TitleChanged += title => ui.Post(() =>
             {
-                if (ReferenceEquals(Session, session))
+                if (ReferenceEquals(Session, session) && Program is null)
                     Title = string.IsNullOrWhiteSpace(title) ? session.ShellName : title;
             });
-            Title = session.ShellName;
+            Title = Program?.Name ?? session.ShellName;
             Session = session;
             if (_viewport is { } current && current != (columns, rows))
                 session.Resize(current.Columns, current.Rows);
@@ -194,7 +227,9 @@ internal sealed partial class TerminalInstanceViewModel(ITerminalLauncher launch
         if (!ReferenceEquals(Session, session))
             return;
 
-        Notice = code is { } value ? $"O shell terminou (código {value})." : "O shell terminou.";
+        var subject = Program is null ? "O shell" : "O processo";
+        Notice = code is { } value ? $"{subject} terminou (código {value})." : $"{subject} terminou.";
+        ProcessExited?.Invoke(code);
     }
 
     /// <summary>Encerra o shell atual e abre outro no mesmo tamanho.</summary>

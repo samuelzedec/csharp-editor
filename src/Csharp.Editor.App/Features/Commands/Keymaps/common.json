@@ -13,6 +13,8 @@
     { "key": "Mod+V", "command": "edit.paste" },
     { "key": "Mod+C", "command": "terminal.copy", "when": "terminalFocus" },
     { "key": "Mod+V", "command": "terminal.paste", "when": "terminalFocus" },
+    { "key": "Mod+C", "command": "terminal.copy", "when": "runFocus" },
+    { "key": "Mod+V", "command": "terminal.paste", "when": "runFocus" },
     { "key": "Enter", "command": "terminal.renameConfirm", "when": "terminalRenameFocus" },
     { "key": "Escape", "command": "terminal.renameCancel", "when": "terminalRenameFocus" },
     { "key": "Enter", "command": "rename.confirm", "when": "renameFocus" },

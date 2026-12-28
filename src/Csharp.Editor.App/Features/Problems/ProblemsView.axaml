@@ -5,7 +5,13 @@
              x:DataType="problems:ProblemsViewModel"
              x:CompileBindings="True">
   <DockPanel>
-    <TextBlock DockPanel.Dock="Top" Classes="PanelHeader" Text="{Binding Header}" />
+    <DockPanel DockPanel.Dock="Top">
+      <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" Spacing="2" Margin="0,0,8,0" VerticalAlignment="Center" IsVisible="{Binding HasBuild}">
+        <RadioButton Name="CodeSource" Classes="ProblemsSource" GroupName="ProblemsSource" Content="{Binding CodeHeader}" IsChecked="{Binding IsCodeSelected}" ToolTip.Tip="Erros e avisos do servidor de linguagem" />
+        <RadioButton Name="BuildSource" Classes="ProblemsSource" GroupName="ProblemsSource" Content="{Binding BuildHeader}" IsChecked="{Binding IsBuildSelected}" ToolTip.Tip="Erros e avisos do último dotnet build, inclusive NuGet" />
+      </StackPanel>
+      <TextBlock Classes="PanelHeader" Text="{Binding Header}" />
+    </DockPanel>
     <ListBox Name="List"
              Classes="ProblemsList"
              ItemsSource="{Binding Items}"

@@ -71,7 +71,9 @@ internal sealed partial class MainWindowViewModel : ObservableObject
         Database.Agent.AgentDatabases? agentDatabases = null,
         Search.ISearchHistoryStore? searchHistory = null,
         Toasts.ToastCenter? toasts = null,
-        Running.RunBarViewModel? runBar = null)
+        Running.RunBarViewModel? runBar = null,
+        Running.RunPanelViewModel? runPanel = null,
+        Running.BuildRunner? builds = null)
     {
         QuickPick = new Search.QuickPickViewModel(
             commands,
@@ -85,6 +87,8 @@ internal sealed partial class MainWindowViewModel : ObservableObject
                 async (path, position) => await Editor!.OpenAsync(path, position)));
         Toasts = toasts ?? new Toasts.ToastCenter(ui);
         RunBar = runBar ?? new Running.RunBarViewModel(new Running.NoRunnableProjects(), new Running.InMemoryRunSelectionStore());
+        RunPanel = runPanel ?? new Running.RunPanelViewModel(new Csharp.Editor.Terminal.Sessions.PtyTerminalLauncher(), ui, Microsoft.Extensions.Logging.Abstractions.NullLogger<Running.RunPanelViewModel>.Instance);
+        _builds = builds ?? new Running.BuildRunner(new Csharp.Editor.Protocol.Dotnet.SolutionBuilder(), ui);
         _testMarkers = testMarkers;
         _shellEnvironment = shellEnvironment;
         (_restore, _urls) = (restore, urls);
@@ -102,6 +106,9 @@ internal sealed partial class MainWindowViewModel : ObservableObject
 
             if (e.PropertyName == nameof(Layout.ToolWindowsViewModel.IsTerminalVisible) && toolWindows.IsTerminalVisible)
                 Terminal.Show();
+
+            if (e.PropertyName == nameof(Layout.ToolWindowsViewModel.IsRunVisible) && toolWindows.IsRunVisible)
+                RunPanel.Show();
 
             if (e.PropertyName == nameof(Layout.ToolWindowsViewModel.IsTestsVisible) && toolWindows.IsTestsVisible && !_showingTestsForRun)
                 _ = Tests.EnsureLoadedAsync();
@@ -186,6 +193,7 @@ internal sealed partial class MainWindowViewModel : ObservableObject
 
         WireExplorerCommands();
         WireTests();
+        WireRunning();
         Problems.NavigateRequested += (uri, position) =>
         {
             if (uri.ToFilePath() is { IsSuccess: true } file)
@@ -313,6 +321,7 @@ internal sealed partial class MainWindowViewModel : ObservableObject
         Explorer.FolderClickMode = settings.FolderClickMode;
         _terminal.Application = settings.TerminalApplication;
         (Terminal.FontFamily, Terminal.FontSize) = (settings.FontFamily, settings.FontSize);
+        (RunPanel.FontFamily, RunPanel.FontSize) = (settings.FontFamily, settings.FontSize);
         _ = Claude.ApplyAccountsAsync(settings.ClaudeAccounts);
     }
 
@@ -477,6 +486,7 @@ internal sealed partial class MainWindowViewModel : ObservableObject
         [CommandIds.ViewToggleProblems] = "tool-problems",
         [CommandIds.ViewToggleTerminal] = "shell",
         [CommandIds.ViewToggleTests] = "tool-tests",
+        [CommandIds.ViewToggleRun] = "tool-run",
         [CommandIds.ViewToggleResults] = "csv",
         [CommandIds.ClaudeToggle] = "tool-claude",
     };
@@ -653,6 +663,7 @@ internal sealed partial class MainWindowViewModel : ObservableObject
                 CommandIds.ViewToggleTerminal => ToolWindows.IsTerminalVisible,
                 CommandIds.ViewToggleTests => ToolWindows.IsTestsVisible,
                 CommandIds.ViewToggleResults => ToolWindows.IsResultsVisible,
+                CommandIds.ViewToggleRun => ToolWindows.IsRunVisible,
                 CommandIds.ClaudeToggle => ToolWindows.IsClaudeVisible,
                 _ => false,
             };
@@ -738,6 +749,7 @@ internal sealed partial class MainWindowViewModel : ObservableObject
     {
         RegisterExplorerCommands();
         RegisterTestCommands();
+        RegisterRunCommands();
         _commands.Register(CommandIds.RunSelectConfiguration, "Escolher configuração de execução…", _ => Run(RunBar.OpenSelector), _ => IsSolutionOpen && RunBar.HasConfigurations);
         _commands.Register(CommandIds.ViewToggleExplorer, "Explorer", _ =>
         {
@@ -759,13 +771,13 @@ internal sealed partial class MainWindowViewModel : ObservableObject
         _commands.Register(
             CommandIds.TerminalCopy,
             "Copiar do terminal",
-            _ => _clipboard is null || Terminal.Active is not { } active ? Task.CompletedTask : active.CopyAsync(_clipboard),
-            _ => Terminal.Active?.HasSelection == true);
+            _ => _clipboard is null || FocusedTerminal is not { } active ? Task.CompletedTask : active.CopyAsync(_clipboard),
+            _ => FocusedTerminal?.HasSelection == true);
         _commands.Register(
             CommandIds.TerminalPaste,
             "Colar no terminal",
-            _ => _clipboard is null || Terminal.Active is not { } active ? Task.CompletedTask : active.PasteAsync(_clipboard),
-            _ => Terminal.Active?.Session is { HasExited: false });
+            _ => _clipboard is null || FocusedTerminal is not { } active ? Task.CompletedTask : active.PasteAsync(_clipboard),
+            _ => FocusedTerminal?.Session is { HasExited: false });
         _commands.Register(
             CommandIds.TerminalRestart,
             "Reiniciar o terminal",
@@ -1078,6 +1090,9 @@ internal sealed partial class MainWindowViewModel : ObservableObject
         ToolWindows.IsTestsVisible = false;
         Tests.SetTarget(null);
         RunBar.Clear();
+        _builds.Cancel();
+        await RunPanel.CloseAllAsync();
+        ToolWindows.IsRunVisible = false;
         await Terminal.CloseAllAsync();
         Terminal.WorkingDirectory = null;
         await Claude.CloseSolutionAsync();
@@ -1116,7 +1131,8 @@ internal sealed partial class MainWindowViewModel : ObservableObject
 
     public async Task ShutdownAsync()
     {
-        await Task.WhenAll(Terminal.CloseAllAsync(), Claude.ShutdownAsync(), _host.DisposeAsync().AsTask(), Tests.ShutdownAsync(), ShutdownDatabaseAsync());
+        _builds.Cancel();
+        await Task.WhenAll(Terminal.CloseAllAsync(), RunPanel.CloseAllAsync(), Claude.ShutdownAsync(), _host.DisposeAsync().AsTask(), Tests.ShutdownAsync(), ShutdownDatabaseAsync());
         await _metrics.DisposeAsync();
     }
 }

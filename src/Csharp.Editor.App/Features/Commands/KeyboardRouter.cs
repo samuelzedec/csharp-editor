@@ -43,7 +43,14 @@ internal sealed partial class KeyboardRouter(CommandRegistry registry, KeymapPro
             return;
 
         var context = e.Source is Control control ? CommandScope.GetContext(control) : null;
-        var resolution = keymap.Resolve(stroke, context, id => registry.CanExecute(id));
+        Func<string, bool> canExecute = id => registry.CanExecute(id);
+        if (BelongsToProgram(stroke, context))
+        {
+            var own = keymap.Bindings.Where(binding => binding.Context == context).Select(binding => binding.CommandId).ToHashSet(StringComparer.Ordinal);
+            canExecute = id => own.Contains(id) && registry.CanExecute(id);
+        }
+
+        var resolution = keymap.Resolve(stroke, context, canExecute);
         if (resolution.IsPending)
         {
             e.Handled = true;
@@ -57,6 +64,15 @@ internal sealed partial class KeyboardRouter(CommandRegistry registry, KeymapPro
             _ = registry.ExecuteAsync(commandId);
         }
     }
+
+    /// <summary>
+    /// No terminal e no Executar, Ctrl+letra é do programa (Ctrl+R busca no histórico, Ctrl+D é fim de
+    /// entrada): só atalho do próprio contexto vale, nunca um global como o Executar do Rider no macOS.
+    /// </summary>
+    internal static bool BelongsToProgram(KeyStroke stroke, string? context) =>
+        context is CommandContexts.Terminal or CommandContexts.Run
+        && stroke.Modifiers is KeyModifiers.Control or (KeyModifiers.Control | KeyModifiers.Shift)
+        && stroke.Key is >= Key.A and <= Key.Z;
 
     [LoggerMessage(Level = LogLevel.Debug, Message = "Atalho executou {CommandId} no contexto {Context}")]
     private static partial void LogShortcut(ILogger logger, string commandId, string? context);

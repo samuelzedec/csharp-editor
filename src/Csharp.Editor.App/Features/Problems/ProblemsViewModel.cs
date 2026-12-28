@@ -25,10 +25,38 @@ internal sealed record ProblemItem(EditorDiagnostic Diagnostic, string FileName,
     };
 }
 
+/// <summary>
+/// Painel Problemas: os diagnostics do servidor de linguagem (aba Código) e, separados, os do último
+/// <c>dotnet build</c> (aba Build, Fase 1E), inclusive os <c>NU*</c> de restore e auditoria.
+/// </summary>
 internal sealed partial class ProblemsViewModel : ObservableObject
 {
     private readonly Dictionary<DocumentUri, IReadOnlyList<EditorDiagnostic>> _byDocument = [];
+    private IReadOnlyList<EditorDiagnostic> _build = [];
     private string? _rootDirectory;
+
+    /// <summary>A lista mostra os diagnostics do build no lugar dos do servidor.</summary>
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(IsCodeSelected))]
+    public partial bool IsBuildSelected { get; set; }
+
+    public bool IsCodeSelected
+    {
+        get => !IsBuildSelected;
+        set => IsBuildSelected = !value;
+    }
+
+    [ObservableProperty]
+    public partial string CodeHeader { get; private set; } = "Código";
+
+    [ObservableProperty]
+    public partial string BuildHeader { get; private set; } = "Build";
+
+    /// <summary>Já houve um build nesta solução (a aba Build só aparece depois).</summary>
+    [ObservableProperty]
+    public partial bool HasBuild { get; private set; }
+
+    partial void OnIsBuildSelectedChanged(bool value) => Rebuild();
 
     public ObservableCollection<ProblemItem> Items { get; } = [];
 
@@ -49,6 +77,9 @@ internal sealed partial class ProblemsViewModel : ObservableObject
     {
         _rootDirectory = rootDirectory;
         _byDocument.Clear();
+        _build = [];
+        HasBuild = false;
+        IsBuildSelected = false;
         Rebuild();
     }
 
@@ -62,6 +93,15 @@ internal sealed partial class ProblemsViewModel : ObservableObject
         Rebuild();
     }
 
+    /// <summary>Troca os diagnostics do build pelos do build que acabou de terminar.</summary>
+    public void ApplyBuild(IReadOnlyList<EditorDiagnostic> diagnostics)
+    {
+        _build = diagnostics;
+        HasBuild = true;
+        Rebuild();
+    }
+
+    /// <summary>Diagnostics do servidor de linguagem (o sublinhado do explorer e a status bar vêm deles).</summary>
     public IEnumerable<EditorDiagnostic> All => _byDocument.Values.SelectMany(list => list);
 
     [RelayCommand]
@@ -74,24 +114,33 @@ internal sealed partial class ProblemsViewModel : ObservableObject
 
     private void Rebuild()
     {
-        var items = _byDocument.Values
-            .SelectMany(list => list)
+        var code = Sorted(All);
+        var build = Sorted(_build);
+        var shown = IsBuildSelected ? build : code;
+        Items.Clear();
+        foreach (var item in shown)
+            Items.Add(item);
+
+        var summary = DiagnosticSummary.From(code.Select(item => item.Diagnostic));
+        var buildSummary = DiagnosticSummary.From(build.Select(item => item.Diagnostic));
+        CodeHeader = Count("Código", summary);
+        BuildHeader = Count("Build", buildSummary);
+        var headerSummary = IsBuildSelected ? buildSummary : summary;
+        Header = headerSummary is { Errors: 0, Warnings: 0 } ? "Problemas" : $"Problemas ({Infrastructure.Plural.Errors(headerSummary.Errors)}, {Infrastructure.Plural.Warnings(headerSummary.Warnings)})";
+        SummaryChanged?.Invoke(summary);
+    }
+
+    private List<ProblemItem> Sorted(IEnumerable<EditorDiagnostic> diagnostics) =>
+        [.. diagnostics
             .Where(diagnostic => diagnostic.Severity is DiagnosticSeverity.Error or DiagnosticSeverity.Warning)
             .Select(ToItem)
             .OrderBy(item => item.Diagnostic.Severity)
             .ThenBy(item => item.RelativePath, StringComparer.Ordinal)
             .ThenBy(item => item.Line)
-            .ThenBy(item => item.Column)
-            .ToList();
+            .ThenBy(item => item.Column)];
 
-        Items.Clear();
-        foreach (var item in items)
-            Items.Add(item);
-
-        var summary = DiagnosticSummary.From(items.Select(item => item.Diagnostic));
-        Header = summary is { Errors: 0, Warnings: 0 } ? "Problemas" : $"Problemas ({Infrastructure.Plural.Errors(summary.Errors)}, {Infrastructure.Plural.Warnings(summary.Warnings)})";
-        SummaryChanged?.Invoke(summary);
-    }
+    private static string Count(string title, DiagnosticSummary summary) =>
+        summary.Errors + summary.Warnings == 0 ? title : $"{title} ({summary.Errors + summary.Warnings})";
 
     private ProblemItem ToItem(EditorDiagnostic diagnostic)
     {

@@ -48,6 +48,7 @@ internal sealed partial class TestsPanelViewModel : ObservableObject
         session.StatusChanged += status => _ui.Post(() => ApplyStatus(status));
         session.TestsChanged += () => _ui.Post(ApplyTests);
         session.ResultsReceived += batch => _ui.Post(() => ApplyResults(batch));
+        session.BuildFinished += diagnostics => _ui.Post(() => BuildFinished?.Invoke(diagnostics));
     }
 
     /// <summary>Linhas visíveis da árvore (já filtradas e respeitando o que está recolhido).</summary>
@@ -124,6 +125,9 @@ internal sealed partial class TestsPanelViewModel : ObservableObject
 
     /// <summary>Pedido de abrir um arquivo na linha (a partir de 1).</summary>
     public event Action<string, int>? NavigateRequested;
+
+    /// <summary>O build antes de descobrir ou executar terminou: erros e avisos para o painel Problemas (UI thread).</summary>
+    public event Action<IReadOnlyList<Csharp.Editor.Core.Diagnostics.EditorDiagnostic>>? BuildFinished;
 
     /// <summary>Operação em andamento (os testes aguardam por ela).</summary>
     public Task Operation { get; private set; } = Task.CompletedTask;

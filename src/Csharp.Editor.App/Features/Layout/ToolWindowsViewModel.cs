@@ -3,7 +3,7 @@ using CommunityToolkit.Mvvm.ComponentModel;
 namespace Csharp.Editor.App.Features.Layout;
 
 /// <summary>
-/// Painéis de ferramenta (explorer, problemas, terminal, testes, Claude): aberto/fechado e tamanho. Cada mudança é salva em
+/// Painéis de ferramenta (explorer, problemas, terminal, testes, executar, Claude): aberto/fechado e tamanho. Cada mudança é salva em
 /// <c>layout.json</c> com debounce, para arrastar um divisor não gravar a cada pixel.
 /// </summary>
 internal sealed partial class ToolWindowsViewModel(ILayoutStore store, TimeSpan? saveDelay = null) : ObservableObject
@@ -43,7 +43,11 @@ internal sealed partial class ToolWindowsViewModel(ILayoutStore store, TimeSpan?
     [ObservableProperty]
     public partial bool IsResultsVisible { get; set; }
 
-    public bool IsBottomVisible => IsProblemsVisible || IsTerminalVisible || IsTestsVisible || IsResultsVisible;
+    /// <summary>Executar no painel de baixo (Fase 1E, E2). Não é salvo: só faz sentido com um processo.</summary>
+    [ObservableProperty]
+    public partial bool IsRunVisible { get; set; }
+
+    public bool IsBottomVisible => IsProblemsVisible || IsTerminalVisible || IsTestsVisible || IsResultsVisible || IsRunVisible;
     [ObservableProperty]
     public partial bool IsClaudeVisible { get; set; } = LayoutState.Default.ClaudeVisible;
 
@@ -113,7 +117,7 @@ internal sealed partial class ToolWindowsViewModel(ILayoutStore store, TimeSpan?
             return;
         }
 
-        (IsTerminalVisible, IsTestsVisible, IsResultsVisible) = (false, false, false);
+        (IsTerminalVisible, IsTestsVisible, IsResultsVisible, IsRunVisible) = (false, false, false, false);
         IsProblemsVisible = true;
     }
 
@@ -125,7 +129,7 @@ internal sealed partial class ToolWindowsViewModel(ILayoutStore store, TimeSpan?
             return;
         }
 
-        (IsProblemsVisible, IsTestsVisible, IsResultsVisible) = (false, false, false);
+        (IsProblemsVisible, IsTestsVisible, IsResultsVisible, IsRunVisible) = (false, false, false, false);
         IsTerminalVisible = true;
     }
 
@@ -143,7 +147,7 @@ internal sealed partial class ToolWindowsViewModel(ILayoutStore store, TimeSpan?
     /// <summary>Mostra Testes (executar um teste com o painel fechado abre o painel).</summary>
     public void ShowTests()
     {
-        (IsProblemsVisible, IsTerminalVisible, IsResultsVisible) = (false, false, false);
+        (IsProblemsVisible, IsTerminalVisible, IsResultsVisible, IsRunVisible) = (false, false, false, false);
         IsTestsVisible = true;
     }
 
@@ -161,8 +165,33 @@ internal sealed partial class ToolWindowsViewModel(ILayoutStore store, TimeSpan?
     /// <summary>Mostra os resultados sem alternar (ao executar uma instrução).</summary>
     public void ShowResults()
     {
-        (IsProblemsVisible, IsTerminalVisible, IsTestsVisible) = (false, false, false);
+        (IsProblemsVisible, IsTerminalVisible, IsTestsVisible, IsRunVisible) = (false, false, false, false);
         IsResultsVisible = true;
+    }
+
+    public void ToggleRun()
+    {
+        if (IsRunVisible)
+        {
+            IsRunVisible = false;
+            return;
+        }
+
+        ShowRun();
+    }
+
+    /// <summary>Mostra Executar sem alternar (ao executar uma configuração).</summary>
+    public void ShowRun()
+    {
+        (IsProblemsVisible, IsTerminalVisible, IsTestsVisible, IsResultsVisible) = (false, false, false, false);
+        IsRunVisible = true;
+    }
+
+    /// <summary>Mostra Problemas sem alternar (build com erro).</summary>
+    public void ShowProblems()
+    {
+        (IsTerminalVisible, IsTestsVisible, IsResultsVisible, IsRunVisible) = (false, false, false, false);
+        IsProblemsVisible = true;
     }
 
     /// <summary>Solta o ícone arrastado na fenda <paramref name="index"/> do grupo (contada com o ícone no lugar antigo).</summary>
@@ -201,7 +230,7 @@ internal sealed partial class ToolWindowsViewModel(ILayoutStore store, TimeSpan?
     protected override void OnPropertyChanged(System.ComponentModel.PropertyChangedEventArgs e)
     {
         base.OnPropertyChanged(e);
-        if (_loading || e.PropertyName is nameof(Saving) or nameof(State) or nameof(IsTerminalVisible) or nameof(IsTestsVisible) or nameof(IsResultsVisible) or nameof(IsDatabaseView))
+        if (_loading || e.PropertyName is nameof(Saving) or nameof(State) or nameof(IsTerminalVisible) or nameof(IsTestsVisible) or nameof(IsResultsVisible) or nameof(IsRunVisible) or nameof(IsDatabaseView))
             return;
 
         _pendingSave?.Cancel();

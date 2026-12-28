@@ -37,6 +37,13 @@ internal sealed partial class StatusBarViewModel : ObservableObject
     /// <summary>Abre o painel de configurações na seção Editor (clique em "Espaços: N").</summary>
     public System.Windows.Input.ICommand? OpenIndentationSettings { get; set; }
 
+    /// <summary>Build em andamento (Fase 1E, E2); <c>null</c> sem build.</summary>
+    [ObservableProperty]
+    public partial string? BuildText { get; set; }
+
+    /// <summary>Cancela o build em andamento (comando <c>run.stop</c>).</summary>
+    public System.Windows.Input.ICommand? CancelBuild { get; set; }
+
     /// <summary>Conexões com escrita sem commit no console SQL; nulo quando não há.</summary>
     [ObservableProperty]
     public partial string? TransactionText { get; set; }

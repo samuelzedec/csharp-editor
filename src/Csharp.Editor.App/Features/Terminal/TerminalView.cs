@@ -86,6 +86,7 @@ internal sealed class TerminalView : Control
         {
             _viewModel.PropertyChanged += OnViewModelChanged;
             _viewModel.FocusRequested += OnFocusRequested;
+            CommandScope.SetContext(this, _viewModel.FocusContext);
             UpdateFont(_viewModel.FontFamily, _viewModel.FontSize);
             if (_viewModel.TakePendingFocus())
                 OnFocusRequested();

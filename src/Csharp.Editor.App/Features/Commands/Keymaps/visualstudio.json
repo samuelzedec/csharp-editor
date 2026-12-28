@@ -23,6 +23,11 @@
     { "key": "Mod+R A", "command": "tests.runAll" },
     { "key": "Mod+R T", "command": "tests.runAtCursor", "when": "editorFocus" },
     { "key": "Mod+R L", "command": "tests.rerunLast" },
+    { "key": "Mod+Shift+B", "command": "run.build" },
+    { "key": "Mod+F5", "command": "run.start" },
+    { "key": "F5", "command": "run.debug" },
+    { "key": "Shift+F5", "command": "run.stop" },
+    { "key": "Mod+Shift+F5", "command": "run.rerun" },
     { "key": "Ctrl+Q", "mac": "Cmd+Shift+P", "command": "commands.palette" },
     { "key": "Mod+,", "command": "search.everywhere" }
   ]

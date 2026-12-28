@@ -8,7 +8,7 @@
     <Border DockPanel.Dock="Top" Classes="TerminalNotice" IsVisible="{Binding Notice, Converter={x:Static ObjectConverters.IsNotNull}}">
       <StackPanel Orientation="Horizontal" Spacing="10">
         <TextBlock VerticalAlignment="Center" Text="{Binding Notice}" />
-        <Button Classes="TerminalNoticeButton" Content="Reiniciar" Command="{Binding Restart}" />
+        <Button Classes="TerminalNoticeButton" Content="{Binding RestartLabel}" Command="{Binding Restart}" />
       </StackPanel>
     </Border>
     <terminal:TerminalView />
