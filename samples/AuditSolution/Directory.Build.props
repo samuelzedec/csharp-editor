@@ -1,0 +1,13 @@
+<Project>
+  <!-- Propositalmente NÃO importa o Directory.Build.props do repositório do Csharp.Editor. -->
+  <!-- Sem TreatWarningsAsErrors: o NU1903 precisa sair como aviso, com o build bem-sucedido. -->
+  <PropertyGroup>
+    <TargetFramework>net11.0</TargetFramework>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <Nullable>enable</Nullable>
+    <NuGetAudit>true</NuGetAudit>
+    <NuGetAuditMode>all</NuGetAuditMode>
+    <!-- NU1510: o System.Text.Json já vem no framework; aqui ele é referenciado só para a auditoria achar a versão vulnerável. -->
+    <NoWarn>$(NoWarn);NU1510</NoWarn>
+  </PropertyGroup>
+</Project>

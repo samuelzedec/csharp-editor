@@ -1,0 +1,10 @@
+<Project>
+  <!-- Propositalmente NÃO importa o Directory.Packages.props do repositório do Csharp.Editor. -->
+  <PropertyGroup>
+    <ManagePackageVersionsCentrally>true</ManagePackageVersionsCentrally>
+  </PropertyGroup>
+  <ItemGroup>
+    <!-- Versão VULNERÁVEL de propósito (CVE-2024-43485, alta, corrigida na 8.0.5): gera o NU1903. Não atualize. -->
+    <PackageVersion Include="System.Text.Json" Version="8.0.4" />
+  </ItemGroup>
+</Project>
