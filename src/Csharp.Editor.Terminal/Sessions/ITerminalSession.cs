@@ -17,6 +17,9 @@ public sealed record TerminalStartOptions
 
     public IReadOnlyList<string>? Arguments { get; init; }
 
+    /// <summary>Variáveis somadas ao ambiente do processo (ex.: o programa executado pela barra).</summary>
+    public IReadOnlyDictionary<string, string>? Environment { get; init; }
+
     public int Scrollback { get; init; } = 10_000;
 }
 
@@ -48,6 +51,12 @@ public interface ITerminalSession : IAsyncDisposable
 
     /// <summary>Redimensiona o emulador e o PTY.</summary>
     void Resize(int columns, int rows);
+
+    /// <summary>
+    /// Encerra a árvore de processos sem descartar a sessão: a saída continua na tela e
+    /// <see cref="Exited"/> dispara como numa saída normal. Sem efeito se o processo já saiu.
+    /// </summary>
+    Task TerminateAsync();
 }
 
 public interface ITerminalLauncher

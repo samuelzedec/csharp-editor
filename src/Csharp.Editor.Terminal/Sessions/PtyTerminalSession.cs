@@ -25,6 +25,8 @@ public sealed class PtyTerminalLauncher : ITerminalLauncher
             ["COLORTERM"] = "truecolor",
             ["TERM_PROGRAM"] = "Csharp.Editor",
         };
+        foreach (var (name, value) in options.Environment ?? new Dictionary<string, string>())
+            environment[name] = value;
 
         IPtyConnection pty;
         try
@@ -218,6 +220,12 @@ internal sealed class PtyTerminalSession : ITerminalSession
         {
             return null;
         }
+    }
+
+    public async Task TerminateAsync()
+    {
+        if (!HasExited && Volatile.Read(ref _disposed) == 0)
+            await Task.Run(KillTree);
     }
 
     /// <summary>Encerra a árvore de processos do shell (o que estiver rodando nele junto) e o PTY.</summary>
