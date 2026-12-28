@@ -35,7 +35,7 @@ public sealed class ToolWindowsTests : IAsyncDisposable
         _shell.Layouts.Saved.ExplorerVisible.ShouldBeFalse();
     }
 
-    [Fact(DisplayName = "Deve montar o explorer em cima, problemas, terminal, testes, executar e Claude embaixo e a engrenagem na barra de título, com o atalho no tooltip")]
+    [Fact(DisplayName = "Deve montar o explorer em cima, problemas, terminal, testes, executar, depurar e Claude embaixo e a engrenagem na barra de título, com o atalho no tooltip")]
     [Trait("Category", "Success")]
     public async Task InitializeAsync_ShouldBuildSideBar()
     {
@@ -47,7 +47,7 @@ public sealed class ToolWindowsTests : IAsyncDisposable
 
         // Assert
         viewModel.SideBarTop.Select(item => item.CommandId).ShouldBe([CommandIds.ViewToggleExplorer]);
-        viewModel.SideBarBottom.Select(item => item.CommandId).ShouldBe([CommandIds.ViewToggleProblems, CommandIds.ViewToggleTerminal, CommandIds.ViewToggleTests, CommandIds.ViewToggleRun, CommandIds.ClaudeToggle]);
+        viewModel.SideBarBottom.Select(item => item.CommandId).ShouldBe([CommandIds.ViewToggleProblems, CommandIds.ViewToggleTerminal, CommandIds.ViewToggleTests, CommandIds.ViewToggleRun, CommandIds.ViewToggleDebug, CommandIds.ClaudeToggle]);
         viewModel.SideBarSettings.ShouldNotBeNull().CommandId.ShouldBe(CommandIds.SettingsOpen);
         viewModel.SideBarTop[0].ToolTip.ShouldStartWith("Explorer (");
         viewModel.SideBarBottom[0].ToolTip.ShouldEndWith("6)");
@@ -127,10 +127,10 @@ public sealed class ToolWindowsTests : IAsyncDisposable
         await viewModel.ToolWindows.Saving;
 
         // Assert
-        restored.ShouldBe([CommandIds.ClaudeToggle, CommandIds.ViewToggleProblems, CommandIds.ViewToggleTerminal, CommandIds.ViewToggleTests, CommandIds.ViewToggleRun]);
-        viewModel.SideBarBottom.Select(item => item.CommandId).ShouldBe([CommandIds.ViewToggleTerminal, CommandIds.ClaudeToggle, CommandIds.ViewToggleProblems, CommandIds.ViewToggleTests, CommandIds.ViewToggleRun]);
+        restored.ShouldBe([CommandIds.ClaudeToggle, CommandIds.ViewToggleProblems, CommandIds.ViewToggleTerminal, CommandIds.ViewToggleTests, CommandIds.ViewToggleRun, CommandIds.ViewToggleDebug]);
+        viewModel.SideBarBottom.Select(item => item.CommandId).ShouldBe([CommandIds.ViewToggleTerminal, CommandIds.ClaudeToggle, CommandIds.ViewToggleProblems, CommandIds.ViewToggleTests, CommandIds.ViewToggleRun, CommandIds.ViewToggleDebug]);
         viewModel.IsSideBarDragging.ShouldBeFalse();
-        _shell.Layouts.Saved.SideBarBottom.ShouldBe([CommandIds.ViewToggleTerminal, CommandIds.ClaudeToggle, CommandIds.ViewToggleProblems, CommandIds.ViewToggleTests, CommandIds.ViewToggleRun, CommandIds.ViewToggleResults]);
+        _shell.Layouts.Saved.SideBarBottom.ShouldBe([CommandIds.ViewToggleTerminal, CommandIds.ClaudeToggle, CommandIds.ViewToggleProblems, CommandIds.ViewToggleTests, CommandIds.ViewToggleRun, CommandIds.ViewToggleDebug, CommandIds.ViewToggleResults]);
         _shell.Layouts.Saved.SideBarTop.ShouldBe([CommandIds.ViewToggleExplorer, CommandIds.ViewToggleDatabase]);
     }
 
@@ -148,8 +148,8 @@ public sealed class ToolWindowsTests : IAsyncDisposable
         viewModel.DropSideBarItem(CommandIds.ViewToggleProblems, SideBarGroup.Bottom, viewModel.SideBarBottom.Count);
 
         // Assert
-        viewModel.SideBarBottom.Select(item => item.CommandId).ShouldBe([CommandIds.ViewToggleTerminal, CommandIds.ViewToggleTests, CommandIds.ViewToggleRun, CommandIds.ClaudeToggle, CommandIds.ViewToggleProblems]);
-        viewModel.ToolWindows.SideBarOrder.Bottom.ShouldBe([CommandIds.ViewToggleTerminal, CommandIds.ViewToggleTests, CommandIds.ViewToggleRun, CommandIds.ViewToggleResults, CommandIds.ClaudeToggle, CommandIds.ViewToggleProblems]);
+        viewModel.SideBarBottom.Select(item => item.CommandId).ShouldBe([CommandIds.ViewToggleTerminal, CommandIds.ViewToggleTests, CommandIds.ViewToggleRun, CommandIds.ViewToggleDebug, CommandIds.ClaudeToggle, CommandIds.ViewToggleProblems]);
+        viewModel.ToolWindows.SideBarOrder.Bottom.ShouldBe([CommandIds.ViewToggleTerminal, CommandIds.ViewToggleTests, CommandIds.ViewToggleRun, CommandIds.ViewToggleDebug, CommandIds.ViewToggleResults, CommandIds.ClaudeToggle, CommandIds.ViewToggleProblems]);
     }
 
     [Fact(DisplayName = "Não deve mudar a ordem ao soltar sem arrasto começado nem depois do Esc")]
@@ -195,7 +195,7 @@ public sealed class ToolWindowsTests : IAsyncDisposable
 
         // Assert
         viewModel.SideBarTop.Select(item => item.CommandId).ShouldBe([CommandIds.ViewToggleExplorer]);
-        viewModel.SideBarBottom.Select(item => item.CommandId).ShouldBe([CommandIds.ViewToggleProblems, CommandIds.ViewToggleTerminal, CommandIds.ViewToggleTests, CommandIds.ViewToggleRun, CommandIds.ClaudeToggle]);
+        viewModel.SideBarBottom.Select(item => item.CommandId).ShouldBe([CommandIds.ViewToggleProblems, CommandIds.ViewToggleTerminal, CommandIds.ViewToggleTests, CommandIds.ViewToggleRun, CommandIds.ViewToggleDebug, CommandIds.ClaudeToggle]);
         _shell.Layouts.Saved.SideBarTop.ShouldBeNull();
         _shell.Layouts.Saved.SideBarBottom.ShouldBeNull();
     }
@@ -216,7 +216,7 @@ public sealed class ToolWindowsTests : IAsyncDisposable
         await reopened.LoadAsync(cancellationToken);
 
         // Assert
-        reopened.SideBarOrder.Bottom.ShouldBe([CommandIds.ViewToggleTerminal, CommandIds.ViewToggleProblems, CommandIds.ViewToggleTests, CommandIds.ViewToggleRun, CommandIds.ViewToggleResults, CommandIds.ClaudeToggle]);
+        reopened.SideBarOrder.Bottom.ShouldBe([CommandIds.ViewToggleTerminal, CommandIds.ViewToggleProblems, CommandIds.ViewToggleTests, CommandIds.ViewToggleRun, CommandIds.ViewToggleDebug, CommandIds.ViewToggleResults, CommandIds.ClaudeToggle]);
         reopened.SideBarOrder.Top.ShouldBe([CommandIds.ViewToggleExplorer, CommandIds.ViewToggleDatabase]);
     }
 

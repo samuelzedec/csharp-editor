@@ -20,6 +20,8 @@ internal sealed class FakeTerminalSession(TerminalStartOptions options) : ITermi
 
     public bool HasExited { get; private set; }
 
+    public int ProcessId { get; init; } = 4321;
+
     public bool IsDisposed { get; private set; }
 
     public List<(int Columns, int Rows)> Resizes { get; } = [];

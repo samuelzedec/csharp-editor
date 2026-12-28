@@ -106,9 +106,9 @@ public sealed class RunCommandsTests : IAsyncDisposable
         viewModel.RunPanel.Tabs.ShouldHaveSingleItem().IsRunning.ShouldBeTrue();
     }
 
-    [Fact(DisplayName = "Deve deixar Depurar desabilitado até a etapa do debugger")]
-    [Trait("Category", "Failed")]
-    public async Task RunDebug_ShouldBeDisabled()
+    [Fact(DisplayName = "Deve habilitar Depurar com uma configuração escolhida e sem sessão de depuração")]
+    [Trait("Category", "Success")]
+    public async Task RunDebug_WithConfiguration_ShouldBeEnabled()
     {
         // Arrange
         await OpenAsync();
@@ -117,8 +117,9 @@ public sealed class RunCommandsTests : IAsyncDisposable
         var canDebug = _shell.Commands.CanExecute(CommandIds.RunDebug);
 
         // Assert
-        canDebug.ShouldBeFalse();
-        _shell.Commands.CanExecute(CommandIds.RunStart).ShouldBeTrue();
+        canDebug.ShouldBeTrue();
+        _shell.Commands.CanExecute(CommandIds.DebugContinue).ShouldBeFalse();
+        _shell.Commands.CanExecute(CommandIds.DebugStepOver).ShouldBeFalse();
     }
 
     [Fact(DisplayName = "Deve levar ao painel Problemas os erros do build que o runner de testes faz")]

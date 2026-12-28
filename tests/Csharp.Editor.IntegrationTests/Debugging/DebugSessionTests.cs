@@ -1,10 +1,12 @@
 using System.Threading.Channels;
 
+using Csharp.Editor.Core.Common;
 using Csharp.Editor.Core.Running;
 using Csharp.Editor.Debugging.Adapter;
 using Csharp.Editor.Debugging.Debugging;
 using Csharp.Editor.IntegrationTests.Fixtures;
 using Csharp.Editor.Protocol.Dotnet;
+using Csharp.Editor.Terminal.Sessions;
 
 namespace Csharp.Editor.IntegrationTests.Debugging;
 
@@ -47,14 +49,14 @@ public sealed class DebugSessionTests
             }
         }
 
-        public static async Task<Debuggee> StartAsync(CancellationToken cancellationToken)
+        public static async Task<Debuggee> StartAsync(CancellationToken cancellationToken, Func<ProgramTerminalRequest, CancellationToken, Task<Result<int>>>? runInTerminal = null)
         {
             var workspace = SampleWorkspace.Copy("RunSolution");
             var project = RealPath.Of(workspace.PathOf("src/Hello.Console/Hello.Console.csproj"));
             var build = await new SolutionBuilder().BuildAsync(project, null, cancellationToken);
             build.IsSuccess.ShouldBeTrue(build.IsFailure ? build.Error.Message : null);
 
-            var session = await DebugSession.StartAsync(new SharpDbgLauncher(), logger: null, cancellationToken);
+            var session = await DebugSession.StartAsync(new SharpDbgLauncher(), logger: null, cancellationToken, runInTerminal);
             session.IsSuccess.ShouldBeTrue(session.IsFailure ? session.Error.Message : null);
             return new Debuggee(workspace, session.Value);
         }
@@ -214,5 +216,72 @@ public sealed class DebugSessionTests
         exception.Value.TypeName.ShouldNotBeNull().ShouldContain("InvalidOperationException");
         exception.Value.Message.ShouldNotBeNull().ShouldContain("Falha de propósito");
         exception.Value.ThrowSite.ShouldBe(new SourceLocation(debuggee.Program, LineOf(debuggee.Program, "throw new InvalidOperationException")));
+    }
+
+    [Fact(DisplayName = "Deve rodar o programa depurado no terminal da IDE, com entrada, saída e breakpoint")]
+    [Trait("Category", "Success")]
+    public async Task Launch_RunInTerminal_ShouldUsePtyForInputAndOutput()
+    {
+        // Arrange
+        var cancellationToken = TestContext.Current.CancellationToken;
+        ITerminalSession? terminal = null;
+        async Task<Result<int>> OpenAsync(ProgramTerminalRequest request, CancellationToken token)
+        {
+            var started = await new PtyTerminalLauncher().StartAsync(
+                new TerminalStartOptions
+                {
+                    WorkingDirectory = request.WorkingDirectory,
+                    Columns = 120,
+                    Rows = 30,
+                    Shell = request.Arguments[0],
+                    Arguments = [.. request.Arguments.Skip(1)],
+                    Environment = request.Environment,
+                },
+                token);
+            if (started.IsFailure)
+                return started.Error;
+
+            terminal = started.Value;
+            return terminal.ProcessId;
+        }
+
+        await using var debuggee = await Debuggee.StartAsync(cancellationToken, OpenAsync);
+        var line = LineOf(debuggee.Counter, "total += value;");
+        var launch = await debuggee.LaunchFor("--ask --sum", cancellationToken);
+
+        // Act
+        var launched = await debuggee.Session.LaunchAsync(launch, new Dictionary<string, IReadOnlyList<BreakpointRequest>> { [debuggee.Counter] = [new(line)] }, cancellationToken);
+        await WaitForScreenAsync(() => terminal, screen => screen.Contains("Seu nome:", StringComparison.Ordinal), cancellationToken);
+        terminal!.Write("Rider\r"u8);
+        var stop = await debuggee.NextStopAsync(cancellationToken);
+        await debuggee.Session.SetBreakpointsAsync(debuggee.Counter, [], cancellationToken);
+        await debuggee.Session.ContinueAsync(stop.ThreadId ?? 0, cancellationToken);
+        var screen = await WaitForScreenAsync(() => terminal, text => text.Contains("Soma: 6", StringComparison.Ordinal), cancellationToken);
+
+        // Assert
+        launched.IsSuccess.ShouldBeTrue(launched.IsFailure ? launched.Error.Message : null);
+        stop.Reason.ShouldBe(DebugStopReason.Breakpoint);
+        screen.ShouldContain("Olá, Rider!");
+        await terminal.DisposeAsync();
+    }
+
+    private static async Task<string> WaitForScreenAsync(Func<ITerminalSession?> session, Func<string, bool> condition, CancellationToken cancellationToken)
+    {
+        using var timeout = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
+        timeout.CancelAfter(StopTimeout);
+        while (true)
+        {
+            if (session() is { } current)
+            {
+                string screen;
+                lock (current.SyncRoot)
+                    screen = current.Emulator.GetScreenText();
+
+                if (condition(screen))
+                    return screen;
+            }
+
+            await Task.Delay(100, timeout.Token);
+        }
     }
 }
