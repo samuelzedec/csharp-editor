@@ -20,6 +20,13 @@
     <PackageVersion Include="Npgsql" Version="11.0.0" />
     <PackageVersion Include="Oracle.ManagedDataAccess.Core" Version="23.26.401" />
   </ItemGroup>
+  <PropertyGroup Label="Debugger">
+    <!--
+      SharpDbg (MIT), adaptador DAP do debugger (ADR-0025). Não é referência de código: o pacote de
+      ferramenta é baixado (PackageDownload, versão exata) e copiado para sharpdbg/ ao lado da IDE.
+    -->
+    <SharpDbgVersion>0.1.22</SharpDbgVersion>
+  </PropertyGroup>
   <ItemGroup Label="Tests">
     <PackageVersion Include="xunit.v3" Version="4.0.4" />
     <PackageVersion Include="Shouldly" Version="4.3.0" />
