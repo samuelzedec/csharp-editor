@@ -87,6 +87,8 @@ internal sealed class PtyTerminalSession : ITerminalSession
 
     public bool HasExited => Volatile.Read(ref _exited) == 1;
 
+    public int ProcessId => _pty.Pid;
+
     public event Action? OutputReceived;
 
     public event Action<int?>? Exited

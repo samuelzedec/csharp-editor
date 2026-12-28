@@ -37,6 +37,9 @@ public interface ITerminalSession : IAsyncDisposable
 
     bool HasExited { get; }
 
+    /// <summary>Pid do processo que o PTY abriu (o shell ou o programa), para o debugger anexar.</summary>
+    int ProcessId { get; }
+
     /// <summary>Chegou saída nova (disparado na thread de leitura, depois de aplicada ao emulador).</summary>
     event Action? OutputReceived;
 
