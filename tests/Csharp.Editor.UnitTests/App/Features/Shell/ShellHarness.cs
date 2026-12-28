@@ -79,6 +79,19 @@ internal sealed class ShellHarness : IAsyncDisposable
 
     public FakeUrlLauncher Urls { get; } = new();
 
+    /// <summary>Processos abertos pelo painel Executar (separados dos shells do Terminal).</summary>
+    public FakeTerminalLauncher RunProcesses { get; } = new();
+
+    /// <summary>Resposta do <c>dotnet build</c> da barra de execução.</summary>
+    public Func<IReadOnlyList<string>, Csharp.Editor.Protocol.Dotnet.DotnetCommandResult> Dotnet { get; set; } = _ => new(0, []);
+
+    /// <summary>Projetos executáveis que a barra de execução acha na solução.</summary>
+    public List<Csharp.Editor.Core.Running.RunnableProject> Runnables { get; } = [];
+
+    public Testing.FakeDotnetCli DotnetCli => _dotnetCli ??= new Testing.FakeDotnetCli(arguments => Dotnet(arguments));
+
+    private Testing.FakeDotnetCli? _dotnetCli;
+
     public string CreateFile(string name, string text = "class Program { }\n")
     {
         var path = Path.Combine(Root, name);
@@ -112,7 +125,18 @@ internal sealed class ShellHarness : IAsyncDisposable
             new ClaudePanelViewModel(new Claude.FakeAgentSessions(Agent), new Claude.FakeAgentAccounts(), editor, new InlineDispatcher(), ClaudeStates),
             new Csharp.Editor.App.Features.Tests.TestsPanelViewModel(TestSession, new InlineDispatcher()),
             Clipboard,
-            urls: Urls);
+            urls: Urls,
+            runBar: new Csharp.Editor.App.Features.Running.RunBarViewModel(RunLocator(), new Csharp.Editor.App.Features.Running.InMemoryRunSelectionStore()),
+            runPanel: new Csharp.Editor.App.Features.Running.RunPanelViewModel(RunProcesses, new InlineDispatcher(), NullLogger<Csharp.Editor.App.Features.Running.RunPanelViewModel>.Instance) { Dotnet = () => "/sdk/dotnet" },
+            builds: new Csharp.Editor.App.Features.Running.BuildRunner(new Csharp.Editor.Protocol.Dotnet.SolutionBuilder(DotnetCli), new InlineDispatcher()));
+    }
+
+    private Csharp.Editor.Debugging.Running.IRunnableProjectLocator RunLocator()
+    {
+        var locator = Substitute.For<Csharp.Editor.Debugging.Running.IRunnableProjectLocator>();
+        locator.FindAsync(Arg.Any<string?>(), Arg.Any<IReadOnlyList<string>>(), Arg.Any<CancellationToken>())
+            .Returns(_ => Task.FromResult<IReadOnlyList<Csharp.Editor.Core.Running.RunnableProject>>([.. Runnables]));
+        return locator;
     }
 
     public async ValueTask DisposeAsync()

@@ -50,6 +50,17 @@ internal sealed class FakeTerminalSession(TerminalStartOptions options) : ITermi
         Exited?.Invoke(code);
     }
 
+    public int Terminations { get; private set; }
+
+    public Task TerminateAsync()
+    {
+        Terminations++;
+        if (!HasExited)
+            Exit(143);
+
+        return Task.CompletedTask;
+    }
+
     public ValueTask DisposeAsync()
     {
         IsDisposed = true;

@@ -17,6 +17,7 @@ internal sealed class FakeTestSession : ITestSession
     public event Action<TestSessionStatus>? StatusChanged;
     public event Action? TestsChanged;
     public event Action<IReadOnlyList<TestCaseResult>>? ResultsReceived;
+    public event Action<IReadOnlyList<Csharp.Editor.Core.Diagnostics.EditorDiagnostic>>? BuildFinished;
 
     public List<DiscoveredTest> Discovered { get; } = [];
     public Dictionary<string, TestCaseResult> Outcomes { get; } = new(StringComparer.Ordinal);
@@ -90,6 +91,8 @@ internal sealed class FakeTestSession : ITestSession
     }
 
     public void RaiseStatus(TestSessionStatus status) => StatusChanged?.Invoke(status);
+
+    public void RaiseBuildFinished(IReadOnlyList<Csharp.Editor.Core.Diagnostics.EditorDiagnostic> diagnostics) => BuildFinished?.Invoke(diagnostics);
 
     private Task<Result> RunCoreAsync(IReadOnlyList<string>? ids)
     {

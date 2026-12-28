@@ -1,5 +1,6 @@
 using Csharp.Editor.Core.Testing;
 using Csharp.Editor.IntegrationTests.Fixtures;
+using Csharp.Editor.Protocol.Dotnet;
 using Csharp.Editor.Testing.Projects;
 
 namespace Csharp.Editor.IntegrationTests.Testing;

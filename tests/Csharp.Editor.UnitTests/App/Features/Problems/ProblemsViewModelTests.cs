@@ -80,4 +80,65 @@ public sealed class ProblemsViewModelTests
         viewModel.Items[0].RelativePath.ShouldBe(Path.Combine("src", "Program.cs"));
         viewModel.Items[0].FileName.ShouldBe("Program.cs");
     }
+
+    [Fact(DisplayName = "Deve manter os diagnostics do build separados dos do servidor e trocar de lista pela aba")]
+    [Trait("Category", "Success")]
+    public void ApplyBuild_ShouldKeepSourcesApart()
+    {
+        // Arrange
+        var viewModel = new ProblemsViewModel();
+        var code = EditorDiagnosticFaker.WithSeverity(DiagnosticSeverity.Error).Generate();
+        var build = EditorDiagnosticFaker.WithSeverity(DiagnosticSeverity.Warning).Generate() with { Code = "NU1903", Source = "Build" };
+        DiagnosticSummary? summary = null;
+        viewModel.SummaryChanged += value => summary = value;
+        viewModel.Apply(code.Uri, [code]);
+
+        // Act
+        viewModel.ApplyBuild([build]);
+        var shownBeforeSwitch = viewModel.Items.Select(item => item.Diagnostic).ToList();
+        viewModel.IsBuildSelected = true;
+
+        // Assert
+        shownBeforeSwitch.ShouldBe([code]);
+        viewModel.Items.Select(item => item.Diagnostic).ShouldBe([build]);
+        viewModel.HasBuild.ShouldBeTrue();
+        viewModel.IsCodeSelected.ShouldBeFalse();
+        (viewModel.CodeHeader, viewModel.BuildHeader).ShouldBe(("Código (1)", "Build (1)"));
+        summary.ShouldBe(new DiagnosticSummary(1, 0));
+        viewModel.All.ShouldBe([code]);
+    }
+
+    [Fact(DisplayName = "Deve trocar os diagnostics do build anterior pelos do build novo")]
+    [Trait("Category", "Success")]
+    public void ApplyBuild_Twice_ShouldReplace()
+    {
+        // Arrange
+        var viewModel = new ProblemsViewModel { IsBuildSelected = true };
+        viewModel.ApplyBuild(EditorDiagnosticFaker.WithSeverity(DiagnosticSeverity.Error).Generate(3));
+
+        // Act
+        viewModel.ApplyBuild([]);
+
+        // Assert
+        viewModel.Items.ShouldBeEmpty();
+        viewModel.BuildHeader.ShouldBe("Build");
+    }
+
+    [Fact(DisplayName = "Deve esquecer o build e voltar à aba Código ao trocar de solução")]
+    [Trait("Category", "Success")]
+    public void SetRoot_AfterBuild_ShouldReset()
+    {
+        // Arrange
+        var viewModel = new ProblemsViewModel();
+        viewModel.ApplyBuild(EditorDiagnosticFaker.WithSeverity(DiagnosticSeverity.Error).Generate(2));
+        viewModel.IsBuildSelected = true;
+
+        // Act
+        viewModel.SetRoot("/outra");
+
+        // Assert
+        viewModel.HasBuild.ShouldBeFalse();
+        viewModel.IsBuildSelected.ShouldBeFalse();
+        viewModel.Items.ShouldBeEmpty();
+    }
 }

@@ -279,7 +279,7 @@ public sealed class TestsPanelViewModelTests
         var viewModel = CreateLoaded();
 
         // Act
-        _session.RaiseStatus(new TestSessionStatus(TestSessionActivity.Building, new Csharp.Editor.Testing.Projects.BuildProgress(2, "Calc")));
+        _session.RaiseStatus(new TestSessionStatus(TestSessionActivity.Building, new Csharp.Editor.Protocol.Dotnet.BuildProgress(2, "Calc")));
 
         // Assert
         viewModel.StatusText.ShouldBe("Compilando… (2 projetos)");

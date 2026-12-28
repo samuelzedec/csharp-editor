@@ -10,6 +10,7 @@ public sealed class SideBarOrderTests
     private const string Terminal = CommandIds.ViewToggleTerminal;
     private const string Tests = CommandIds.ViewToggleTests;
     private const string Database = CommandIds.ViewToggleDatabase;
+    private const string Run = CommandIds.ViewToggleRun;
     private const string Results = CommandIds.ViewToggleResults;
     private const string Claude = CommandIds.ClaudeToggle;
 
@@ -22,7 +23,7 @@ public sealed class SideBarOrderTests
 
         // Assert
         order.Top.ShouldBe([Explorer, Database]);
-        order.Bottom.ShouldBe([Problems, Terminal, Tests, Results, Claude]);
+        order.Bottom.ShouldBe([Problems, Terminal, Tests, Run, Results, Claude]);
     }
 
     [Fact(DisplayName = "Deve descartar id desconhecido ou repetido e pôr ferramenta que falta no fim do grupo padrão")]
@@ -34,7 +35,7 @@ public sealed class SideBarOrderTests
 
         // Assert
         order.Top.ShouldBe([Claude, Explorer, Database]);
-        order.Bottom.ShouldBe([Terminal, Problems, Tests, Results]);
+        order.Bottom.ShouldBe([Terminal, Problems, Tests, Run, Results]);
     }
 
     [Fact(DisplayName = "Deve pôr o Terminal acima de Problemas ao soltá-lo na primeira fenda do grupo de baixo")]
@@ -45,7 +46,7 @@ public sealed class SideBarOrderTests
         var order = SideBarOrder.Default.Move(Terminal, SideBarGroup.Bottom, 0);
 
         // Assert
-        order.Bottom.ShouldBe([Terminal, Problems, Tests, Results, Claude]);
+        order.Bottom.ShouldBe([Terminal, Problems, Tests, Run, Results, Claude]);
         order.Top.ShouldBe([Explorer, Database]);
     }
 
@@ -55,11 +56,11 @@ public sealed class SideBarOrderTests
     {
         // Act
         var order = SideBarOrder.Default.Move(Problems, SideBarGroup.Bottom, 2);
-        var last = SideBarOrder.Default.Move(Problems, SideBarGroup.Bottom, 5);
+        var last = SideBarOrder.Default.Move(Problems, SideBarGroup.Bottom, 6);
 
         // Assert
-        order.Bottom.ShouldBe([Terminal, Problems, Tests, Results, Claude]);
-        last.Bottom.ShouldBe([Terminal, Tests, Results, Claude, Problems]);
+        order.Bottom.ShouldBe([Terminal, Problems, Tests, Run, Results, Claude]);
+        last.Bottom.ShouldBe([Terminal, Tests, Run, Results, Claude, Problems]);
     }
 
     [Fact(DisplayName = "Deve mover entre os grupos e aceitar soltar num grupo vazio")]
@@ -73,9 +74,9 @@ public sealed class SideBarOrderTests
 
         // Assert
         up.Top.ShouldBe([Claude, Explorer, Database]);
-        up.Bottom.ShouldBe([Problems, Terminal, Tests, Results]);
+        up.Bottom.ShouldBe([Problems, Terminal, Tests, Run, Results]);
         emptyTop.Top.ShouldBeEmpty();
-        emptyTop.Bottom.ShouldBe([Problems, Database, Explorer, Terminal, Tests, Results, Claude]);
+        emptyTop.Bottom.ShouldBe([Problems, Database, Explorer, Terminal, Tests, Run, Results, Claude]);
         back.Top.ShouldBe([Tests]);
     }
 

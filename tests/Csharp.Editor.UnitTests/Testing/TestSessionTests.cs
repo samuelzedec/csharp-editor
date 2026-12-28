@@ -82,6 +82,23 @@ public sealed class TestSessionTests
         session.Trees.ShouldBeEmpty();
     }
 
+    [Fact(DisplayName = "Deve entregar os erros do build que vem antes da descoberta, para o painel Problemas")]
+    [Trait("Category", "Failed")]
+    public async Task LoadAsync_BuildFails_ShouldRaiseBuildDiagnostics()
+    {
+        // Arrange
+        _buildExitCode = 1;
+        using var session = CreateSession();
+        IReadOnlyList<Csharp.Editor.Core.Diagnostics.EditorDiagnostic>? diagnostics = null;
+        session.BuildFinished += value => diagnostics = value;
+
+        // Act
+        await session.LoadAsync(Solution, [], TestContext.Current.CancellationToken);
+
+        // Assert
+        diagnostics.ShouldNotBeNull().ShouldHaveSingleItem().Code.ShouldBe("CS0103");
+    }
+
     [Fact(DisplayName = "Deve manter os outros projetos quando a descoberta de um falha")]
     [Trait("Category", "Failed")]
     public async Task LoadAsync_OneDiscoveryFails_ShouldKeepTheOthers()

@@ -1,7 +1,7 @@
 using Csharp.Editor.Protocol.Dotnet;
-using Csharp.Editor.Testing.Projects;
+using Csharp.Editor.UnitTests.Testing;
 
-namespace Csharp.Editor.UnitTests.Testing;
+namespace Csharp.Editor.UnitTests.Protocol.Dotnet;
 
 public sealed class SolutionBuilderTests
 {
@@ -26,6 +26,7 @@ public sealed class SolutionBuilderTests
         result.IsSuccess.ShouldBeTrue();
         progress.ShouldBe([new BuildProgress(1, "Calc"), new BuildProgress(2, "NUnit.Tests")]);
         cli.Calls.ShouldHaveSingleItem()[0].ShouldBe("build");
+        result.Diagnostics.ShouldBeEmpty();
     }
 
     [Fact(DisplayName = "Deve falhar com as linhas de erro do MSBuild quando o build quebra")]
@@ -46,5 +47,6 @@ public sealed class SolutionBuilderTests
         result.IsFailure.ShouldBeTrue();
         result.Error.Code.ShouldBe(SolutionBuilder.BuildFailedCode);
         result.Error.Message.Split('\n').Count(line => line.Contains("CS0103", StringComparison.Ordinal)).ShouldBe(1);
+        result.Diagnostics.ShouldHaveSingleItem().Code.ShouldBe("CS0103");
     }
 }
