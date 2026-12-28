@@ -11,7 +11,7 @@ internal sealed record DapOutgoingRequest(int Seq, string Command, JsonElement? 
     public string Type => "request";
 }
 
-internal sealed record DapOutgoingResponse(int Seq, [property: JsonPropertyName("request_seq")] int RequestSeq, bool Success, string Command, string? Message)
+internal sealed record DapOutgoingResponse(int Seq, [property: JsonPropertyName("request_seq")] int RequestSeq, bool Success, string Command, string? Message, JsonElement? Body = null)
 {
     public string Type => "response";
 }
@@ -120,6 +120,10 @@ internal sealed record ExceptionInfoResponse(string ExceptionId, string? Descrip
 
 internal sealed record ExceptionDetails(string? Message, string? TypeName, string? FullTypeName, string? StackTrace);
 
+internal sealed record RunInTerminalArguments(string? Kind, string? Title, string Cwd, IReadOnlyList<string> Args, IReadOnlyDictionary<string, string?>? Env);
+
+internal sealed record RunInTerminalResponse(int? ProcessId, int? ShellProcessId);
+
 internal sealed record DisconnectArguments(bool TerminateDebuggee);
 
 internal sealed record StoppedEvent(string Reason, string? Description, int? ThreadId, string? Text, bool? AllThreadsStopped);
@@ -156,6 +160,8 @@ internal sealed record ExitedEvent(int ExitCode);
 [JsonSerializable(typeof(EvaluateResponse))]
 [JsonSerializable(typeof(ExceptionInfoResponse))]
 [JsonSerializable(typeof(DisconnectArguments))]
+[JsonSerializable(typeof(RunInTerminalArguments))]
+[JsonSerializable(typeof(RunInTerminalResponse))]
 [JsonSerializable(typeof(StoppedEvent))]
 [JsonSerializable(typeof(ContinuedEvent))]
 [JsonSerializable(typeof(OutputEvent))]

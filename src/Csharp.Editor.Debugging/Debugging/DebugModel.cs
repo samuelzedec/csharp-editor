@@ -68,3 +68,8 @@ public sealed record SourceLocation(string Path, int Line);
 
 /// <summary>Texto do programa ou do debugger. <see cref="Category"/>: <c>stdout</c>, <c>stderr</c>, <c>console</c>…</summary>
 public sealed record DebugOutput(string Category, string Text);
+/// <summary>
+/// O debugger pede para abrir o programa num terminal da IDE (<c>runInTerminal</c>): o primeiro argumento é o
+/// programa. Quem abre devolve o pid, que o debugger usa para anexar.
+/// </summary>
+public sealed record ProgramTerminalRequest(string Title, string WorkingDirectory, IReadOnlyList<string> Arguments, IReadOnlyDictionary<string, string> Environment);

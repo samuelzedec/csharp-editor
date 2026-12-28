@@ -31,11 +31,14 @@ public sealed partial class DebugSession : IAsyncDisposable
     private int? _exitCode;
     private int _disposed;
 
-    private DebugSession(IDebugAdapterConnection connection, ILogger logger)
+    private readonly Func<ProgramTerminalRequest, CancellationToken, Task<Result<int>>>? _runInTerminal;
+
+    private DebugSession(IDebugAdapterConnection connection, ILogger logger, Func<ProgramTerminalRequest, CancellationToken, Task<Result<int>>>? runInTerminal)
     {
         _connection = connection;
         _logger = logger;
-        _client = new DapClient(connection.FromAdapter, connection.ToAdapter, logger);
+        _runInTerminal = runInTerminal;
+        _client = new DapClient(connection.FromAdapter, connection.ToAdapter, logger) { ReverseRequests = OnReverseRequestAsync };
         _client.EventReceived += OnEvent;
         _client.Closed += () => _ended.TrySetResult(_exitCode);
         _ = _ended.Task.ContinueWith(ended => Ended?.Invoke(ended.Result), CancellationToken.None, TaskContinuationOptions.ExecuteSynchronously, TaskScheduler.Default);
@@ -57,14 +60,21 @@ public sealed partial class DebugSession : IAsyncDisposable
 
     public bool SupportsConditionalBreakpoints => _capabilities.SupportsConditionalBreakpoints;
 
-    /// <summary>Sobe o adaptador e faz o <c>initialize</c>.</summary>
-    public static async Task<Result<DebugSession>> StartAsync(IDebugAdapterLauncher launcher, ILogger? logger, CancellationToken cancellationToken)
+    /// <summary>
+    /// Sobe o adaptador e faz o <c>initialize</c>. Com <paramref name="runInTerminal"/>, o programa abre num
+    /// terminal da IDE (saída com cores e entrada); sem, a saída chega só pelo evento <see cref="Output"/>.
+    /// </summary>
+    public static async Task<Result<DebugSession>> StartAsync(
+        IDebugAdapterLauncher launcher,
+        ILogger? logger,
+        CancellationToken cancellationToken,
+        Func<ProgramTerminalRequest, CancellationToken, Task<Result<int>>>? runInTerminal = null)
     {
         var started = await launcher.StartAsync(cancellationToken).ConfigureAwait(false);
         if (started.IsFailure)
             return started.Error;
 
-        var session = new DebugSession(started.Value, logger ?? NullLogger.Instance);
+        var session = new DebugSession(started.Value, logger ?? NullLogger.Instance, runInTerminal);
         session._client.Start();
         var initialized = await session.InitializeAsync(cancellationToken).ConfigureAwait(false);
         if (initialized.IsSuccess)
@@ -84,7 +94,7 @@ public sealed partial class DebugSession : IAsyncDisposable
             ColumnsStartAt1: true,
             PathFormat: "path",
             SupportsVariableType: true,
-            SupportsRunInTerminalRequest: false,
+            SupportsRunInTerminalRequest: _runInTerminal is not null,
             Locale: "pt-BR");
         var result = await _client.RequestAsync("initialize", arguments, DapJsonContext.Default.InitializeArguments, DapJsonContext.Default.Capabilities, cancellationToken).ConfigureAwait(false);
         if (result.IsFailure)
@@ -97,7 +107,7 @@ public sealed partial class DebugSession : IAsyncDisposable
     /// <summary>Inicia o programa com os breakpoints por arquivo e espera o debugger aceitar o <c>launch</c>.</summary>
     public Task<Result> LaunchAsync(DebugLaunch launch, IReadOnlyDictionary<string, IReadOnlyList<BreakpointRequest>> breakpoints, CancellationToken cancellationToken)
     {
-        var arguments = new LaunchArguments(launch.Program, launch.Arguments, launch.WorkingDirectory, launch.Environment, StopAtEntry: false, JustMyCode: true, Console: "internalConsole");
+        var arguments = new LaunchArguments(launch.Program, launch.Arguments, launch.WorkingDirectory, launch.Environment, StopAtEntry: false, JustMyCode: true, Console: _runInTerminal is null ? "internalConsole" : "integratedTerminal");
         return StartDebuggeeAsync("launch", JsonSerializer.SerializeToElement(arguments, DapJsonContext.Default.LaunchArguments), breakpoints, cancellationToken);
     }
 
@@ -269,6 +279,26 @@ public sealed partial class DebugSession : IAsyncDisposable
         await _client.RequestAsync("disconnect", new DisconnectArguments(TerminateDebuggee: true), DapJsonContext.Default.DisconnectArguments, cancellationToken).ConfigureAwait(false);
         await ((Task)_ended.Task).WaitAsync(TimeSpan.FromSeconds(5), cancellationToken).ConfigureAwait(ConfigureAwaitOptions.SuppressThrowing);
         _ended.TrySetResult(_exitCode);
+    }
+
+    private async Task<Result<JsonElement?>> OnReverseRequestAsync(string command, JsonElement? arguments, CancellationToken cancellationToken)
+    {
+        if (command != "runInTerminal" || _runInTerminal is null)
+            return Error.Unavailable($"A IDE não trata '{command}'.");
+
+        var request = arguments?.Deserialize(DapJsonContext.Default.RunInTerminalArguments);
+        if (request is null || request.Args.Count == 0)
+            return Error.Validation("runInTerminal sem programa.");
+
+        // Variável com valor nulo, no DAP, é para tirar do ambiente; o PTY só soma variáveis, então ela fica de fora.
+        var environment = (request.Env ?? new Dictionary<string, string?>())
+            .Where(variable => variable.Value is not null)
+            .ToDictionary(variable => variable.Key, variable => variable.Value!, StringComparer.Ordinal);
+        var started = await _runInTerminal(new ProgramTerminalRequest(request.Title ?? Path.GetFileName(request.Args[0]), request.Cwd, request.Args, environment), cancellationToken).ConfigureAwait(false);
+        if (started.IsFailure)
+            return started.Error;
+
+        return JsonSerializer.SerializeToElement(new RunInTerminalResponse(started.Value, null), DapJsonContext.Default.RunInTerminalResponse);
     }
 
     private void OnEvent(string name, JsonElement? body)

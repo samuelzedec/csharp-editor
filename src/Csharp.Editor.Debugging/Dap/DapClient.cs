@@ -40,6 +40,9 @@ internal sealed partial class DapClient : IAsyncDisposable
     /// <summary>Evento do adaptador: nome e corpo (pode faltar).</summary>
     public event Action<string, JsonElement?>? EventReceived;
 
+    /// <summary>Trata pedidos reversos do adaptador: comando, argumentos e o corpo da resposta.</summary>
+    public Func<string, JsonElement?, CancellationToken, Task<Result<JsonElement?>>>? ReverseRequests { get; set; }
+
     /// <summary>O fluxo do adaptador terminou (o processo saiu ou a conexão caiu).</summary>
     public event Action? Closed;
 
@@ -136,20 +139,40 @@ internal sealed partial class DapClient : IAsyncDisposable
                 EventReceived?.Invoke(name, incoming.Body);
                 break;
             case { Type: "request", Command: { } command } reverse:
-                // Pedido reverso (ex.: runInTerminal): a IDE não anuncia suporte, então responde que não faz.
-                _ = RespondUnsupportedAsync(reverse.Seq, command);
+                _ = AnswerReverseAsync(reverse.Seq, command, reverse.Arguments);
                 break;
         }
     }
 
-    private async Task RespondUnsupportedAsync(int requestSeq, string command)
+    /// <summary>
+    /// Pedido reverso do adaptador (ex.: <c>runInTerminal</c>): vai para <see cref="ReverseRequests"/>; sem
+    /// quem trate, a resposta diz que a IDE não faz.
+    /// </summary>
+    private async Task AnswerReverseAsync(int requestSeq, string command, JsonElement? arguments)
     {
-        var payload = JsonSerializer.SerializeToUtf8Bytes(
-            new DapOutgoingResponse(Interlocked.Increment(ref _seq), requestSeq, false, command, "Não suportado pela IDE."),
-            DapJsonContext.Default.DapOutgoingResponse);
+        Result<JsonElement?> result = Error.Unavailable("Não suportado pela IDE.");
+        if (ReverseRequests is { } handler)
+        {
+            try
+            {
+                result = await handler(command, arguments, _stop.Token).ConfigureAwait(false);
+            }
+            catch (OperationCanceledException)
+            {
+                return;
+            }
+        }
+
+        var response = new DapOutgoingResponse(
+            Interlocked.Increment(ref _seq),
+            requestSeq,
+            result.IsSuccess,
+            command,
+            result.IsFailure ? result.Error.Message : null,
+            result.IsSuccess ? result.Value : null);
         try
         {
-            await _writer.WriteAsync(payload, _stop.Token).ConfigureAwait(false);
+            await _writer.WriteAsync(JsonSerializer.SerializeToUtf8Bytes(response, DapJsonContext.Default.DapOutgoingResponse), _stop.Token).ConfigureAwait(false);
         }
         catch (Exception exception) when (exception is IOException or OperationCanceledException or ObjectDisposedException)
         {
