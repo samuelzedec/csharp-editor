@@ -14,11 +14,13 @@ public interface ITestRunner
 
     /// <summary>
     /// Executa <paramref name="tests"/> (todos do projeto, se <see langword="null"/>). Cada mudança de
-    /// estado chega por <paramref name="onResult"/>, fora da UI thread.
+    /// estado chega por <paramref name="onResult"/>, fora da UI thread. Com <paramref name="debugger"/>, o
+    /// processo de teste é iniciado por ele, para ser depurado.
     /// </summary>
     Task<Result> RunAsync(
         TestProject project,
         IReadOnlyList<DiscoveredTest>? tests,
         Action<TestCaseResult> onResult,
-        CancellationToken cancellationToken);
+        CancellationToken cancellationToken,
+        ITestHostLauncher? debugger = null);
 }

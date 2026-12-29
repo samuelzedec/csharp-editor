@@ -1,10 +1,11 @@
 using System.Text;
 
-namespace Csharp.Editor.Debugging.Debugging;
+namespace Csharp.Editor.Core.Common;
 
 /// <summary>
-/// Divide o <c>commandLineArgs</c> de um perfil em argumentos, como o <c>dotnet run</c> o repassa: espaços
-/// separam, aspas duplas agrupam e <c>\"</c> é uma aspa literal.
+/// Divide uma linha de comando em argumentos (o <c>commandLineArgs</c> de um perfil, o test host do
+/// VSTest), como o <c>dotnet run</c> faz: espaços separam, aspas duplas agrupam e <c>\"</c> é uma aspa
+/// literal.
 /// </summary>
 public static class CommandLineArguments
 {
