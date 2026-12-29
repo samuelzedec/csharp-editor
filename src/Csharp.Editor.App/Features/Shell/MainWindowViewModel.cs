@@ -523,6 +523,7 @@ internal sealed partial class MainWindowViewModel : ObservableObject
         SideBarSettings = Item(CommandIds.SettingsOpen, "gear");
         Tests.RunAllTip = TipOf(CommandIds.TestsRunAll, _commands.TitleOf(CommandIds.TestsRunAll) ?? Tests.RunAllTip);
         Tests.RunSelectedTip = TipOf(CommandIds.TestsRunSelected, _commands.TitleOf(CommandIds.TestsRunSelected) ?? Tests.RunSelectedTip);
+        Tests.DebugSelectedTip = TipOf(CommandIds.TestsDebugSelected, _commands.TitleOf(CommandIds.TestsDebugSelected) ?? Tests.DebugSelectedTip);
         Tests.RunFailedTip = TipOf(CommandIds.TestsRunFailed, _commands.TitleOf(CommandIds.TestsRunFailed) ?? Tests.RunFailedTip);
         Tests.RerunLastTip = TipOf(CommandIds.TestsRerunLast, _commands.TitleOf(CommandIds.TestsRerunLast) ?? Tests.RerunLastTip);
         Tests.CancelTip = TipOf(CommandIds.TestsCancel, _commands.TitleOf(CommandIds.TestsCancel) ?? Tests.CancelTip);

@@ -79,6 +79,8 @@ internal sealed partial class EditorWorkspaceViewModel : ObservableObject
     /// <summary>Executar os testes de um marcador da margem (comando <c>tests.runMarker</c>), ligado pelo shell.</summary>
     public System.Windows.Input.ICommand? RunTestMarker { get; set; }
 
+    public System.Windows.Input.ICommand? DebugTestMarker { get; set; }
+
     /// <summary>Breakpoints da solução, para a margem (Fase 1E, E3).</summary>
     public Debugging.BreakpointsViewModel? Breakpoints { get; set; }
 

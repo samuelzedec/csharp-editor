@@ -21,6 +21,9 @@ internal sealed partial class MainWindowViewModel
         Tests.CancelCommand = _commands.Command(CommandIds.TestsCancel);
         Tests.OpenFrameCommand = _commands.Command(CommandIds.TestsOpenLocation);
         Editor.RunTestMarker = _commands.Command(CommandIds.TestsRunMarker);
+        Editor.DebugTestMarker = _commands.Command(CommandIds.TestsDebugMarker);
+        Tests.DebugSelectedCommand = _commands.Command(CommandIds.TestsDebugSelected);
+        Tests.Debugger = DebugPanel;
         Tests.AvailabilityChanged += _commands.RefreshAvailability;
         Tests.NavigateRequested += (path, line) => _ = OpenFileAsync(path, new TextPosition(Math.Max(0, line - 1), 0));
     }
@@ -58,6 +61,22 @@ internal sealed partial class MainWindowViewModel
                 return Tests.RunMarkerAsync(marker);
             },
             parameter => parameter is TestMarker && IsSolutionOpen && Tests.CanRun);
+        // Depurar teste (Fase 1E, E3): o processo de teste abre no painel Depurar, um projeto por vez.
+        bool CanDebugTests() => Tests.CanRun && DebugPanel.IsIdle;
+        RegisterRun(CommandIds.TestsDebugSelected, "Depurar testes selecionados", Tests.DebugSelectedAsync, () => CanDebugTests() && Tests.CanRunSelected);
+        RegisterRun(CommandIds.TestsDebugAtCursor, "Depurar o teste do cursor", () => MarkerAtCursor() is { } marker ? Tests.DebugMarkerAsync(marker) : Task.CompletedTask, () => CanDebugTests() && MarkerAtCursor() is not null);
+        _commands.Register(
+            CommandIds.TestsDebugMarker,
+            "Depurar os testes do marcador",
+            parameter =>
+            {
+                if (parameter is not TestMarker marker)
+                    return Task.CompletedTask;
+
+                ShowTestsForRun();
+                return Tests.DebugMarkerAsync(marker);
+            },
+            parameter => parameter is TestMarker && IsSolutionOpen && CanDebugTests());
         _commands.Register(CommandIds.TestsCancel, "Cancelar execução de testes", _ =>
         {
             Tests.Cancel();

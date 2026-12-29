@@ -40,6 +40,7 @@ internal static class MainMenu
         [CommandIds.DebugRemoveBreakpoint] = "popup do breakpoint na margem e botão × na lista de breakpoints do painel Depurar",
         [CommandIds.DebugAddWatch] = "Enter ou botão + na caixa de expressão do painel Depurar",
         [CommandIds.DebugRemoveWatch] = "botão × de cada expressão observada no painel Depurar",
+        [CommandIds.TestsDebugMarker] = "menu Executar do marcador de teste na margem do editor",
         [CommandIds.DebugGoTo] = "clique no local da exceção ou de um breakpoint no painel Depurar",
         [CommandIds.TestsOpenLocation] = "clique numa linha do stack trace no detalhe do painel Testes",
         [CommandIds.TestsRunMarker] = "menu Executar do ícone de teste na margem do editor",
@@ -156,6 +157,8 @@ internal static class MainMenu
             [
                 Item(CommandIds.TestsRunAll),
                 Item(CommandIds.TestsRunSelected),
+                Item(CommandIds.TestsDebugSelected),
+                Item(CommandIds.TestsDebugAtCursor),
                 Item(CommandIds.TestsRunFailed),
                 Item(CommandIds.TestsRerunLast),
                 Item(CommandIds.TestsRunAtCursor),

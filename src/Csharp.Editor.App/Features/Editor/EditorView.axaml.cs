@@ -186,7 +186,7 @@ internal sealed partial class EditorView : UserControl
         Dispatcher.UIThread.Post(() => condition.Focus(), DispatcherPriority.Input);
     }
 
-    /// <summary>Menu Executar do marcador: executar agora; depurar só na Fase 1E.</summary>
+    /// <summary>Menu Executar do marcador: executar ou depurar (o processo de teste abre no painel Depurar).</summary>
     private void ShowTestMenu(TestMarker marker, Avalonia.Point point)
     {
         var run = new MenuItem
@@ -195,8 +195,12 @@ internal sealed partial class EditorView : UserControl
             Command = _viewModel?.RunTestMarker,
             CommandParameter = marker,
         };
-        var debug = new MenuItem { Header = "Depurar", IsEnabled = false };
-        ToolTip.SetTip(debug, "Disponível na Fase 1E");
+        var debug = new MenuItem
+        {
+            Header = marker.IsClass ? $"Depurar os testes de {marker.ClassName}" : $"Depurar {marker.MethodName}",
+            Command = _viewModel?.DebugTestMarker,
+            CommandParameter = marker,
+        };
         var menu = new ContextMenu
         {
             ItemsSource = new List<Control> { run, debug },

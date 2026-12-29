@@ -88,6 +88,9 @@ internal sealed partial class TestsPanelViewModel : ObservableObject
     public partial string RunSelectedTip { get; set; } = "Executar selecionados";
 
     [ObservableProperty]
+    public partial string DebugSelectedTip { get; set; } = "Depurar selecionados";
+
+    [ObservableProperty]
     public partial string RunFailedTip { get; set; } = "Executar os que falharam";
 
     [ObservableProperty]
@@ -112,6 +115,11 @@ internal sealed partial class TestsPanelViewModel : ObservableObject
 
     public ICommand? RunAllCommand { get; set; }
     public ICommand? RunSelectedCommand { get; set; }
+
+    public ICommand? DebugSelectedCommand { get; set; }
+
+    /// <summary>Quem inicia o processo de teste sob o debugger (o painel Depurar); sem ele, não há depurar.</summary>
+    public ITestHostLauncher? Debugger { get; set; }
     public ICommand? RunFailedCommand { get; set; }
     public ICommand? RerunLastCommand { get; set; }
     public ICommand? CancelCommand { get; set; }
@@ -175,6 +183,28 @@ internal sealed partial class TestsPanelViewModel : ObservableObject
         var ids = SelectedTestIds();
         return ids.Count == 0 ? Task.CompletedTask : StartAsync(new LastRun(ids), (_, token) => _session.RunAsync(ids, token));
     }
+
+    /// <summary>Depura os testes selecionados (de um projeto MTP; o processo abre no painel Depurar).</summary>
+    public Task DebugSelectedAsync()
+    {
+        var ids = SelectedTestIds();
+        return ids.Count == 0 || Debugger is not { } debugger
+            ? Task.CompletedTask
+            : StartAsync(null, (_, token) => _session.DebugAsync(ids, debugger, token), isRun: true);
+    }
+
+    /// <summary>Depura os testes de um marcador da margem, como <see cref="RunMarkerAsync"/>.</summary>
+    public Task DebugMarkerAsync(TestMarker marker) =>
+        Debugger is not { } debugger
+            ? Task.CompletedTask
+            : StartAsync(null, async (session, token) =>
+            {
+                List<string> ids = [.. session.Trees.SelectMany(tree => tree.Tests()).Where(marker.Matches).Select(test => test.Id)];
+                if (ids.Count == 0)
+                    return Error.NotFound($"O runner não encontrou testes para {marker.DisplayName}.");
+
+                return await session.DebugAsync(ids, debugger, token);
+            }, isRun: true);
 
     public Task RunFailedAsync()
     {

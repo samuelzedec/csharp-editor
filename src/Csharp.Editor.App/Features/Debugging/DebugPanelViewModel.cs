@@ -7,6 +7,7 @@ using Csharp.Editor.App.Features.Terminal;
 using Csharp.Editor.App.Infrastructure;
 using Csharp.Editor.Core.Common;
 using Csharp.Editor.Core.Running;
+using Csharp.Editor.Core.Testing;
 using Csharp.Editor.Debugging.Adapter;
 using Csharp.Editor.Debugging.Debugging;
 using Csharp.Editor.Protocol.Dotnet;
@@ -29,7 +30,7 @@ internal enum DebugState
 /// (o debugger pede com <c>runInTerminal</c>), para ter cores e entrada como no Executar. Eventos do
 /// debugger chegam fora da UI thread e entram por <see cref="IUiDispatcher.Post"/>.
 /// </summary>
-internal sealed partial class DebugPanelViewModel : ObservableObject
+internal sealed partial class DebugPanelViewModel : ObservableObject, ITestHostLauncher
 {
     public const string ProgramTimeoutCode = "debug.program-timeout";
 
@@ -170,6 +171,9 @@ internal sealed partial class DebugPanelViewModel : ObservableObject
     /// <summary>Última inspeção de uma parada (os testes aguardam por ela).</summary>
     public Task Inspecting { get; private set; } = Task.CompletedTask;
 
+    /// <summary>Pid do programa que o terminal do painel abriu na sessão atual (o runInTerminal vem antes da resposta do launch).</summary>
+    private int? _processId;
+
     /// <summary>
     /// Depura a configuração, já compilada: sobe o debugger, abre o programa no terminal do painel com os
     /// breakpoints habilitados e volta quando o debugger aceitou o <c>launch</c>.
@@ -179,12 +183,7 @@ internal sealed partial class DebugPanelViewModel : ObservableObject
         if (IsActive)
             await StopAsync();
 
-        if (Console is { } previous)
-        {
-            Console = null;
-            await previous.CloseAsync();
-        }
-
+        await CloseConsoleAsync();
         Reset();
         Title = configuration.DisplayName;
         SetState(DebugState.Starting, $"Iniciando {configuration.DisplayName}…");
@@ -192,7 +191,58 @@ internal sealed partial class DebugPanelViewModel : ObservableObject
         if (launch.IsFailure)
             return Fail(launch.Error);
 
-        Console = CreateConsole(configuration);
+        return await LaunchAsync(configuration.DisplayName, launch.Value);
+    }
+
+    /// <summary>
+    /// Depurar teste (Fase 1E, E3): o runner de testes pede o processo de teste (fora da UI thread). Abre a
+    /// sessão no painel com o comando do runner e devolve o pid do processo.
+    /// </summary>
+    public Task<Result<int>> StartAsync(TestHostStart start, CancellationToken cancellationToken)
+    {
+        var started = new TaskCompletionSource<Result<int>>(TaskCreationOptions.RunContinuationsAsynchronously);
+        _ui.Post(() => _ = StartTestHostAsync(start, started));
+        return started.Task.WaitAsync(cancellationToken);
+    }
+
+    private async Task StartTestHostAsync(TestHostStart start, TaskCompletionSource<Result<int>> started)
+    {
+        try
+        {
+            if (IsActive)
+                await StopAsync();
+
+            await CloseConsoleAsync();
+            var program = start.Arguments.FirstOrDefault(argument => argument.EndsWith(".dll", StringComparison.OrdinalIgnoreCase)) ?? start.FileName;
+            var title = $"Testes de {Path.GetFileNameWithoutExtension(program)}";
+            Reset();
+            Title = title;
+            SetState(DebugState.Starting, $"Iniciando {title}…");
+            _processId = null;
+            var launch = new DebugLaunch(program, [], start.WorkingDirectory, start.Environment, [start.FileName, .. start.Arguments]);
+            var launched = await LaunchAsync(title, launch);
+            started.TrySetResult(launched.IsFailure ? launched.Error
+                : _processId is { } processId ? processId
+                : Error.Unavailable("O debugger não abriu o processo de teste."));
+        }
+        catch (Exception exception)
+        {
+            started.TrySetException(exception);
+        }
+    }
+
+    private async Task CloseConsoleAsync()
+    {
+        if (Console is { } previous)
+        {
+            Console = null;
+            await previous.CloseAsync();
+        }
+    }
+
+    private async Task<Result> LaunchAsync(string title, DebugLaunch launch)
+    {
+        Console = CreateConsole(title);
         var started = await DebugSession.StartAsync(_adapter, _logger, CancellationToken.None, OpenProgramAsync);
         if (started.IsFailure)
             return Fail(started.Error);
@@ -202,9 +252,9 @@ internal sealed partial class DebugPanelViewModel : ObservableObject
         session.Continued += _ => _ui.Post(() => OnContinued(session));
         session.Output += output => _ui.Post(() => AppendOutput(output.Text));
         session.Ended += code => _ui.Post(() => _ = OnEndedAsync(session, code));
-        SetState(DebugState.Running, $"Depurando {configuration.DisplayName}");
+        SetState(DebugState.Running, $"Depurando {title}");
 
-        var launched = await session.LaunchAsync(launch.Value, Breakpoints.Requests(), CancellationToken.None);
+        var launched = await session.LaunchAsync(launch, Breakpoints.Requests(), CancellationToken.None);
         if (launched.IsFailure && ReferenceEquals(_session, session))
         {
             await EndSessionAsync(session);
@@ -277,7 +327,7 @@ internal sealed partial class DebugPanelViewModel : ObservableObject
             Console?.RequestFocus();
     }
 
-    private TerminalInstanceViewModel CreateConsole(RunConfiguration configuration)
+    private TerminalInstanceViewModel CreateConsole(string title)
     {
         var console = new TerminalInstanceViewModel(_terminals, _ui, _logger)
         {
@@ -287,7 +337,7 @@ internal sealed partial class DebugPanelViewModel : ObservableObject
             RestartLabel = string.Empty,
             OpenLink = OpenLink,
             Links = Links,
-            CustomTitle = configuration.DisplayName,
+            CustomTitle = title,
         };
         console.Focused += instance => Focused?.Invoke(instance);
         return console;
@@ -324,7 +374,11 @@ internal sealed partial class DebugPanelViewModel : ObservableObject
         try
         {
             var session = await started.WaitAsync(ProgramStartTimeout, cancellationToken).ConfigureAwait(false);
-            return session is null ? Error.Unavailable("O terminal não abriu o programa.") : session.ProcessId;
+            if (session is null)
+                return Error.Unavailable("O terminal não abriu o programa.");
+
+            _processId = session.ProcessId;
+            return session.ProcessId;
         }
         catch (TimeoutException)
         {

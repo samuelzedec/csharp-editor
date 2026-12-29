@@ -86,6 +86,9 @@ internal static class CommandIds
     public const string TestsOpenLocation = "tests.openLocation";
     public const string TestsRunAtCursor = "tests.runAtCursor";
     public const string TestsRunMarker = "tests.runMarker";
+    public const string TestsDebugSelected = "tests.debugSelected";
+    public const string TestsDebugAtCursor = "tests.debugAtCursor";
+    public const string TestsDebugMarker = "tests.debugMarker";
 
     public const string RunSelectConfiguration = "run.selectConfiguration";
     public const string RunBuild = "run.build";

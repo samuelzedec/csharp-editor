@@ -15,6 +15,9 @@
           <Button Classes="TestsBarButton" Command="{Binding RunSelectedCommand}" ToolTip.Tip="{Binding RunSelectedTip}">
             <Path Classes="Run" Data="M3,1.5 L12,7 L3,12.5 Z" />
           </Button>
+          <Button Classes="TestsBarButton" Command="{Binding DebugSelectedCommand}" ToolTip.Tip="{Binding DebugSelectedTip}">
+            <Path Classes="Run" Data="M7,1.5a2.5,2.5 0 0 1 2.5,2.5v0.4h-5V4a2.5,2.5 0 0 1 2.5,-2.5zM3.6,5.4h6.8v2.6a3.4,3.4 0 0 1 -6.8,0zM0.8,5.8h2v1.2h-2zM11.2,5.8h2v1.2h-2zM1.2,2.6l1.8,1.2l-0.6,0.9l-1.8,-1.2zM12.8,2.6l-1.8,1.2l0.6,0.9l1.8,-1.2zM1.2,11.4l1.8,-1.2l0.6,0.9l-1.8,1.2zM12.8,11.4l-1.8,-1.2l-0.6,0.9l1.8,1.2z" />
+          </Button>
           <Button Classes="TestsBarButton" Command="{Binding RunFailedCommand}" ToolTip.Tip="{Binding RunFailedTip}">
             <Path Classes="RunFailed" Data="M3,1.5 L12,7 L3,12.5 Z" />
           </Button>
