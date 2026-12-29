@@ -37,6 +37,9 @@ public interface ITestSession : IDisposable
     /// <summary>Executa os testes pedidos (uma seleção ou um só).</summary>
     Task<Result> RunAsync(IReadOnlyList<string> testIds, CancellationToken cancellationToken);
 
+    /// <summary>Depura os testes pedidos de um projeto: o processo de teste é iniciado pelo debugger.</summary>
+    Task<Result> DebugAsync(IReadOnlyList<string> testIds, ITestHostLauncher debugger, CancellationToken cancellationToken);
+
     /// <summary>Executa os testes cujo último resultado foi falha.</summary>
     Task<Result> RunFailedAsync(CancellationToken cancellationToken);
 

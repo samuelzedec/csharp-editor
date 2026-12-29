@@ -56,7 +56,7 @@ internal sealed partial class MtpSession : IAsyncDisposable
     }
 
     /// <summary>Inicia o processo de teste, espera a conexão e faz o <c>initialize</c>.</summary>
-    public static async Task<Result<MtpSession>> StartAsync(TestProject project, ILogger logger, CancellationToken cancellationToken)
+    public static async Task<Result<MtpSession>> StartAsync(TestProject project, ILogger logger, CancellationToken cancellationToken, ITestHostLauncher? debugger = null)
     {
         var launched = await LoopbackProcess.LaunchAsync(
             $"os testes de {project.Name}",
@@ -64,7 +64,8 @@ internal sealed partial class MtpSession : IAsyncDisposable
             port => ["exec", project.TargetPath, "--server", "jsonrpc", "--client-host", "127.0.0.1", "--client-port", port.ToString(CultureInfo.InvariantCulture)],
             Path.GetDirectoryName(project.TargetPath)!,
             logger,
-            cancellationToken).ConfigureAwait(false);
+            cancellationToken,
+            debugger).ConfigureAwait(false);
         if (launched.IsFailure)
             return launched.Error;
 

@@ -58,8 +58,15 @@ public sealed partial class VSTestTestRunner : ITestRunner
         return discovered.Value.Select(pair => pair.Test).ToList();
     }
 
-    public async Task<Result> RunAsync(TestProject project, IReadOnlyList<DiscoveredTest>? tests, Action<TestCaseResult> onResult, CancellationToken cancellationToken)
+    /// <summary>
+    /// Executa pelo <c>vstest.console</c>. Depurar não dá: ele sempre inicia o test host sozinho e pede para a
+    /// IDE anexar (<c>EditorAttachDebugger</c>), e o SharpDbg não anexa a processo já rodando.
+    /// </summary>
+    public async Task<Result> RunAsync(TestProject project, IReadOnlyList<DiscoveredTest>? tests, Action<TestCaseResult> onResult, CancellationToken cancellationToken, ITestHostLauncher? debugger = null)
     {
+        if (debugger is not null)
+            return Error.Unavailable($"Depurar testes VSTest ainda não funciona ({project.Name}): o debugger não anexa ao test host que o vstest inicia. Testes MTP (xUnit v3) podem ser depurados.", TestingCodes.DebugUnsupported);
+
         var started = await StartAsync(project, cancellationToken).ConfigureAwait(false);
         if (started.IsFailure)
             return started.Error;

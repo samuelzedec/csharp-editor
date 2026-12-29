@@ -166,6 +166,13 @@ public sealed partial class TestSession : ITestSession
     /// <summary>Executa os testes pedidos (uma seleção ou um só).</summary>
     public Task<Result> RunAsync(IReadOnlyList<string> testIds, CancellationToken cancellationToken) => RunCoreAsync(testIds, cancellationToken);
 
+    /// <summary>
+    /// Depura os testes pedidos: o processo de teste é iniciado por <paramref name="debugger"/>. Um projeto
+    /// por vez: com testes de vários projetos, só o primeiro na ordem da solução roda.
+    /// </summary>
+    public Task<Result> DebugAsync(IReadOnlyList<string> testIds, ITestHostLauncher debugger, CancellationToken cancellationToken) =>
+        RunCoreAsync(testIds, cancellationToken, debugger);
+
     /// <summary>Executa os testes cujo último resultado foi falha.</summary>
     public Task<Result> RunFailedAsync(CancellationToken cancellationToken)
     {
@@ -189,7 +196,7 @@ public sealed partial class TestSession : ITestSession
         _gate.Dispose();
     }
 
-    private Task<Result> RunCoreAsync(IReadOnlyList<string>? testIds, CancellationToken cancellationToken) =>
+    private Task<Result> RunCoreAsync(IReadOnlyList<string>? testIds, CancellationToken cancellationToken, ITestHostLauncher? debugger = null) =>
         ExclusiveAsync(async token =>
         {
             HashSet<string>? wanted = testIds is null ? null : new(testIds, StringComparer.Ordinal);
@@ -226,6 +233,9 @@ public sealed partial class TestSession : ITestSession
                 }
             }
 
+            if (debugger is not null && plan.Count > 1)
+                plan.RemoveRange(1, plan.Count - 1);
+
             // Tudo que vai rodar começa como não executado: o que não receber resultado fica assim.
             foreach (var (_, tests, _) in plan)
             {
@@ -243,7 +253,7 @@ public sealed partial class TestSession : ITestSession
                     async (item, itemToken) =>
                     {
                         var runner = _runners[item.Project.Platform];
-                        var result = await runner.RunAsync(item.Project, item.All ? null : item.Tests, _batcher.Add, itemToken).ConfigureAwait(false);
+                        var result = await runner.RunAsync(item.Project, item.All ? null : item.Tests, _batcher.Add, itemToken, debugger).ConfigureAwait(false);
                         if (result.IsFailure)
                         {
                             LogRunFailed(_logger, item.Project.Name, result.Error.Message);

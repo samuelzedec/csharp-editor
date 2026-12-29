@@ -41,9 +41,9 @@ public sealed class MtpTestRunner(ILogger<MtpTestRunner>? logger = null) : ITest
             return tests;
     }
 
-    public async Task<Result> RunAsync(TestProject project, IReadOnlyList<DiscoveredTest>? tests, Action<TestCaseResult> onResult, CancellationToken cancellationToken)
+    public async Task<Result> RunAsync(TestProject project, IReadOnlyList<DiscoveredTest>? tests, Action<TestCaseResult> onResult, CancellationToken cancellationToken, ITestHostLauncher? debugger = null)
     {
-        var started = await MtpSession.StartAsync(project, _logger, cancellationToken).ConfigureAwait(false);
+        var started = await MtpSession.StartAsync(project, _logger, cancellationToken, debugger).ConfigureAwait(false);
         if (started.IsFailure)
             return started.Error;
 

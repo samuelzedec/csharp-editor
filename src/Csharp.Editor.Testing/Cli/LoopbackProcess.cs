@@ -3,6 +3,7 @@ using System.Net;
 using System.Net.Sockets;
 
 using Csharp.Editor.Core.Common;
+using Csharp.Editor.Core.Testing;
 
 using Microsoft.Extensions.Logging;
 
@@ -10,7 +11,8 @@ namespace Csharp.Editor.Testing.Cli;
 
 /// <summary>
 /// Processo que conecta de volta numa porta de loopback que nós abrimos: o modo servidor do MTP e o
-/// modo de design do <c>vstest.console</c> funcionam assim. A saída do processo vai só para o log.
+/// modo de design do <c>vstest.console</c> funcionam assim. A saída do processo vai só para o log; um
+/// processo iniciado pelo debugger (<see cref="ITestHostLauncher"/>) escreve no terminal dele.
 /// </summary>
 internal static partial class LoopbackProcess
 {
@@ -23,25 +25,42 @@ internal static partial class LoopbackProcess
         Func<int, IReadOnlyList<string>> arguments,
         string workingDirectory,
         ILogger logger,
-        CancellationToken cancellationToken)
+        CancellationToken cancellationToken,
+        ITestHostLauncher? debugger = null)
     {
         using var listener = new TcpListener(IPAddress.Loopback, 0);
         listener.Start();
         var port = ((IPEndPoint)listener.LocalEndpoint).Port;
-        var info = new ProcessStartInfo(executable, arguments(port))
+        Process? process;
+        if (debugger is not null)
         {
-            WorkingDirectory = workingDirectory,
-            RedirectStandardOutput = true,
-            RedirectStandardError = true,
-            UseShellExecute = false,
-        };
+            var started = await debugger.StartAsync(
+                new TestHostStart(executable, arguments(port), workingDirectory, new Dictionary<string, string>(StringComparer.Ordinal)),
+                cancellationToken).ConfigureAwait(false);
+            if (started.IsFailure)
+                return started.Error;
 
-        var process = Process.Start(info);
-        if (process is null)
-            return Error.Unavailable($"Não foi possível iniciar {name}.", TestingCodes.ProcessFailed);
+            process = Attach(started.Value);
+            if (process is null)
+                return Error.Unavailable($"{name} saiu antes de conectar.", TestingCodes.ProcessFailed);
+        }
+        else
+        {
+            var info = new ProcessStartInfo(executable, arguments(port))
+            {
+                WorkingDirectory = workingDirectory,
+                RedirectStandardOutput = true,
+                RedirectStandardError = true,
+                UseShellExecute = false,
+            };
 
-        _ = DrainAsync(process.StandardOutput, logger, name);
-        _ = DrainAsync(process.StandardError, logger, name);
+            process = Process.Start(info);
+            if (process is null)
+                return Error.Unavailable($"Não foi possível iniciar {name}.", TestingCodes.ProcessFailed);
+
+            _ = DrainAsync(process.StandardOutput, logger, name);
+            _ = DrainAsync(process.StandardError, logger, name);
+        }
 
         try
         {
@@ -63,6 +82,19 @@ internal static partial class LoopbackProcess
             process.Dispose();
             cancellationToken.ThrowIfCancellationRequested();
             return Error.Unavailable($"{name} não conectou a tempo.", TestingCodes.ProcessFailed);
+        }
+    }
+
+    /// <summary>O processo que outro iniciou, pelo pid; <see langword="null"/> se já saiu.</summary>
+    private static Process? Attach(int processId)
+    {
+        try
+        {
+            return Process.GetProcessById(processId);
+        }
+        catch (ArgumentException)
+        {
+            return null;
         }
     }
 
