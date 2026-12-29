@@ -32,6 +32,7 @@ public sealed partial class DebugSession : IAsyncDisposable
     private int _disposed;
 
     private readonly Func<ProgramTerminalRequest, CancellationToken, Task<Result<int>>>? _runInTerminal;
+    private DebugLaunch? _launch;
 
     private DebugSession(IDebugAdapterConnection connection, ILogger logger, Func<ProgramTerminalRequest, CancellationToken, Task<Result<int>>>? runInTerminal)
     {
@@ -107,13 +108,10 @@ public sealed partial class DebugSession : IAsyncDisposable
     /// <summary>Inicia o programa com os breakpoints por arquivo e espera o debugger aceitar o <c>launch</c>.</summary>
     public Task<Result> LaunchAsync(DebugLaunch launch, IReadOnlyDictionary<string, IReadOnlyList<BreakpointRequest>> breakpoints, CancellationToken cancellationToken)
     {
+        _launch = launch;
         var arguments = new LaunchArguments(launch.Program, launch.Arguments, launch.WorkingDirectory, launch.Environment, StopAtEntry: false, JustMyCode: true, Console: _runInTerminal is null ? "internalConsole" : "integratedTerminal");
         return StartDebuggeeAsync("launch", JsonSerializer.SerializeToElement(arguments, DapJsonContext.Default.LaunchArguments), breakpoints, cancellationToken);
     }
-
-    /// <summary>Anexa a um processo que já roda (o host de testes que espera o debugger).</summary>
-    public Task<Result> AttachAsync(int processId, IReadOnlyDictionary<string, IReadOnlyList<BreakpointRequest>> breakpoints, CancellationToken cancellationToken) =>
-        StartDebuggeeAsync("attach", JsonSerializer.SerializeToElement(new AttachArguments(processId, JustMyCode: true), DapJsonContext.Default.AttachArguments), breakpoints, cancellationToken);
 
     private async Task<Result> StartDebuggeeAsync(string command, JsonElement arguments, IReadOnlyDictionary<string, IReadOnlyList<BreakpointRequest>> breakpoints, CancellationToken cancellationToken)
     {
@@ -294,7 +292,16 @@ public sealed partial class DebugSession : IAsyncDisposable
         var environment = (request.Env ?? new Dictionary<string, string?>())
             .Where(variable => variable.Value is not null)
             .ToDictionary(variable => variable.Key, variable => variable.Value!, StringComparer.Ordinal);
-        var started = await _runInTerminal(new ProgramTerminalRequest(request.Title ?? Path.GetFileName(request.Args[0]), request.Cwd, request.Args, environment), cancellationToken).ConfigureAwait(false);
+        var (args, cwd) = (request.Args, request.Cwd);
+        if (_launch is { Command: [_, ..] testCommand } launch)
+        {
+            foreach (var (name, value) in launch.Environment)
+                environment.TryAdd(name, value);
+
+            (args, cwd) = (testCommand, launch.WorkingDirectory);
+        }
+
+        var started = await _runInTerminal(new ProgramTerminalRequest(request.Title ?? Path.GetFileName(args[0]), cwd, args, environment), cancellationToken).ConfigureAwait(false);
         if (started.IsFailure)
             return started.Error;
 

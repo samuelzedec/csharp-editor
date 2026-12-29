@@ -3,12 +3,17 @@ using System.Text.RegularExpressions;
 
 namespace Csharp.Editor.Debugging.Debugging;
 
-/// <summary>Programa a depurar: a dll do projeto, com argumentos, ambiente e pasta como o <c>dotnet run</c> usaria.</summary>
+/// <summary>
+/// Programa a depurar: a dll do projeto, com argumentos, ambiente e pasta como o <c>dotnet run</c> usaria.
+/// Com <see cref="Command"/>, o terminal roda esse comando no lugar do que o debugger pede (o processo de
+/// teste, que não é só <c>dotnet programa.dll</c>); o ambiente do debugger vai junto.
+/// </summary>
 public sealed record DebugLaunch(
     string Program,
     IReadOnlyList<string> Arguments,
     string WorkingDirectory,
-    IReadOnlyDictionary<string, string> Environment);
+    IReadOnlyDictionary<string, string> Environment,
+    IReadOnlyList<string>? Command = null);
 
 /// <summary>Breakpoint pedido numa linha (base 1), com condição opcional.</summary>
 public sealed record BreakpointRequest(int Line, string? Condition = null);

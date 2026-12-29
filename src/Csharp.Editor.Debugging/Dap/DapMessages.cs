@@ -74,8 +74,6 @@ internal sealed record LaunchArguments(
     bool JustMyCode,
     string Console);
 
-internal sealed record AttachArguments(int ProcessId, bool JustMyCode);
-
 internal sealed record DapSource(string? Name, string? Path);
 
 internal sealed record SourceBreakpoint(int Line, string? Condition);
@@ -144,7 +142,6 @@ internal sealed record ExitedEvent(int ExitCode);
 [JsonSerializable(typeof(InitializeArguments))]
 [JsonSerializable(typeof(Capabilities))]
 [JsonSerializable(typeof(LaunchArguments))]
-[JsonSerializable(typeof(AttachArguments))]
 [JsonSerializable(typeof(SetBreakpointsArguments))]
 [JsonSerializable(typeof(SetBreakpointsResponse))]
 [JsonSerializable(typeof(SetExceptionBreakpointsArguments))]
