@@ -2,6 +2,7 @@ using Csharp.Editor.App.Features.Debugging;
 using Csharp.Editor.App.Features.Editor;
 using Csharp.Editor.Core.Common;
 using Csharp.Editor.Core.Running;
+using Csharp.Editor.Core.Testing;
 using Csharp.Editor.Debugging.Debugging;
 using Csharp.Editor.Protocol.Lsp.Documents;
 using Csharp.Editor.UnitTests.App.Features.Shell;
@@ -113,6 +114,56 @@ public sealed class DebugPanelViewModelTests : IAsyncDisposable
         var message = response.Arguments!.AsObject();
         ((bool?)message["success"]).ShouldBe(true);
         ((int?)message["body"]!["processId"]).ShouldBe(4321);
+    }
+
+    [Fact(DisplayName = "Deve abrir o processo de teste pedido pelo runner no console, com o comando dele, e devolver o pid")]
+    [Trait("Category", "Success")]
+    public async Task StartAsync_TestHost_ShouldRunCommandAndReturnPid()
+    {
+        // Arrange
+        var directory = AppContext.BaseDirectory;
+        _adapter.Handler = async request =>
+        {
+            switch (request.Command)
+            {
+                case "initialize":
+                    await _adapter.RespondAsync(request, _adapter.Capabilities);
+                    await _adapter.SendEventAsync("initialized");
+                    break;
+                case "launch":
+                    // O SharpDbg pede o runInTerminal antes de responder o launch.
+                    _ = Task.Run(async () =>
+                    {
+                        await _adapter.SendRawAsync("""{"seq":91,"type":"request","command":"runInTerminal","arguments":{"cwd":"/outro","args":["/sdk/dotnet","Tests.dll"],"env":{"DOTNET_DefaultDiagnosticPortSuspend":"1"}}}""");
+                        await WaitUntilAsync(() => _panel.Console?.Program is not null);
+                        _panel.Console!.ViewportChanged(100, 30);
+                        await _adapter.WaitForAsync("response:runInTerminal");
+                        await _adapter.RespondAsync(request);
+                    });
+                    break;
+                default:
+                    await _adapter.RespondAsync(request, _adapter.Bodies.GetValueOrDefault(request.Command));
+                    break;
+            }
+        };
+        var start = new TestHostStart("dotnet", ["exec", "/s/bin/Tests.dll", "--server", "jsonrpc"], directory, new Dictionary<string, string> { ["EXTRA"] = "1" });
+
+        // Act
+        var started = await _panel.StartAsync(start, TestContext.Current.CancellationToken);
+
+        // Assert
+        started.IsSuccess.ShouldBeTrue(started.IsFailure ? started.Error.Message : null);
+        started.Value.ShouldBe(4321);
+        _panel.Title.ShouldBe("Testes de Tests");
+        var options = _terminals.Started.ShouldHaveSingleItem().Options;
+        options.Shell.ShouldBe("dotnet");
+        options.Arguments.ShouldBe(["exec", "/s/bin/Tests.dll", "--server", "jsonrpc"]);
+        options.WorkingDirectory.ShouldBe(directory);
+        options.Environment.ShouldNotBeNull();
+        options.Environment["EXTRA"].ShouldBe("1");
+        options.Environment["DOTNET_DefaultDiagnosticPortSuspend"].ShouldBe("1");
+        var launch = _adapter.Requests.First(request => request.Command == "launch");
+        ((string?)launch.Arguments!["program"]).ShouldBe("/s/bin/Tests.dll");
     }
 
     [Fact(DisplayName = "Deve pausar, mostrar a pilha, a linha do primeiro quadro com código e as variáveis locais")]

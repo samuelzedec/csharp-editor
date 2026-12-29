@@ -6,6 +6,8 @@ using Csharp.Editor.Protocol.Dotnet;
 using Csharp.Editor.Testing.Projects;
 using Csharp.Editor.Testing.Session;
 
+using NSubstitute;
+
 using static Csharp.Editor.UnitTests.Testing.FakeTestRunner;
 
 namespace Csharp.Editor.UnitTests.Testing;
@@ -143,6 +145,26 @@ public sealed class TestSessionTests
         batches.ShouldHaveSingleItem().ShouldBe([new TestCaseResult("a2", TestOutcome.Passed)]);
         session.ResultOf("a2")!.Outcome.ShouldBe(TestOutcome.Passed);
         session.ResultOf("a1").ShouldBeNull();
+    }
+
+    [Fact(DisplayName = "Deve depurar só o primeiro projeto dos testes pedidos, passando o debugger ao runner")]
+    [Trait("Category", "Success")]
+    public async Task DebugAsync_TestsOfTwoProjects_ShouldRunFirstWithDebugger()
+    {
+        // Arrange
+        using var session = CreateSession();
+        await session.LoadAsync(Solution, [], TestContext.Current.CancellationToken);
+        var debugger = Substitute.For<ITestHostLauncher>();
+
+        // Act
+        var run = await session.DebugAsync(["a1", "b1"], debugger, TestContext.Current.CancellationToken);
+
+        // Assert
+        run.IsSuccess.ShouldBeTrue();
+        _mtp.Runs.ShouldHaveSingleItem().Tests.ShouldNotBeNull().Select(test => test.Id).ShouldBe(["a1"]);
+        _mtp.Debuggers.ShouldBe([debugger]);
+        _vstest.Runs.ShouldBeEmpty();
+        session.ResultOf("b1").ShouldBeNull();
     }
 
     [Fact(DisplayName = "Deve executar tudo pedindo cada projeto inteiro e reexecutar só os que falharam")]

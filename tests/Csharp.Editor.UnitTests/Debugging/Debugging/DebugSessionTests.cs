@@ -131,22 +131,6 @@ public sealed class DebugSessionTests
         result.Error.Message.ShouldContain("launch");
     }
 
-    [Fact(DisplayName = "Deve anexar ao processo pelo pid")]
-    [Trait("Category", "Success")]
-    public async Task AttachAsync_ShouldSendProcessId()
-    {
-        // Arrange
-        await using var adapter = new FakeDebugAdapter();
-        await using var session = await StartAsync(adapter);
-
-        // Act
-        var result = await session.AttachAsync(4242, NoBreakpoints, TestContext.Current.CancellationToken);
-
-        // Assert
-        result.IsSuccess.ShouldBeTrue();
-        ((int)adapter.Requests.Single(request => request.Command == "attach").Arguments!["processId"]!).ShouldBe(4242);
-    }
-
     [Fact(DisplayName = "Deve devolver o erro quando o adaptador não sobe")]
     [Trait("Category", "Failed")]
     public async Task StartAsync_LauncherFails_ShouldReturnFailure()

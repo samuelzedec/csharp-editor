@@ -74,6 +74,16 @@ internal sealed class FakeTestSession : ITestSession
         return RunCoreAsync(testIds);
     }
 
+    /// <summary>Último launcher recebido para depurar.</summary>
+    public ITestHostLauncher? Debugger { get; private set; }
+
+    public Task<Result> DebugAsync(IReadOnlyList<string> testIds, ITestHostLauncher debugger, CancellationToken cancellationToken)
+    {
+        Calls.Add("debug");
+        Debugger = debugger;
+        return RunCoreAsync(testIds);
+    }
+
     public Task<Result> RunFailedAsync(CancellationToken cancellationToken)
     {
         Calls.Add("runFailed");

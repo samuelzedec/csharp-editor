@@ -1,6 +1,6 @@
-using Csharp.Editor.Debugging.Debugging;
+using Csharp.Editor.Core.Common;
 
-namespace Csharp.Editor.UnitTests.Debugging.Debugging;
+namespace Csharp.Editor.UnitTests.Core.Common;
 
 public sealed class CommandLineArgumentsTests
 {

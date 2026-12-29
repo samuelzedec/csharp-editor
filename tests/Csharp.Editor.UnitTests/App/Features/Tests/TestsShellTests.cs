@@ -51,6 +51,28 @@ public sealed class TestsShellTests : IAsyncDisposable
         _shell.Commands.CanExecute(CommandIds.TestsCancel).ShouldBeFalse();
     }
 
+    [Fact(DisplayName = "Deve depurar o teste do marcador pelo painel Depurar, sem virar a última execução")]
+    [Trait("Category", "Success")]
+    public async Task DebugMarker_ShouldDebugWithDebugPanel()
+    {
+        // Arrange
+        _shell.TestSession.Discovered.Add(FakeTestSession.Test("CalcTests", "Add"));
+        var viewModel = _shell.CreateViewModel();
+        viewModel.InitialPath = _shell.Solution;
+        await viewModel.InitializeAsync();
+        var document = new AvaloniaEdit.Document.TextDocument("class CalcTests { void Add() {} }");
+        var marker = new Csharp.Editor.App.Features.Tests.TestMarker(document.CreateAnchor(0), "/work/Sample.Tests/CalcTests.cs", "Sample.Tests", "CalcTests", "Add");
+
+        // Act
+        await _shell.Commands.ExecuteAsync(CommandIds.TestsDebugMarker, marker);
+        await viewModel.Tests.Operation;
+
+        // Assert
+        _shell.TestSession.Calls.ShouldContain("debug");
+        _shell.TestSession.Debugger.ShouldBeSameAs(viewModel.DebugPanel);
+        _shell.Commands.CanExecute(CommandIds.TestsRerunLast).ShouldBeFalse();
+    }
+
     [Fact(DisplayName = "Não deve permitir executar testes sem solução aberta")]
     [Trait("Category", "Failed")]
     public async Task RunAll_WithoutSolution_ShouldBeUnavailable()
